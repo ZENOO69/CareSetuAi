@@ -449,6 +449,11 @@ def save_profile_intake(
         fcm_device_token=body.fcm_device_token.strip() if body.fcm_device_token else None,
         firestore_synced=synced,
         firestore_doc_path=doc_path,
+        age=body.age,
+        blood_group=body.blood_group.strip() if body.blood_group else None,
+        allergies=body.allergies.strip() if body.allergies else None,
+        medical_conditions=body.medical_conditions.strip() if body.medical_conditions else None,
+        share_medical_in_sos=body.share_medical_in_sos,
         created_at=ts,
     )
     db.add(profile)
@@ -486,6 +491,11 @@ def save_profile_intake(
         fcm_registered=bool(profile.fcm_device_token),
         firestore_synced=profile.firestore_synced,
         firestore_doc_path=profile.firestore_doc_path,
+        age=profile.age,
+        blood_group=profile.blood_group,
+        allergies=profile.allergies,
+        medical_conditions=profile.medical_conditions,
+        share_medical_in_sos=profile.share_medical_in_sos,
         created_at=profile.created_at,
     )
 
@@ -522,6 +532,11 @@ def list_profiles(db: Session, household_id: str = "home-1") -> list[ProfileReco
                 fcm_registered=bool(row.fcm_device_token),
                 firestore_synced=row.firestore_synced,
                 firestore_doc_path=row.firestore_doc_path,
+                age=row.age,
+                blood_group=row.blood_group,
+                allergies=row.allergies,
+                medical_conditions=row.medical_conditions,
+                share_medical_in_sos=row.share_medical_in_sos,
                 created_at=row.created_at,
             )
         )

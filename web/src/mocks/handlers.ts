@@ -8,6 +8,7 @@ import type {
   DemoActorId,
   DeviceTokenRegisterRequest,
   EmergencyActionRequest,
+  EmergencyLocationUpdateRequest,
   EmergencyTriggerRequest,
   FcmTestRequest,
   HouseholdSetupRequest,
@@ -18,6 +19,8 @@ import type {
   ProfileIntakeRequest,
   RegisterRequest,
   Reply,
+  SimpleChatRequest,
+  SimpleChatResponse,
   SosTriggerRequest,
   Task,
   WellnessCreateRequest,
@@ -31,6 +34,7 @@ import {
   addDemoTask,
   addDemoWellness,
   allocateHandoverId,
+  cancelDemoEmergency,
   getDemoAccountByToken,
   getDemoDayPlan,
   getDemoEmergencies,
@@ -43,11 +47,14 @@ import {
   getDemoWellness,
   loginDemoAccount,
   registerDemoAccount,
+  respondDemoEmergency,
   resolveDemoEmergency,
   revokeDemoMember,
   saveDemoProfile,
   silenceDemoEmergency,
+  stopSharingDemoEmergency,
   triggerDemoEmergency,
+  updateDemoEmergencyLocation,
   updateDemoHouseholdSetup,
   updateDemoTask,
 } from './state';
@@ -564,6 +571,38 @@ export const handlers = [
     },
   ),
 
+  http.post('http://*/api/chat', async ({ request }) => {
+    await applyDelay();
+    const body = (await request.json()) as SimpleChatRequest;
+    const plan = getDemoDayPlan('mem-1');
+    const elderName = plan.elder_name ?? 'Family Elder';
+    const language = body.language ?? 'en';
+    const lowered = body.message.toLowerCase();
+    const isUrgent = /chest pain|breathe|unconscious|emergency|सीने|सांस|छातीत/.test(lowered);
+    const payload: SimpleChatResponse = {
+      success: true,
+      reply: isUrgent
+        ? 'These symptoms may require urgent medical attention. Please trigger One-Tap SOS right below or call emergency services (108 / 112) immediately.'
+        : language === 'hi'
+          ? `${elderName} के लिए नियमित जलपान और देखभाल दिनचर्या सक्रिय है।`
+          : language === 'mr'
+            ? `${elderName} साठी दैनंदिन काळजी वेळापत्रक आणि आरोग्य मार्गदर्शन सक्रिय आहे.`
+            : `Care plan for ${elderName} (${plan.household_name}): ${plan.items.map((t) => t.title).join('; ')}.`,
+      triage_level: isUrgent ? 'urgent' : 'routine',
+      suggest_sos: isUrgent,
+      referenced_tasks: plan.items.filter((i) => i.status === 'open').map((i) => i.title),
+      suggested_prompts: [
+        `What tasks or medicines are open for ${elderName}?`,
+        `How is ${elderName}'s recent wellness diary?`,
+      ],
+      disclaimer:
+        'General wellness & care coordination guidance — not a medical diagnosis. In an emergency, call 108/112.',
+      provider: 'nvidia',
+      model_used: 'qwen/qwen4-35b-a3b',
+    };
+    return HttpResponse.json(payload, { status: 200 });
+  }),
+
   http.put('http://*/api/v1/households/:householdId/setup', async ({ params, request }) => {
     await applyDelay();
     const actorId = resolveActorId(request);
@@ -667,5 +706,40 @@ export const handlers = [
     const body = (await request.json()) as EmergencyActionRequest;
     const out = resolveDemoEmergency({ id: actor.id, name: actor.name }, String(params.emergencyId), body);
     return out ? HttpResponse.json(out, { status: 200 }) : problem(404, 'Emergency not found');
+  }),
+
+  http.post('http://*/api/v1/households/:householdId/emergencies/:emergencyId/respond', async ({ params, request }) => {
+    const actorId = resolveActorId(request) ?? 'mem-1';
+    const actor = DEMO_ACTORS[actorId];
+    if (actor.role !== 'caregiver') return problem(403, 'Only a caregiver may mark help on the way.');
+    const body = (await request.json()) as EmergencyActionRequest;
+    const out = respondDemoEmergency({ id: actor.id, name: actor.name }, String(params.emergencyId), body);
+    return out ? HttpResponse.json(out, { status: 200 }) : problem(404, 'Emergency not found');
+  }),
+
+  http.post('http://*/api/v1/households/:householdId/emergencies/:emergencyId/cancel', async ({ params, request }) => {
+    const actorId = resolveActorId(request) ?? 'mem-1';
+    const actor = DEMO_ACTORS[actorId];
+    const body = (await request.json()) as EmergencyActionRequest;
+    const out = cancelDemoEmergency({ id: actor.id, name: actor.name }, String(params.emergencyId), body);
+    return out ? HttpResponse.json(out, { status: 200 }) : problem(404, 'Emergency not found');
+  }),
+
+  http.post('http://*/api/v1/households/:householdId/emergencies/:emergencyId/stop-sharing', async ({ params, request }) => {
+    const actorId = resolveActorId(request) ?? 'mem-1';
+    const actor = DEMO_ACTORS[actorId];
+    const out = stopSharingDemoEmergency({ id: actor.id, name: actor.name }, String(params.emergencyId));
+    return out ? HttpResponse.json(out, { status: 200 }) : problem(404, 'Emergency not found');
+  }),
+
+  http.post('http://*/api/v1/households/:householdId/emergencies/:emergencyId/location', async ({ params, request }) => {
+    const body = (await request.json()) as EmergencyLocationUpdateRequest;
+    const out = updateDemoEmergencyLocation(String(params.emergencyId), body);
+    return out ? HttpResponse.json(out, { status: 200 }) : problem(409, 'Location sharing disabled or emergency not found');
+  }),
+
+  http.get('http://*/api/emergency/:emergencyId', async ({ params }) => {
+    const item = getDemoEmergencies().find((e) => e.id === String(params.emergencyId));
+    return item ? HttpResponse.json(item, { status: 200 }) : problem(404, 'Emergency not found');
   }),
 ];

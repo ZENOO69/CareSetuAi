@@ -2,11 +2,15 @@ import * as React from 'react';
 import {
   CheckCircle2,
   MapPin,
+  Navigation,
   PhoneCall,
+  Radio,
   ShieldAlert,
+  ShieldOff,
   Siren,
   Volume2,
   VolumeX,
+  XCircle,
 } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -19,6 +23,7 @@ import {
   unlockEmergencyAudio,
   useEmergencyAudioLoop,
 } from './useEmergencyAudio';
+import { useLiveGpsTracker } from './useLiveGpsTracker';
 
 function formatElapsed(createdAtIso: string, nowMs: number): string {
   const start = Date.parse(createdAtIso);
@@ -41,20 +46,43 @@ export function EmergencyOverlay({ householdId = 'home-1' }: { householdId?: str
   const silenceEmergencyLocally = useUIStore((s) => s.silenceEmergencyLocally);
 
   const effectiveRole = account ? account.role : demoActorId === 'mem-3' ? 'older_adult' : 'caregiver';
+  const currentActorId = account?.member_id ?? demoActorId;
   const isElderRole = effectiveRole === 'older_adult';
 
-  const { silenceEmergencyMut, acknowledgeEmergencyMut, resolveEmergencyMut } =
-    useEmergencyMutations(householdId);
+  const {
+    silenceEmergencyMut,
+    acknowledgeEmergencyMut,
+    respondEmergencyMut,
+    resolveEmergencyMut,
+    cancelEmergencyMut,
+    stopSharingMut,
+  } = useEmergencyMutations(householdId);
 
   const isLockedConsumer = consumerMode && !caretakerToken;
   const unresolved = isLockedConsumer
     ? undefined
-    : emergencies.find((item) => item.status === 'ACTIVE' || item.status === 'ACKNOWLEDGED');
+    : emergencies.find(
+        (item) =>
+          item.status === 'ACTIVE' ||
+          item.status === 'ACKNOWLEDGED' ||
+          item.status === 'HELP_ON_THE_WAY',
+      );
 
   const activeForAudio =
     unresolved && unresolved.status === 'ACTIVE' ? unresolved : undefined;
 
   useEmergencyAudioLoop(activeForAudio);
+
+  const isSourceDevice = Boolean(
+    unresolved &&
+      (isElderRole || unresolved.is_simulation || unresolved.triggered_by_id === currentActorId),
+  );
+  const gpsState = useLiveGpsTracker({
+    emergency: unresolved,
+    householdId,
+    isSourceDevice,
+    consentGranted: Boolean(unresolved?.location_sharing_active),
+  });
 
   const [nowMs, setNowMs] = React.useState(() => Date.now());
   React.useEffect(() => {
@@ -98,7 +126,11 @@ export function EmergencyOverlay({ householdId = 'home-1' }: { householdId?: str
                     {unresolved.is_simulation ? 'SIMULATION DEMO' : 'LIVE SOS ALERT'}
                   </Badge>
                   <Badge variant="warning" className="bg-amber-300 text-slate-950">
-                    Status: {unresolved.status} · Escalation Stage {unresolved.escalation_stage}/3
+                    Status: {unresolved.status} · Escalation Stage {unresolved.escalation_stage}/4
+                  </Badge>
+                  <Badge variant="info" className="bg-sky-200 text-slate-950">
+                    <Radio className="mr-1 h-3 w-3" aria-hidden="true" />
+                    GPS: {gpsState.trackingStatus || unresolved.location_status}
                   </Badge>
                 </div>
                 <h1
@@ -179,9 +211,20 @@ export function EmergencyOverlay({ householdId = 'home-1' }: { householdId?: str
               </div>
               <div>
                 <p className="text-xs font-semibold uppercase tracking-wider text-red-200">
-                  Last Known Location
+                  Last Known Location ({unresolved.location_status})
                 </p>
-                <p className="text-sm font-semibold text-white">{unresolved.location_label}</p>
+                <p className="text-sm font-semibold text-white">
+                  {unresolved.address || unresolved.location_label}
+                </p>
+                {typeof unresolved.latitude === 'number' && typeof unresolved.longitude === 'number' && (
+                  <p className="mt-0.5 font-mono text-xs text-red-100">
+                    {unresolved.latitude.toFixed(5)}, {unresolved.longitude.toFixed(5)}
+                    {unresolved.accuracy ? ` (±${Math.round(unresolved.accuracy)}m)` : ''}
+                    {unresolved.location_timestamp
+                      ? ` · ${formatTimeInZone(unresolved.location_timestamp, 'Asia/Kolkata')} IST`
+                      : ''}
+                  </p>
+                )}
               </div>
               <div>
                 <p className="text-xs font-semibold uppercase tracking-wider text-red-200">
@@ -215,11 +258,25 @@ export function EmergencyOverlay({ householdId = 'home-1' }: { householdId?: str
             size="elder"
             className="min-h-[54px] bg-white font-extrabold text-red-900 hover:bg-red-50"
           >
-            <a href={`tel:${unresolved.emergency_contact_phone || '112'}`}>
+            <a href="tel:112">
               <PhoneCall className="h-5 w-5" aria-hidden="true" />
-              <span>CALL NOW</span>
+              <span>CALL 112 SERVICES</span>
             </a>
           </Button>
+
+          {unresolved.emergency_contact_phone && (
+            <Button
+              asChild
+              variant="outline"
+              size="elder"
+              className="min-h-[54px] border-white bg-transparent text-white hover:bg-white/15"
+            >
+              <a href={`tel:${unresolved.emergency_contact_phone}`}>
+                <PhoneCall className="h-5 w-5" aria-hidden="true" />
+                <span>{isElderRole ? 'CALL FAMILY CONTACT' : 'CALL ELDER / CONTACT'}</span>
+              </a>
+            </Button>
+          )}
 
           <Button
             asChild
@@ -228,14 +285,28 @@ export function EmergencyOverlay({ householdId = 'home-1' }: { householdId?: str
             className="min-h-[54px] border-white bg-transparent text-white hover:bg-white/15"
           >
             <a
-              href={unresolved.maps_url || 'https://maps.google.com/?q=Mumbai,India'}
+              href={unresolved.maps_url || 'https://www.google.com/maps/search/?api=1&query=Mumbai,India'}
               target="_blank"
               rel="noopener noreferrer"
             >
               <MapPin className="h-5 w-5" aria-hidden="true" />
-              <span>VIEW LOCATION</span>
+              <span>VIEW LIVE LOCATION</span>
             </a>
           </Button>
+
+          {unresolved.navigation_url && (
+            <Button
+              asChild
+              variant="outline"
+              size="elder"
+              className="min-h-[54px] border-sky-200 bg-sky-900/40 text-white hover:bg-sky-800/60"
+            >
+              <a href={unresolved.navigation_url} target="_blank" rel="noopener noreferrer">
+                <Navigation className="h-5 w-5" aria-hidden="true" />
+                <span>START NAVIGATION</span>
+              </a>
+            </Button>
+          )}
 
           <Button
             variant="secondary"
@@ -253,43 +324,94 @@ export function EmergencyOverlay({ householdId = 'home-1' }: { householdId?: str
           </Button>
 
           {!isElderRole ? (
-            <Button
-              variant="default"
-              size="elder"
-              className="min-h-[54px] bg-sky-600 font-bold text-white hover:bg-sky-500"
-              disabled={!isActive || acknowledgeEmergencyMut.isPending}
-              onClick={() => acknowledgeEmergencyMut.mutate({ emergencyId: unresolved.id })}
-            >
-              <ShieldAlert className="h-5 w-5" aria-hidden="true" />
-              <span>
-                {unresolved.status === 'ACKNOWLEDGED'
-                  ? `ACKNOWLEDGED (${unresolved.acknowledged_by_name ?? 'Caregiver'})`
-                  : 'ACKNOWLEDGE ALERT'}
-              </span>
-            </Button>
+            <>
+              <Button
+                variant="default"
+                size="elder"
+                className="min-h-[54px] bg-sky-600 font-bold text-white hover:bg-sky-500"
+                disabled={!isActive || acknowledgeEmergencyMut.isPending}
+                onClick={() => acknowledgeEmergencyMut.mutate({ emergencyId: unresolved.id })}
+              >
+                <ShieldAlert className="h-5 w-5" aria-hidden="true" />
+                <span>
+                  {unresolved.status === 'ACKNOWLEDGED'
+                    ? `ACKNOWLEDGED (${unresolved.acknowledged_by_name ?? 'Caregiver'})`
+                    : 'ACKNOWLEDGE ALERT'}
+                </span>
+              </Button>
+
+              <Button
+                variant="default"
+                size="elder"
+                className="min-h-[54px] bg-blue-600 font-bold text-white hover:bg-blue-500"
+                disabled={unresolved.status === 'HELP_ON_THE_WAY' || respondEmergencyMut.isPending}
+                onClick={() => respondEmergencyMut.mutate({ emergencyId: unresolved.id })}
+              >
+                <Navigation className="h-5 w-5" aria-hidden="true" />
+                <span>
+                  {unresolved.status === 'HELP_ON_THE_WAY'
+                    ? `ON THE WAY (${unresolved.responding_by_name ?? 'Caregiver'})`
+                    : 'I AM RESPONDING'}
+                </span>
+              </Button>
+            </>
           ) : (
             <div className="flex min-h-[54px] items-center justify-center gap-2 rounded-[var(--radius-md)] border border-sky-300/40 bg-sky-950/60 px-4 text-center text-sm font-semibold text-sky-100">
               <ShieldAlert className="h-5 w-5 shrink-0 text-sky-300" aria-hidden="true" />
               <span>
-                {unresolved.status === 'ACKNOWLEDGED'
-                  ? `Caregiver responding: ${unresolved.acknowledged_by_name ?? 'Caregiver'}`
-                  : 'Caregivers alerted · Waiting for response'}
+                {unresolved.status === 'HELP_ON_THE_WAY'
+                  ? `Help on the way: ${unresolved.responding_by_name ?? 'Caregiver'}`
+                  : unresolved.status === 'ACKNOWLEDGED'
+                    ? `Caregiver responding: ${unresolved.acknowledged_by_name ?? 'Caregiver'}`
+                    : 'Caregivers alerted · Waiting for response'}
               </span>
             </div>
           )}
 
+          {unresolved.location_sharing_active && (
+            <Button
+              variant="outline"
+              size="elder"
+              className="min-h-[54px] border-amber-200 bg-black/30 font-semibold text-amber-100 hover:bg-black/50"
+              disabled={stopSharingMut.isPending}
+              onClick={() => {
+                gpsState.stopNow();
+                stopSharingMut.mutate(unresolved.id);
+              }}
+            >
+              <ShieldOff className="h-5 w-5" aria-hidden="true" />
+              <span>STOP SHARING GPS</span>
+            </Button>
+          )}
+
+          <Button
+            variant="outline"
+            size="elder"
+            className="min-h-[54px] border-red-200 bg-black/30 font-semibold text-white hover:bg-black/50"
+            disabled={cancelEmergencyMut.isPending}
+            onClick={() => {
+              gpsState.stopNow();
+              stopEmergencySirenAndSpeech();
+              cancelEmergencyMut.mutate({ emergencyId: unresolved.id, body: { note: 'Accidental SOS cancelled' } });
+            }}
+          >
+            <XCircle className="h-5 w-5" aria-hidden="true" />
+            <span>CANCEL ACCIDENTAL ALERT</span>
+          </Button>
+
           <Button
             variant="default"
             size="elder"
-            className="min-h-[54px] bg-emerald-600 font-extrabold text-white hover:bg-emerald-500 sm:col-span-2 lg:col-span-2"
+            className="min-h-[54px] bg-emerald-600 font-extrabold text-white hover:bg-emerald-500 sm:col-span-2 lg:col-span-3"
             disabled={resolveEmergencyMut.isPending}
             onClick={() => {
+              gpsState.stopNow();
               stopEmergencySirenAndSpeech();
               resolveEmergencyMut.mutate({ emergencyId: unresolved.id });
             }}
           >
             <CheckCircle2 className="h-5 w-5" aria-hidden="true" />
-            <span>MARK AS SAFE</span>
+            <span>MARK AS SAFE · RESOLVE</span>
           </Button>
         </div>
 

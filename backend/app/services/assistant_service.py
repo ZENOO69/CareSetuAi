@@ -2,13 +2,14 @@ from datetime import datetime
 from typing import Literal
 from zoneinfo import ZoneInfo
 
+from fastapi import HTTPException
 import httpx
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 from app.db.models import EmergencyAlert, Household, HouseholdMember
-from app.schemas.care import AssistantChatResponse
+from app.schemas.care import AssistantChatResponse, SimpleChatResponse
 from app.services import care_service
 from app.services.time_service import get_india_now
 
@@ -169,7 +170,7 @@ def _try_nvidia_reply(
         "Authorization": f"Bearer {settings.nvidia_api_key.strip()}",
         "Content-Type": "application/json",
     }
-    models_to_try = list(dict.fromkeys([settings.nvidia_model.strip(), "thinkingmachines/inkling-2-mini", "qwen/qwen4-35b-a3b"]))
+    models_to_try = list(dict.fromkeys([settings.nvidia_model.strip(), "qwen/qwen4-35b-a3b"]))
 
     for model_id in models_to_try:
         if not model_id:
@@ -181,7 +182,7 @@ def _try_nvidia_reply(
             "max_tokens": 420,
         }
         try:
-            with httpx.Client(timeout=18.0) as client:
+            with httpx.Client(timeout=22.0) as client:
                 resp = client.post(url, headers=headers, json=payload)
                 if resp.status_code != 200:
                     continue
@@ -191,6 +192,11 @@ def _try_nvidia_reply(
                     content = (choices[0].get("message", {}).get("content") or "").strip()
                     if content:
                         return content, model_id
+        except httpx.TimeoutException as exc:
+            raise HTTPException(
+                status_code=504,
+                detail="Elder Care AI timed out waiting for NVIDIA NIM. Please retry in a moment.",
+            ) from exc
         except Exception:
             continue
     return None
@@ -419,52 +425,70 @@ def answer_health_query(
 
     triage_level, suggest_sos = _detect_triage(message)
 
-    nvidia_result = _try_nvidia_reply(
-        message=message,
-        language=language,
-        viewer_name=actor.name,
-        viewer_role=actor.role,
-        elder_name=day_plan.elder_name,
-        household_name=day_plan.household_name,
-        address_label=household.address_label or "Mumbai, India",
-        mumbai_time_str=mumbai_now.strftime("%A, %d %b %Y, %I:%M %p IST"),
-        tasks_summary="\n".join(all_schedule_lines) or "No tasks scheduled yet.",
-        wellness_summary="\n".join(wellness_lines) or "No wellness notes logged yet.",
-        emergencies_summary="\n".join(emergency_lines) or "No active or recent emergencies.",
-        triage_level=triage_level,
-        history=history or [],
-    )
-
-    model_used: str | None = None
-    if nvidia_result:
-        reply, model_used = nvidia_result
-        provider: Literal["nvidia", "gemini", "care-engine"] = "nvidia"
-    else:
-        gemini_reply = _try_gemini_reply(
+    nvidia_result: tuple[str, str] | None = None
+    try:
+        nvidia_result = _try_nvidia_reply(
             message=message,
             language=language,
             viewer_name=actor.name,
+            viewer_role=actor.role,
             elder_name=day_plan.elder_name,
             household_name=day_plan.household_name,
-            tasks_summary="; ".join(referenced_tasks) or "All tasks done",
-            wellness_summary="; ".join(wellness_lines) or "No wellness notes logged yet",
+            address_label=household.address_label or "Mumbai, India",
+            mumbai_time_str=mumbai_now.strftime("%A, %d %b %Y, %I:%M %p IST"),
+            tasks_summary="\n".join(all_schedule_lines) if all_schedule_lines else "No tasks recorded yet.",
+            wellness_summary="\n".join(wellness_lines) if wellness_lines else "No wellness logs yet.",
+            emergencies_summary="\n".join(emergency_lines) if emergency_lines else "No recent emergencies.",
             triage_level=triage_level,
+            history=history or [],
+        )
+    except HTTPException:
+        nvidia_result = None
+
+    if nvidia_result:
+        reply_text, model_used = nvidia_result
+        return AssistantChatResponse(
+            reply=reply_text,
+            triage_level=triage_level,
+            suggest_sos=suggest_sos,
+            referenced_tasks=referenced_tasks,
+            suggested_prompts=_prompts_for_elder(language, day_plan.elder_name),
+            disclaimer=DISCLAIMERS[language],
+            provider="nvidia",
+            model_used=model_used,
         )
 
-        if gemini_reply:
-            reply = gemini_reply
-            provider = "gemini"
-        else:
-            reply = _build_local_reply(
-                message=message,
-                language=language,
-                elder_name=day_plan.elder_name,
-                household_name=day_plan.household_name,
-                triage_level=triage_level,
-                open_tasks_lines=referenced_tasks,
-                wellness_lines=wellness_lines,
-            )
-            provider = "care-engine"
+    gemini_reply = _try_gemini_reply(
+        message=message,
+        language=language,
+        viewer_name=actor.name,
+        elder_name=day_plan.elder_name,
+        household_name=day_plan.household_name,
+        tasks_summary="; ".join(referenced_tasks) or "All tasks done",
+        wellness_summary="; ".join(wellness_lines) or "No recent wellness entries.",
+        triage_level=triage_level,
+    )
+    if gemini_reply:
+        return AssistantChatResponse(
+            reply=gemini_reply,
+            triage_level=triage_level,
+            suggest_sos=suggest_sos,
+            referenced_tasks=referenced_tasks,
+            suggested_prompts=_prompts_for_elder(language, day_plan.elder_name),
+            disclaimer=DISCLAIMERS[language],
+            provider="gemini",
+            model_used=get_settings().gemini_model,
+        )
+
+    reply = _build_local_reply(
+        message=message,
+        language=language,
+        elder_name=day_plan.elder_name,
+        household_name=day_plan.household_name,
+        triage_level=triage_level,
+        open_tasks_lines=referenced_tasks,
+        wellness_lines=wellness_lines,
+    )
 
     return AssistantChatResponse(
         reply=reply,
@@ -473,7 +497,107 @@ def answer_health_query(
         referenced_tasks=referenced_tasks,
         suggested_prompts=_prompts_for_elder(language, day_plan.elder_name),
         disclaimer=DISCLAIMERS[language],
-        provider=provider,
+        provider="care-engine",
+        model_used=None,
+    )
+
+def answer_api_chat(
+    db: Session,
+    *,
+    message: str,
+    language: LanguageCode = "en",
+    history: list[dict[str, str]] | None = None,
+    household: Household | None = None,
+    actor: HouseholdMember | None = None,
+) -> SimpleChatResponse:
+    settings = get_settings()
+    if not settings.nvidia_configured:
+        raise HTTPException(
+            status_code=503,
+            detail="NVIDIA_API_KEY is not configured on the backend service.",
+        )
+
+    tz = (household.time_zone if household else None) or "Asia/Kolkata"
+    mumbai_now, _ = get_india_now(sync_google=False, zone_name=tz)
+    triage_level, suggest_sos = _detect_triage(message)
+
+    referenced_tasks: list[str] = []
+    tasks_summary = "No household session attached — general elder care routine & wellness guidance only."
+    wellness_summary = "General wellness tips mode."
+    emergencies_summary = "Independent emergency SOS endpoints active."
+    elder_name = "Older Adult"
+    household_name = "Elder Care AI"
+    address_label = "India"
+    viewer_name = "User"
+    viewer_role = "guest"
+
+    if household and actor:
+        day_plan = care_service.get_day_plan(db, household, actor)
+        wellness_entries = care_service.list_wellness_entries(db, household.id)
+        open_tasks = [t for t in day_plan.items if t.status == "open"]
+        referenced_tasks = [
+            f"{t.title} ({_format_due_datetime(t.due_at, tz)}, {t.owner.name})"
+            for t in open_tasks[:5]
+        ]
+        all_schedule_lines = [
+            f"- [{t.status.upper()}] {t.title} | {t.kind} | Due {_format_due_datetime(t.due_at, tz)} | Assigned: {t.owner.name}"
+            for t in day_plan.items[:12]
+        ]
+        wellness_lines = [
+            f"[{entry.mood}] {entry.note} (by {entry.author.name} at {entry.recorded_at[:16]})"
+            for entry in wellness_entries[:4]
+        ]
+        recent_emergencies = db.scalars(
+            select(EmergencyAlert)
+            .where(EmergencyAlert.household_id == household.id)
+            .order_by(EmergencyAlert.created_at.desc())
+            .limit(3)
+        ).all()
+        tasks_summary = "\n".join(all_schedule_lines) if all_schedule_lines else "No tasks recorded yet."
+        wellness_summary = "\n".join(wellness_lines) if wellness_lines else "No wellness logs yet."
+        emergencies_summary = (
+            "\n".join(f"- {e.status}: {e.emergency_type} ({e.reason}) at {e.created_at}" for e in recent_emergencies)
+            if recent_emergencies
+            else "No recent emergencies."
+        )
+        elder_name = day_plan.elder_name
+        household_name = day_plan.household_name
+        address_label = household.address_label or "Mumbai, India"
+        viewer_name = actor.name
+        viewer_role = actor.role
+
+    nvidia_result = _try_nvidia_reply(
+        message=message,
+        language=language,
+        viewer_name=viewer_name,
+        viewer_role=viewer_role,
+        elder_name=elder_name,
+        household_name=household_name,
+        address_label=address_label,
+        mumbai_time_str=mumbai_now.strftime("%A, %d %b %Y, %I:%M %p IST"),
+        tasks_summary=tasks_summary,
+        wellness_summary=wellness_summary,
+        emergencies_summary=emergencies_summary,
+        triage_level=triage_level,
+        history=history or [],
+    )
+    if not nvidia_result:
+        raise HTTPException(
+            status_code=502,
+            detail="NVIDIA NIM did not return a completion. Please check NVIDIA_API_KEY and retry.",
+        )
+
+    reply_text, model_used = nvidia_result
+    prompts = _prompts_for_elder(language, elder_name) if household else list(DEFAULT_PROMPTS[language])
+    return SimpleChatResponse(
+        success=True,
+        reply=reply_text,
+        triage_level=triage_level,
+        suggest_sos=suggest_sos,
+        referenced_tasks=referenced_tasks,
+        suggested_prompts=prompts,
+        disclaimer=DISCLAIMERS[language],
+        provider="nvidia",
         model_used=model_used,
     )
 

@@ -13,6 +13,7 @@ import type {
   DeviceTokenOut,
   DeviceTokenRegisterRequest,
   EmergencyActionRequest,
+  EmergencyLocationUpdateRequest,
   EmergencyOut,
   EmergencyTriggerRequest,
   FcmTestOut,
@@ -32,16 +33,20 @@ import type {
   RecordBookResponse,
   RegisterRequest,
   Reply,
+  SimpleChatRequest,
+  SimpleChatResponse,
   SosAlertOut,
   SosTriggerRequest,
   Task,
   WellnessCreateRequest,
   WellnessEntryOut,
 } from '@/types/domain';
+import { API_BASE_URL } from '@/api/config';
 import { getFirebaseIdToken } from '@/services/firebase/auth';
 import { useUIStore } from '@/stores/uiStore';
 
-const REQUEST_TIMEOUT_MS = 10_000;
+const REQUEST_TIMEOUT_MS = 12_000;
+const CHAT_TIMEOUT_MS = 32_000;
 
 export class ApiError extends Error {
   public readonly status: number;
@@ -64,12 +69,7 @@ export class ApiError extends Error {
   }
 }
 
-const baseUrl =
-  import.meta.env.MODE === 'test'
-    ? 'http://localhost'
-    : import.meta.env.DEV && import.meta.env.VITE_USE_LIVE_API !== 'true'
-      ? ''
-      : (import.meta.env.VITE_API_BASE_URL ?? '');
+const baseUrl = API_BASE_URL;
 
 export const apiClient = createClient<paths>({
   baseUrl,
@@ -109,6 +109,7 @@ function extractDetail(errorBody: unknown, fallback: string): string {
 
 async function withTimeoutSignal<T>(
   runner: (signal?: AbortSignal) => Promise<{ data?: T; error?: unknown; response: Response }>,
+  timeoutMs: number = REQUEST_TIMEOUT_MS,
 ): Promise<T> {
   const controller = new AbortController();
   let canAttachSignal = true;
@@ -125,11 +126,11 @@ async function withTimeoutSignal<T>(
       reject(
         new ApiError({
           status: 408,
-          detail: 'The request timed out. Refreshing from the server to reconcile current state.',
+          detail: 'The server took too long to respond (possible cold start). Please retry.',
           isTimeout: true,
         }),
       );
-    }, REQUEST_TIMEOUT_MS);
+    }, timeoutMs);
   });
 
   try {
@@ -489,6 +490,82 @@ export function resolveEmergency(
   );
 }
 
+export function respondEmergency(
+  householdId: string,
+  emergencyId: string,
+  body?: EmergencyActionRequest,
+): Promise<EmergencyOut> {
+  return withTimeoutSignal((signal) =>
+    apiClient.POST('/api/v1/households/{household_id}/emergencies/{emergency_id}/respond', {
+      params: { path: { household_id: householdId, emergency_id: emergencyId } },
+      body: body ?? {},
+      signal,
+    }),
+  );
+}
+
+export function cancelEmergency(
+  householdId: string,
+  emergencyId: string,
+  body?: EmergencyActionRequest,
+): Promise<EmergencyOut> {
+  return withTimeoutSignal((signal) =>
+    apiClient.POST('/api/v1/households/{household_id}/emergencies/{emergency_id}/cancel', {
+      params: { path: { household_id: householdId, emergency_id: emergencyId } },
+      body: body ?? {},
+      signal,
+    }),
+  );
+}
+
+export function stopEmergencySharing(
+  householdId: string,
+  emergencyId: string,
+): Promise<EmergencyOut> {
+  return withTimeoutSignal((signal) =>
+    apiClient.POST('/api/v1/households/{household_id}/emergencies/{emergency_id}/stop-sharing', {
+      params: { path: { household_id: householdId, emergency_id: emergencyId } },
+      signal,
+    }),
+  );
+}
+
+export function updateEmergencyLocation(
+  householdId: string,
+  emergencyId: string,
+  body: EmergencyLocationUpdateRequest,
+): Promise<EmergencyOut> {
+  return withTimeoutSignal((signal) =>
+    apiClient.POST('/api/v1/households/{household_id}/emergencies/{emergency_id}/location', {
+      params: { path: { household_id: householdId, emergency_id: emergencyId } },
+      body,
+      signal,
+    }),
+  );
+}
+
+export function getEmergencyByTracking(
+  emergencyId: string,
+  trackingToken?: string,
+): Promise<EmergencyOut> {
+  return withTimeoutSignal((signal) =>
+    apiClient.GET('/api/emergency/{emergency_id}', {
+      params: {
+        path: { emergency_id: emergencyId },
+        query: trackingToken ? { track: trackingToken } : undefined,
+      },
+      signal,
+    }),
+  );
+}
+
+export async function postSimpleChat(body: SimpleChatRequest): Promise<SimpleChatResponse> {
+  return withTimeoutSignal(
+    (signal) => apiClient.POST('/api/chat', { body, signal }),
+    CHAT_TIMEOUT_MS,
+  );
+}
+
 export function getEmergencyWebSocketUrl(householdId: string): string {
   const state = useUIStore.getState();
   const origin =
@@ -496,7 +573,7 @@ export function getEmergencyWebSocketUrl(householdId: string): string {
       ? baseUrl
       : typeof window !== 'undefined'
         ? window.location.origin
-        : 'http://127.0.0.1:8000';
+        : '';
   const wsBase = origin.replace(/^http/i, 'ws').replace(/\/$/, '');
   const params = new URLSearchParams();
   if (state.sessionToken) {

@@ -222,4 +222,30 @@ test.describe('Elder Care AI E2E, Responsive & Accessibility Checks', () => {
     await page.getByRole('button', { name: /MARK AS SAFE/i }).click();
     await expect(page.getByRole('heading', { name: /^EMERGENCY ALERT$/i })).toBeHidden();
   });
+
+  test('streams live GPS coordinates, opens Google Maps navigation links, and handles GPS denial gracefully', async ({
+    context,
+    page,
+  }) => {
+    await context.grantPermissions(['geolocation']);
+    await context.setGeolocation({ latitude: 19.07609, longitude: 72.87742, accuracy: 15 });
+    await page.goto('/emergencies');
+
+    await expect(page.getByRole('heading', { name: /EMERGENCY CONTROL CENTER/i })).toBeVisible();
+    await page.getByRole('button', { name: /Capture Live Browser GPS/i }).click();
+    await expect(page.getByLabel(/Location Label/i)).toHaveValue(/GPS \(19\.0761, 72\.8774\)/);
+
+    await page.getByRole('button', { name: /Simulate Manual SOS/i }).click();
+    await expect(page.getByRole('heading', { name: /^EMERGENCY ALERT$/i })).toBeVisible();
+
+    const mapsHref = await page.getByRole('link', { name: /VIEW LIVE LOCATION/i }).getAttribute('href');
+    expect(mapsHref).toContain('google.com/maps/search/?api=1&query=19.076090,72.877420');
+    const navHref = await page.getByRole('link', { name: /START NAVIGATION/i }).getAttribute('href');
+    expect(navHref).toContain('google.com/maps/dir/?api=1&destination=19.076090,72.877420');
+
+    await page.getByRole('button', { name: /STOP SHARING GPS/i }).click();
+    await page.getByRole('button', { name: /CANCEL ACCIDENTAL ALERT/i }).click();
+    await expect(page.getByRole('heading', { name: /^EMERGENCY ALERT$/i })).toBeHidden();
+    await expect(page.getByText('CANCELLED').first()).toBeVisible();
+  });
 });

@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { MemoryRouter } from 'react-router-dom';
@@ -394,7 +394,7 @@ describe('Elder Care AI Handover Workflow & Accessibility Views', () => {
     await waitFor(() => {
       expect(screen.queryByRole('heading', { name: /^EMERGENCY ALERT$/i })).not.toBeInTheDocument();
     });
-    await screen.findByText('RESOLVED');
+    expect((await screen.findAllByText('RESOLVED')).length).toBeGreaterThan(0);
   });
 
   it('schedules custom upcoming tasks with real dates separated by Caregiver vs Adult', async () => {
@@ -409,5 +409,113 @@ describe('Elder Care AI Handover Workflow & Accessibility Views', () => {
 
     await screen.findByText('Physiotherapy session');
     expect(screen.getByText(/Upcoming · 2027-01-15/i)).toBeInTheDocument();
+  });
+
+  it('handles /api/chat cold-start errors with Retry and streams live GPS + Control Center states', async () => {
+    let chatCalls = 0;
+    server.use(
+      http.post('http://*/api/chat', async () => {
+        chatCalls += 1;
+        if (chatCalls === 1) {
+          return HttpResponse.json({ detail: 'NVIDIA NIM transient cold start' }, { status: 502 });
+        }
+        return HttpResponse.json(
+          {
+            success: true,
+            reply: 'NVIDIA NIM confirmed daily morning hydration and walk.',
+            triage_level: 'routine',
+            suggest_sos: false,
+            referenced_tasks: ['Pick up groceries'],
+            suggested_prompts: ['Share hydration tips'],
+            disclaimer: 'General wellness guidance only.',
+            provider: 'nvidia',
+            model_used: 'qwen/qwen4-35b-a3b',
+          },
+          { status: 200 },
+        );
+      }),
+    );
+
+    const clearWatchCalls: number[] = [];
+    Object.defineProperty(navigator, 'geolocation', {
+      configurable: true,
+      value: {
+        getCurrentPosition: (ok: PositionCallback) =>
+          ok({
+            coords: {
+              latitude: 19.07609,
+              longitude: 72.87742,
+              accuracy: 12,
+              altitude: null,
+              altitudeAccuracy: null,
+              heading: 90,
+              speed: 0.4,
+              toJSON: () => ({}),
+            },
+            timestamp: Date.now(),
+            toJSON: () => ({}),
+          }),
+        watchPosition: (ok: PositionCallback) => {
+          ok({
+            coords: {
+              latitude: 19.0765,
+              longitude: 72.8779,
+              accuracy: 10,
+              altitude: null,
+              altitudeAccuracy: null,
+              heading: 95,
+              speed: 0.8,
+              toJSON: () => ({}),
+            },
+            timestamp: Date.now() + 2000,
+            toJSON: () => ({}),
+          });
+          return 77;
+        },
+        clearWatch: (id: number) => {
+          clearWatchCalls.push(id);
+        },
+      },
+    });
+
+    const user = userEvent.setup();
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+    });
+    render(
+      <QueryClientProvider client={queryClient}>
+        <AuthProvider>
+          <MemoryRouter initialEntries={['/emergencies']}>
+            <HealthAssistantWidget />
+            <EmergencyOverlay />
+            <AppRoutes />
+          </MemoryRouter>
+        </AuthProvider>
+      </QueryClientProvider>,
+    );
+
+    await screen.findByRole('heading', { name: /EMERGENCY CONTROL CENTER/i });
+    await user.click(screen.getByRole('button', { name: /Elder Care AI Health/i }));
+    await user.type(screen.getByLabelText(/Ask about medicines/i), 'Routine tips?');
+    await user.click(screen.getByRole('button', { name: /^Send$/i }));
+
+    await screen.findByText(/NVIDIA NIM transient cold start/i);
+    await user.click(screen.getByRole('button', { name: /^Retry$/i }));
+    await screen.findByText(/NVIDIA NIM confirmed daily morning hydration/i);
+    await user.click(screen.getByRole('button', { name: /Close/i }));
+
+    await user.click(screen.getByRole('button', { name: /Simulate Manual SOS/i }));
+    const alertDialog = await screen.findByRole('alertdialog');
+    await user.click(within(alertDialog).getByRole('button', { name: /I AM RESPONDING/i }));
+    await screen.findByText(/ON THE WAY \(Prajwalit\)/i);
+
+    await user.click(within(alertDialog).getByRole('button', { name: /STOP SHARING GPS/i }));
+    expect(clearWatchCalls).toContain(77);
+
+    await user.click(within(alertDialog).getByRole('button', { name: /CANCEL ACCIDENTAL ALERT/i }));
+    await waitFor(() => {
+      expect(screen.queryByRole('heading', { name: /^EMERGENCY ALERT$/i })).not.toBeInTheDocument();
+    });
+    expect((await screen.findAllByText('CANCELLED')).length).toBeGreaterThan(0);
   });
 });

@@ -4,6 +4,7 @@ import type {
   DemoActor,
   DemoActorId,
   EmergencyActionRequest,
+  EmergencyLocationUpdateRequest,
   EmergencyOut,
   EmergencyTriggerRequest,
   HouseholdSetupOut,
@@ -317,9 +318,12 @@ export function getDemoEmergencies(): EmergencyOut[] {
 export function triggerDemoEmergency(actor: Member, body: EmergencyTriggerRequest): EmergencyOut {
   const elder = db.members.find((m) => m.role === 'older_adult' && m.active);
   const caregiver = db.members.find((m) => m.role === 'caregiver' && m.active);
-  const loc = body.location_label?.trim() || 'Mumbai Residence, Maharashtra';
+  const loc = body.address?.trim() || body.location_label?.trim() || 'Mumbai Residence, Maharashtra';
+  const id = `emg-${Date.now().toString(36)}`;
+  const lat = body.latitude ?? 19.076;
+  const lng = body.longitude ?? 72.8777;
   const item: EmergencyOut = {
-    id: `emg-${Date.now().toString(36)}`,
+    id,
     household_id: DEMO_HOUSEHOLD_ID,
     elderly_person_id: elder?.id ?? actor.id,
     elderly_person_name: elder?.name ?? 'Family Elder',
@@ -327,17 +331,26 @@ export function triggerDemoEmergency(actor: Member, body: EmergencyTriggerReques
     triggered_by_id: actor.id,
     triggered_by_name: actor.name,
     emergency_type: body.emergency_type ?? 'manual_sos',
+    severity: body.severity ?? 'critical',
     is_simulation: Boolean(body.is_simulation),
     reason: body.reason ?? 'Emergency SOS triggered',
     location_label: loc,
-    latitude: body.latitude ?? 19.076,
-    longitude: body.longitude ?? 72.8777,
-    maps_url:
-      body.latitude != null && body.longitude != null
-        ? `https://maps.google.com/?q=${body.latitude.toFixed(6)},${body.longitude.toFixed(6)}`
-        : `https://maps.google.com/?q=${encodeURIComponent(loc)}`,
+    latitude: lat,
+    longitude: lng,
+    accuracy: body.accuracy ?? 18,
+    speed: body.speed ?? null,
+    heading: body.heading ?? null,
+    address: body.address ?? null,
+    location_status: body.location_status ?? (body.latitude != null ? 'LIVE' : 'FETCHING'),
+    location_timestamp: body.location_timestamp ?? new Date().toISOString(),
+    location_sharing_active: body.location_consent ?? true,
+    maps_url: `https://www.google.com/maps/search/?api=1&query=${lat.toFixed(6)},${lng.toFixed(6)}`,
+    navigation_url: `https://www.google.com/maps/dir/?api=1&destination=${lat.toFixed(6)},${lng.toFixed(6)}`,
+    tracking_url: `/emergencies?incident=${id}&track=demo-track`,
     emergency_contact_phone: body.notify_phone ?? caregiver?.phone_e164 ?? elder?.phone_e164 ?? '+919800000001',
     status: 'ACTIVE',
+    assigned_caregivers: [caregiver?.name ?? 'Prajwalit'],
+    notification_status: { websocket: 'dispatched', fcm: 'demo', twilio_sms: 'simulation' },
     escalation_stage: 1,
     escalation_log: [
       `Stage 1 (0s): ${body.is_simulation ? '[SIMULATION] ' : ''}Alert active for ${caregiver?.name ?? 'caregiver'}.`,
@@ -347,15 +360,127 @@ export function triggerDemoEmergency(actor: Member, body: EmergencyTriggerReques
     acknowledged_by_name: null,
     acknowledged_at: null,
     response_time_seconds: null,
+    responding_by_id: null,
+    responding_by_name: null,
+    responding_at: null,
     resolved_by_name: null,
     resolved_at: null,
     resolution_time_seconds: null,
+    cancelled_by_name: null,
+    cancelled_at: null,
+    expires_at: new Date(Date.now() + 4 * 3600 * 1000).toISOString(),
+    updated_at: new Date().toISOString(),
+    responder_medical: {
+      elder_name: elder?.name ?? 'Family Elder',
+      age: 74,
+      blood_group: 'B+',
+      allergies: 'None listed',
+      medical_conditions: 'Hypertension check',
+      emergency_contact: caregiver?.phone_e164 ?? '+919800000001',
+      consent_approved: true,
+    },
     sha256_hash: pseudoSha256(`${actor.id}|${body.reason}|${db.emergencies.length}`),
     created_at: new Date().toISOString(),
   };
   db.emergencies.unshift(item);
   appendDemoRecordBook('emergency.triggered', actor.name, `Emergency (${item.emergency_type}) for ${item.elderly_person_name}`, item.created_at);
   return structuredClone(item);
+}
+
+export function updateDemoEmergencyLocation(
+  emergencyId: string,
+  body: EmergencyLocationUpdateRequest,
+): EmergencyOut | null {
+  const idx = db.emergencies.findIndex((e) => e.id === emergencyId);
+  const item = idx !== -1 ? db.emergencies[idx] : undefined;
+  if (!item || !item.location_sharing_active) return null;
+  const lat = body.latitude ?? item.latitude;
+  const lng = body.longitude ?? item.longitude;
+  const updated: EmergencyOut = {
+    ...item,
+    latitude: lat ?? null,
+    longitude: lng ?? null,
+    accuracy: body.accuracy ?? item.accuracy ?? null,
+    speed: body.speed ?? item.speed ?? null,
+    heading: body.heading ?? item.heading ?? null,
+    address: body.address ?? item.address ?? null,
+    location_label: body.address ?? (lat != null && lng != null ? `GPS (${lat.toFixed(4)}, ${lng.toFixed(4)})` : item.location_label),
+    location_status: body.location_status ?? item.location_status,
+    location_timestamp: body.location_timestamp ?? new Date().toISOString(),
+    maps_url:
+      lat != null && lng != null
+        ? `https://www.google.com/maps/search/?api=1&query=${lat.toFixed(6)},${lng.toFixed(6)}`
+        : item.maps_url,
+    navigation_url:
+      lat != null && lng != null
+        ? `https://www.google.com/maps/dir/?api=1&destination=${lat.toFixed(6)},${lng.toFixed(6)}`
+        : item.navigation_url,
+    updated_at: new Date().toISOString(),
+  };
+  db.emergencies[idx] = updated;
+  return structuredClone(updated);
+}
+
+export function respondDemoEmergency(actor: Member, emergencyId: string, body?: EmergencyActionRequest): EmergencyOut | null {
+  const idx = db.emergencies.findIndex((e) => e.id === emergencyId);
+  const item = idx !== -1 ? db.emergencies[idx] : undefined;
+  if (!item) return null;
+  const updated: EmergencyOut = {
+    ...item,
+    status: 'HELP_ON_THE_WAY',
+    acknowledged_by_id: item.acknowledged_by_id ?? actor.id,
+    acknowledged_by_name: item.acknowledged_by_name ?? actor.name,
+    acknowledged_at: item.acknowledged_at ?? new Date().toISOString(),
+    response_time_seconds: item.response_time_seconds ?? 5,
+    responding_by_id: actor.id,
+    responding_by_name: actor.name,
+    responding_at: new Date().toISOString(),
+    escalation_log: [
+      ...item.escalation_log,
+      `Help On The Way by ${actor.name}${body?.note ? ` (${body.note})` : ''}.`,
+    ],
+  };
+  db.emergencies[idx] = updated;
+  return structuredClone(updated);
+}
+
+export function cancelDemoEmergency(actor: Member, emergencyId: string, body?: EmergencyActionRequest): EmergencyOut | null {
+  const idx = db.emergencies.findIndex((e) => e.id === emergencyId);
+  const item = idx !== -1 ? db.emergencies[idx] : undefined;
+  if (!item) return null;
+  const updated: EmergencyOut = {
+    ...item,
+    status: 'CANCELLED',
+    location_sharing_active: false,
+    location_status: 'STOPPED',
+    cancelled_by_name: actor.name,
+    cancelled_at: new Date().toISOString(),
+    tracking_url: null,
+    escalation_log: [
+      ...item.escalation_log,
+      `Accidental alert CANCELLED by ${actor.name}${body?.note ? ` (${body.note})` : ''}.`,
+    ],
+  };
+  db.emergencies[idx] = updated;
+  return structuredClone(updated);
+}
+
+export function stopSharingDemoEmergency(actor: Member, emergencyId: string): EmergencyOut | null {
+  const idx = db.emergencies.findIndex((e) => e.id === emergencyId);
+  const item = idx !== -1 ? db.emergencies[idx] : undefined;
+  if (!item) return null;
+  const updated: EmergencyOut = {
+    ...item,
+    location_sharing_active: false,
+    location_status: 'STOPPED',
+    tracking_url: null,
+    escalation_log: [
+      ...item.escalation_log,
+      `Live GPS sharing stopped by ${actor.name}.`,
+    ],
+  };
+  db.emergencies[idx] = updated;
+  return structuredClone(updated);
 }
 
 export function silenceDemoEmergency(actor: Member, emergencyId: string): EmergencyOut | null {
@@ -463,6 +588,11 @@ export function registerDemoAccount(body: RegisterRequest) {
     fcm_registered: Boolean(body.fcm_device_token),
     firestore_synced: false,
     firestore_doc_path: null,
+    age: null,
+    blood_group: null,
+    allergies: null,
+    medical_conditions: null,
+    share_medical_in_sos: false,
     created_at: account.created_at,
   });
   return { access_token: `cs.demo.${account.id}`, token_type: 'bearer', account };
@@ -529,6 +659,11 @@ export function saveDemoProfile(body: ProfileIntakeRequest): ProfileRecordOut {
     fcm_registered: Boolean(body.fcm_device_token),
     firestore_synced: false,
     firestore_doc_path: null,
+    age: body.age ?? null,
+    blood_group: body.blood_group ?? null,
+    allergies: body.allergies ?? null,
+    medical_conditions: body.medical_conditions ?? null,
+    share_medical_in_sos: Boolean(body.share_medical_in_sos),
     created_at: '2027-01-10T15:35:00+05:30',
   };
   db.profiles.unshift(record);

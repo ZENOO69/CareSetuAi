@@ -1,3 +1,4 @@
+import json
 import os
 from typing import Any
 from sqlalchemy import select, text
@@ -23,7 +24,11 @@ _app_init_attempted = False
 def get_initialized_firebase_app():
     global _app_init_attempted
     settings = get_settings()
-    if not settings.firebase_project_id and not settings.google_application_credentials:
+    if (
+        not settings.firebase_project_id
+        and not settings.google_application_credentials
+        and not settings.firebase_service_account_json
+    ):
         return None
 
     import firebase_admin
@@ -37,8 +42,12 @@ def get_initialized_firebase_app():
     _app_init_attempted = True
 
     cred_path = settings.google_application_credentials.strip()
+    cred_json = settings.firebase_service_account_json.strip()
     options = {"projectId": settings.firebase_project_id} if settings.firebase_project_id else None
     try:
+        if cred_json:
+            parsed = json.loads(cred_json)
+            return firebase_admin.initialize_app(credentials.Certificate(parsed), options=options)
         if cred_path and os.path.exists(cred_path):
             return firebase_admin.initialize_app(credentials.Certificate(cred_path), options=options)
         if settings.firebase_project_id:

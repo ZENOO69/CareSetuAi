@@ -2,6 +2,7 @@ import hmac
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, WebSocket, WebSocketDisconnect
 from sqlalchemy.orm import Session
 from app.core.config import get_settings
+from app.core.rate_limit import limit_chat_requests, limit_emergency_requests
 from app.core.security import (
     create_caretaker_token,
     verify_caretaker_token,
@@ -23,6 +24,7 @@ from app.schemas.care import (
     DeviceTokenOut,
     DeviceTokenRegisterRequest,
     EmergencyActionRequest,
+    EmergencyLocationUpdateRequest,
     EmergencyOut,
     EmergencyTriggerRequest,
     FcmTestOut,
@@ -435,6 +437,7 @@ def trigger_sos_alert(
     response_model=AssistantChatResponse,
     operation_id="chatHealthAssistant",
     responses=PROBLEM_RESPONSES,
+    dependencies=[Depends(limit_chat_requests)],
 )
 def chat_health_assistant(
     household_id: str,
@@ -539,6 +542,7 @@ def list_emergencies(
     status_code=201,
     operation_id="triggerEmergency",
     responses=PROBLEM_RESPONSES,
+    dependencies=[Depends(limit_emergency_requests)],
 )
 def trigger_emergency(
     household_id: str,
@@ -579,6 +583,69 @@ def acknowledge_emergency(
 ) -> EmergencyOut:
     household = _require_household(db, household_id)
     return emergency_service.acknowledge_emergency(db, household, actor, emergency_id, body)
+
+@router.post(
+    "/households/{household_id}/emergencies/{emergency_id}/location",
+    response_model=EmergencyOut,
+    operation_id="updateEmergencyLocation",
+    responses=PROBLEM_RESPONSES,
+)
+def update_emergency_location(
+    household_id: str,
+    emergency_id: str,
+    body: EmergencyLocationUpdateRequest,
+    actor: HouseholdMember = Depends(get_verified_actor),
+    db: Session = Depends(get_db),
+) -> EmergencyOut:
+    household = _require_household(db, household_id)
+    return emergency_service.update_emergency_location(db, household, actor, emergency_id, body)
+
+@router.post(
+    "/households/{household_id}/emergencies/{emergency_id}/respond",
+    response_model=EmergencyOut,
+    operation_id="respondEmergency",
+    responses=PROBLEM_RESPONSES,
+)
+def respond_emergency(
+    household_id: str,
+    emergency_id: str,
+    body: EmergencyActionRequest | None = None,
+    actor: HouseholdMember = Depends(require_caregiver),
+    db: Session = Depends(get_db),
+) -> EmergencyOut:
+    household = _require_household(db, household_id)
+    return emergency_service.respond_emergency(db, household, actor, emergency_id, body)
+
+@router.post(
+    "/households/{household_id}/emergencies/{emergency_id}/cancel",
+    response_model=EmergencyOut,
+    operation_id="cancelEmergency",
+    responses=PROBLEM_RESPONSES,
+)
+def cancel_emergency(
+    household_id: str,
+    emergency_id: str,
+    body: EmergencyActionRequest | None = None,
+    actor: HouseholdMember = Depends(get_verified_actor),
+    db: Session = Depends(get_db),
+) -> EmergencyOut:
+    household = _require_household(db, household_id)
+    return emergency_service.cancel_emergency(db, household, actor, emergency_id, body)
+
+@router.post(
+    "/households/{household_id}/emergencies/{emergency_id}/stop-sharing",
+    response_model=EmergencyOut,
+    operation_id="stopEmergencySharing",
+    responses=PROBLEM_RESPONSES,
+)
+def stop_emergency_sharing(
+    household_id: str,
+    emergency_id: str,
+    actor: HouseholdMember = Depends(get_verified_actor),
+    db: Session = Depends(get_db),
+) -> EmergencyOut:
+    household = _require_household(db, household_id)
+    return emergency_service.stop_location_sharing(db, household, actor, emergency_id)
 
 @router.post(
     "/households/{household_id}/emergencies/{emergency_id}/resolve",

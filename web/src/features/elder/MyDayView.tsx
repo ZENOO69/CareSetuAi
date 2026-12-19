@@ -59,6 +59,7 @@ export function MyDayView() {
   const elderLargeText = useUIStore((s) => s.elderLargeText);
   const setElderLargeText = useUIStore((s) => s.setElderLargeText);
   const [sosModalOpen, setSosModalOpen] = React.useState(false);
+  const [locationConsent, setLocationConsent] = React.useState(true);
 
   const elderName = data?.elder_name ?? 'Family Elder';
   const dynamicGreeting =
@@ -82,8 +83,11 @@ export function MyDayView() {
     await Promise.allSettled([
       triggerEmergencyMut.mutateAsync({
         emergency_type: 'manual_sos',
+        severity: 'critical',
         reason: `${elderName} pressed Urgent Family Help (SOS) from My Day`,
         is_simulation: false,
+        location_consent: locationConsent,
+        location_status: locationConsent ? 'FETCHING' : 'STOPPED',
       }),
       triggerSos.mutateAsync({ reason: 'Older adult requested urgent family help (My Day)' }),
     ]);
@@ -329,20 +333,33 @@ export function MyDayView() {
         title={t.elder.helpDialogTitle}
         description={t.elder.helpDialogDesc}
       >
-        <div className="flex flex-wrap gap-3 pt-2">
-          <Button
-            variant="destructive"
-            size="elder"
-            isLoading={triggerSos.isPending}
-            loadingLabel={t.elder.updating}
-            onClick={() => void handleConfirmSos()}
-          >
-            <PhoneCall className="h-5 w-5" aria-hidden="true" />
-            <span>{t.elder.confirmHelpBtn}</span>
-          </Button>
-          <Button variant="outline" size="elder" onClick={() => setSosModalOpen(false)}>
-            <span>{t.elder.cancelBtn}</span>
-          </Button>
+        <div className="space-y-4 pt-2">
+          <label className="flex cursor-pointer items-start gap-2 rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] p-3 text-sm text-[var(--text-primary)]">
+            <input
+              type="checkbox"
+              checked={locationConsent}
+              onChange={(e) => setLocationConsent(e.target.checked)}
+              className="mt-1 h-4 w-4 accent-[var(--brand-primary)]"
+            />
+            <span>
+              Share live GPS location with my family caregivers during this emergency (expires automatically when marked safe).
+            </span>
+          </label>
+          <div className="flex flex-wrap gap-3">
+            <Button
+              variant="destructive"
+              size="elder"
+              isLoading={triggerSos.isPending || triggerEmergencyMut.isPending}
+              loadingLabel={t.elder.updating}
+              onClick={() => void handleConfirmSos()}
+            >
+              <PhoneCall className="h-5 w-5" aria-hidden="true" />
+              <span>{t.elder.confirmHelpBtn}</span>
+            </Button>
+            <Button variant="outline" size="elder" onClick={() => setSosModalOpen(false)}>
+              <span>{t.elder.cancelBtn}</span>
+            </Button>
+          </div>
         </div>
       </Modal>
     </Container>

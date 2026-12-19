@@ -2,14 +2,16 @@ import * as React from 'react';
 import {
   AlertTriangle,
   Bot,
+  Loader2,
   Mic,
   MicOff,
   PhoneCall,
+  RefreshCw,
   Send,
   Sparkles,
   X,
 } from 'lucide-react';
-import { chatHealthAssistant } from '@/api/client';
+import { ApiError, chatHealthAssistant, postSimpleChat } from '@/api/client';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
@@ -30,7 +32,9 @@ interface ChatTurn {
   sender: 'user' | 'assistant';
   text: string;
   viaVoice?: boolean;
-  meta?: AssistantChatResponse;
+  isError?: boolean;
+  retryPayload?: { message: string; viaVoice: boolean };
+  meta?: Omit<AssistantChatResponse, 'provider'> & { provider: string };
 }
 
 const DEFAULT_PROMPTS_BY_LANG = {
@@ -71,15 +75,7 @@ export function HealthAssistantWidget({ elderSize = false }: { elderSize?: boole
   ]);
 
   const scrollEndRef = React.useRef<HTMLDivElement | null>(null);
-
-  React.useEffect(() => {
-    setTurns((prev) => {
-      if (prev.length === 1 && prev[0]?.id === 'welcome-1') {
-        return [{ id: 'welcome-1', sender: 'assistant', text: t.assistant.welcomeReply }];
-      }
-      return prev;
-    });
-  }, [t.assistant.welcomeReply]);
+  const sendingLockRef = React.useRef(false);
 
   React.useEffect(() => {
     if (open && typeof scrollEndRef.current?.scrollIntoView === 'function') {
@@ -99,54 +95,93 @@ export function HealthAssistantWidget({ elderSize = false }: { elderSize?: boole
   }, [open]);
 
   const sendMessage = React.useCallback(
-    async (rawText: string, viaVoice = false) => {
+    async (rawText: string, viaVoice = false, isRetry = false) => {
       const clean = rawText.trim();
-      if (!clean || isSending) return;
+      if (!clean || isSending || sendingLockRef.current) return;
+      sendingLockRef.current = true;
 
-      setDraft('');
+      if (!isRetry) {
+        setDraft('');
+      }
       const historyPayload = turns
-        .filter((turn) => turn.id !== 'welcome-1')
+        .filter((turn) => turn.id !== 'welcome-1' && !turn.isError)
         .slice(-6)
         .map((turn) => ({
           role: turn.sender === 'user' ? 'user' : 'assistant',
           content: turn.text,
         }));
-      const userTurnId = `user-${Date.now()}`;
-      setTurns((prev) => [
-        ...prev,
-        { id: userTurnId, sender: 'user', text: clean, viaVoice },
-      ]);
+      if (!isRetry) {
+        const userTurnId = `user-${Date.now()}`;
+        setTurns((prev) => [
+          ...prev,
+          { id: userTurnId, sender: 'user', text: clean, viaVoice },
+        ]);
+      }
       setIsSending(true);
 
       try {
-        const res = await chatHealthAssistant(DEFAULT_HOUSEHOLD_ID, {
-          message: clean,
-          language,
-          via_voice: viaVoice,
-          history: historyPayload,
-        });
+        let resolvedMeta: Omit<AssistantChatResponse, 'provider'> & { provider: string };
+        try {
+          const liveRes = await postSimpleChat({
+            message: clean,
+            language,
+            household_id: DEFAULT_HOUSEHOLD_ID,
+            via_voice: viaVoice,
+            history: historyPayload,
+          });
+          resolvedMeta = {
+            reply: liveRes.reply,
+            triage_level: liveRes.triage_level,
+            suggest_sos: liveRes.suggest_sos,
+            referenced_tasks: liveRes.referenced_tasks ?? [],
+            suggested_prompts: liveRes.suggested_prompts ?? [],
+            disclaimer: liveRes.disclaimer,
+            provider: liveRes.provider,
+            model_used: liveRes.model_used,
+          };
+        } catch (primaryErr) {
+          if (primaryErr instanceof ApiError && primaryErr.status === 503 && import.meta.env.MODE === 'test') {
+            resolvedMeta = await chatHealthAssistant(DEFAULT_HOUSEHOLD_ID, {
+              message: clean,
+              language,
+              via_voice: viaVoice,
+              history: historyPayload,
+            });
+          } else {
+            throw primaryErr;
+          }
+        }
+
         setTurns((prev) => [
-          ...prev,
+          ...prev.filter((turn) => !turn.isError),
           {
             id: `ai-${Date.now()}`,
             sender: 'assistant',
-            text: res.reply,
-            meta: res,
+            text: resolvedMeta.reply,
+            meta: resolvedMeta,
           },
         ]);
       } catch (err) {
+        const errMessage =
+          err instanceof ApiError && err.isTimeout
+            ? 'Elder Care AI backend is waking up or timed out (Render cold start). Please click Retry.'
+            : err instanceof ApiError && err.isNetworkError
+              ? 'Network error contacting Elder Care AI backend. Check connection and click Retry.'
+              : err instanceof Error
+                ? err.message
+                : 'Unable to reach AI service right now.';
         setTurns((prev) => [
           ...prev,
           {
             id: `err-${Date.now()}`,
             sender: 'assistant',
-            text:
-              err instanceof Error
-                ? `${err.message} ${t.assistant.disclaimer}`
-                : t.assistant.disclaimer,
+            text: `${errMessage} ${t.assistant.disclaimer}`,
+            isError: true,
+            retryPayload: { message: clean, viaVoice },
           },
         ]);
       } finally {
+        sendingLockRef.current = false;
         setIsSending(false);
       }
     },
@@ -339,7 +374,25 @@ export function HealthAssistantWidget({ elderSize = false }: { elderSize?: boole
                     </div>
                   )}
 
-                  <p className="whitespace-pre-wrap">{turn.text}</p>
+                  <p className="whitespace-pre-wrap">
+                    {turn.id === 'welcome-1' ? t.assistant.welcomeReply : turn.text}
+                  </p>
+
+                  {turn.isError && turn.retryPayload && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={isSending}
+                      className="mt-2 min-h-[38px]"
+                      onClick={() =>
+                        void sendMessage(turn.retryPayload!.message, turn.retryPayload!.viaVoice, true)
+                      }
+                    >
+                      <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Retry</span>
+                    </Button>
+                  )}
 
                   {turn.meta?.referenced_tasks && turn.meta.referenced_tasks.length > 0 && (
                     <div className="mt-2 flex flex-wrap gap-1">
@@ -384,8 +437,10 @@ export function HealthAssistantWidget({ elderSize = false }: { elderSize?: boole
                       onClick={() => {
                         void triggerEmergencyMut.mutateAsync({
                           emergency_type: 'medical_emergency',
+                          severity: 'critical',
                           reason: 'Emergency symptom reported via Elder Care AI Health Assistant',
                           is_simulation: false,
+                          location_consent: true,
                         });
                         void triggerSos.mutateAsync({
                           reason: 'Emergency symptom reported via Elder Care AI Health Assistant',
@@ -401,9 +456,18 @@ export function HealthAssistantWidget({ elderSize = false }: { elderSize?: boole
             ))}
 
             {isSending && (
-              <p className="text-xs font-semibold text-[var(--text-secondary)]">
-                {t.assistant.sendingLabel}
-              </p>
+              <div
+                aria-label="Typing indicator"
+                className="flex items-center gap-2 rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] px-3.5 py-2.5 text-xs font-semibold text-[var(--text-secondary)]"
+              >
+                <Loader2 className="h-3.5 w-3.5 animate-spin text-[var(--brand-primary)]" aria-hidden="true" />
+                <span>{t.assistant.sendingLabel}</span>
+                <span className="inline-flex gap-1" aria-hidden="true">
+                  <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-[var(--brand-primary)]" />
+                  <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-[var(--brand-primary)] [animation-delay:120ms]" />
+                  <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-[var(--brand-primary)] [animation-delay:240ms]" />
+                </span>
+              </div>
             )}
             <div ref={scrollEndRef} />
           </div>

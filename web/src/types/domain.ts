@@ -33,6 +33,8 @@ export type FcmTestOut = components['schemas']['FcmTestOut'];
 export type FirestoreSyncOut = components['schemas']['FirestoreSyncOut'];
 export type AssistantChatRequest = components['schemas']['AssistantChatRequest'];
 export type AssistantChatResponse = components['schemas']['AssistantChatResponse'];
+export type SimpleChatRequest = components['schemas']['SimpleChatRequest'];
+export type SimpleChatResponse = components['schemas']['SimpleChatResponse'];
 export type HouseholdSetupRequest = components['schemas']['HouseholdSetupRequest'];
 export type HouseholdSetupOut = components['schemas']['HouseholdSetupOut'];
 
@@ -42,10 +44,14 @@ export type CaretakerUnlockOut = components['schemas']['CaretakerUnlockOut'];
 export type DeviceTokenRegisterRequest = components['schemas']['DeviceTokenRegisterRequest'];
 export type DeviceTokenOut = components['schemas']['DeviceTokenOut'];
 export type EmergencyTriggerRequest = components['schemas']['EmergencyTriggerRequest'];
+export type EmergencyLocationUpdateRequest = components['schemas']['EmergencyLocationUpdateRequest'];
 export type EmergencyActionRequest = components['schemas']['EmergencyActionRequest'];
 export type EmergencyOut = components['schemas']['EmergencyOut'];
+export type ResponderMedicalSummary = components['schemas']['ResponderMedicalSummary'];
 export type EmergencyType = EmergencyOut['emergency_type'];
 export type EmergencyStatus = EmergencyOut['status'];
+export type LocationStatus = EmergencyOut['location_status'];
+export type EmergencySeverity = EmergencyOut['severity'];
 
 export type HouseholdRole = DayPlan['role'];
 export type TaskKind = Task['kind'];

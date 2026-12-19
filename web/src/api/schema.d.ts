@@ -451,6 +451,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/households/{household_id}/emergencies/{emergency_id}/location": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Update Emergency Location */
+        post: operations["updateEmergencyLocation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/households/{household_id}/emergencies/{emergency_id}/respond": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Respond Emergency */
+        post: operations["respondEmergency"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/households/{household_id}/emergencies/{emergency_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel Emergency */
+        post: operations["cancelEmergency"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/households/{household_id}/emergencies/{emergency_id}/stop-sharing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Stop Emergency Sharing */
+        post: operations["stopEmergencySharing"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/households/{household_id}/emergencies/{emergency_id}/resolve": {
         parameters: {
             query?: never;
@@ -462,6 +530,210 @@ export interface paths {
         put?: never;
         /** Resolve Emergency */
         post: operations["resolveEmergency"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/chat": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Post Simple Chat */
+        post: operations["postSimpleChat"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/emergency/create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create Emergency */
+        post: operations["createEmergencyApi"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/emergency/active": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Active Emergencies */
+        get: operations["listActiveEmergenciesApi"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/emergency/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Emergency History */
+        get: operations["listEmergencyHistoryApi"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/emergency/{emergency_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Emergency Detail */
+        get: operations["getEmergencyByIdApi"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/emergency/{emergency_id}/location": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Update Location */
+        post: operations["updateEmergencyLocationApi"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/emergency/{emergency_id}/acknowledge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Acknowledge */
+        post: operations["acknowledgeEmergencyApi"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/emergency/{emergency_id}/respond": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Respond */
+        post: operations["respondEmergencyApi"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/emergency/{emergency_id}/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Resolve */
+        post: operations["resolveEmergencyApi"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/emergency/{emergency_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel */
+        post: operations["cancelEmergencyApi"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/emergency/{emergency_id}/stop-sharing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Stop Sharing */
+        post: operations["stopEmergencySharingApi"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Root */
+        get: operations["root__get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -670,6 +942,29 @@ export interface components {
             /** Note */
             note?: string | null;
         };
+        /** EmergencyLocationUpdateRequest */
+        EmergencyLocationUpdateRequest: {
+            /** Latitude */
+            latitude?: number | null;
+            /** Longitude */
+            longitude?: number | null;
+            /** Accuracy */
+            accuracy?: number | null;
+            /** Speed */
+            speed?: number | null;
+            /** Heading */
+            heading?: number | null;
+            /** Address */
+            address?: string | null;
+            /**
+             * Location Status
+             * @default LIVE
+             * @enum {string}
+             */
+            location_status: "FETCHING" | "LIVE" | "STALE" | "PERMISSION_DENIED" | "UNAVAILABLE" | "OFFLINE" | "STOPPED";
+            /** Location Timestamp */
+            location_timestamp?: string | null;
+        };
         /** EmergencyOut */
         EmergencyOut: {
             /** Id */
@@ -691,6 +986,12 @@ export interface components {
              * @enum {string}
              */
             emergency_type: "fall_detected" | "manual_sos" | "medical_emergency" | "no_response" | "mobile_app_sos" | "monitoring_critical" | "caregiver_manual";
+            /**
+             * Severity
+             * @default critical
+             * @enum {string}
+             */
+            severity: "critical" | "high" | "moderate";
             /** Is Simulation */
             is_simulation: boolean;
             /** Reason */
@@ -701,15 +1002,46 @@ export interface components {
             latitude: number | null;
             /** Longitude */
             longitude: number | null;
+            /** Accuracy */
+            accuracy?: number | null;
+            /** Speed */
+            speed?: number | null;
+            /** Heading */
+            heading?: number | null;
+            /** Address */
+            address?: string | null;
+            /**
+             * Location Status
+             * @default FETCHING
+             * @enum {string}
+             */
+            location_status: "FETCHING" | "LIVE" | "STALE" | "PERMISSION_DENIED" | "UNAVAILABLE" | "OFFLINE" | "STOPPED";
+            /** Location Timestamp */
+            location_timestamp?: string | null;
+            /**
+             * Location Sharing Active
+             * @default true
+             */
+            location_sharing_active: boolean;
             /** Maps Url */
             maps_url: string | null;
+            /** Navigation Url */
+            navigation_url?: string | null;
+            /** Tracking Url */
+            tracking_url?: string | null;
             /** Emergency Contact Phone */
             emergency_contact_phone: string | null;
             /**
              * Status
              * @enum {string}
              */
-            status: "ACTIVE" | "ACKNOWLEDGED" | "RESOLVED";
+            status: "ACTIVE" | "ACKNOWLEDGED" | "HELP_ON_THE_WAY" | "RESOLVED" | "CANCELLED";
+            /** Assigned Caregivers */
+            assigned_caregivers?: string[];
+            /** Notification Status */
+            notification_status?: {
+                [key: string]: string;
+            };
             /** Escalation Stage */
             escalation_stage: number;
             /** Escalation Log */
@@ -724,12 +1056,27 @@ export interface components {
             acknowledged_at: string | null;
             /** Response Time Seconds */
             response_time_seconds: number | null;
+            /** Responding By Id */
+            responding_by_id?: string | null;
+            /** Responding By Name */
+            responding_by_name?: string | null;
+            /** Responding At */
+            responding_at?: string | null;
             /** Resolved By Name */
             resolved_by_name: string | null;
             /** Resolved At */
             resolved_at: string | null;
             /** Resolution Time Seconds */
             resolution_time_seconds: number | null;
+            /** Cancelled By Name */
+            cancelled_by_name?: string | null;
+            /** Cancelled At */
+            cancelled_at?: string | null;
+            /** Expires At */
+            expires_at?: string | null;
+            /** Updated At */
+            updated_at?: string | null;
+            responder_medical?: components["schemas"]["ResponderMedicalSummary"] | null;
             /** Sha256 Hash */
             sha256_hash: string;
             /** Created At */
@@ -743,6 +1090,12 @@ export interface components {
              * @enum {string}
              */
             emergency_type: "fall_detected" | "manual_sos" | "medical_emergency" | "no_response" | "mobile_app_sos" | "monitoring_critical" | "caregiver_manual";
+            /**
+             * Severity
+             * @default critical
+             * @enum {string}
+             */
+            severity: "critical" | "high" | "moderate";
             /**
              * Reason
              * @default Emergency SOS alert triggered
@@ -763,6 +1116,25 @@ export interface components {
             latitude?: number | null;
             /** Longitude */
             longitude?: number | null;
+            /** Accuracy */
+            accuracy?: number | null;
+            /** Speed */
+            speed?: number | null;
+            /** Heading */
+            heading?: number | null;
+            /** Address */
+            address?: string | null;
+            /** Location Status */
+            location_status?: ("FETCHING" | "LIVE" | "STALE" | "PERMISSION_DENIED" | "UNAVAILABLE" | "OFFLINE" | "STOPPED") | null;
+            /** Location Timestamp */
+            location_timestamp?: string | null;
+            /**
+             * Location Consent
+             * @default true
+             */
+            location_consent: boolean;
+            /** Household Id */
+            household_id?: string | null;
             /** Notify Phone */
             notify_phone?: string | null;
         };
@@ -1003,6 +1375,19 @@ export interface components {
             care_notes: string;
             /** Fcm Device Token */
             fcm_device_token?: string | null;
+            /** Age */
+            age?: number | null;
+            /** Blood Group */
+            blood_group?: string | null;
+            /** Allergies */
+            allergies?: string | null;
+            /** Medical Conditions */
+            medical_conditions?: string | null;
+            /**
+             * Share Medical In Sos
+             * @default false
+             */
+            share_medical_in_sos: boolean;
         };
         /** ProfileRecordOut */
         ProfileRecordOut: {
@@ -1038,6 +1423,19 @@ export interface components {
             firestore_synced: boolean;
             /** Firestore Doc Path */
             firestore_doc_path: string | null;
+            /** Age */
+            age?: number | null;
+            /** Blood Group */
+            blood_group?: string | null;
+            /** Allergies */
+            allergies?: string | null;
+            /** Medical Conditions */
+            medical_conditions?: string | null;
+            /**
+             * Share Medical In Sos
+             * @default false
+             */
+            share_medical_in_sos: boolean;
             /** Created At */
             created_at: string;
         };
@@ -1113,6 +1511,26 @@ export interface components {
              */
             decision: "accept" | "decline";
         };
+        /** ResponderMedicalSummary */
+        ResponderMedicalSummary: {
+            /** Elder Name */
+            elder_name: string;
+            /** Age */
+            age?: number | null;
+            /** Blood Group */
+            blood_group?: string | null;
+            /** Allergies */
+            allergies?: string | null;
+            /** Medical Conditions */
+            medical_conditions?: string | null;
+            /** Emergency Contact */
+            emergency_contact?: string | null;
+            /**
+             * Consent Approved
+             * @default false
+             */
+            consent_approved: boolean;
+        };
         /** ServiceCheck */
         ServiceCheck: {
             /** Connected */
@@ -1121,6 +1539,55 @@ export interface components {
             detail: string;
             /** Action Url */
             action_url?: string | null;
+        };
+        /** SimpleChatRequest */
+        SimpleChatRequest: {
+            /** Message */
+            message: string;
+            /**
+             * Language
+             * @default en
+             * @enum {string}
+             */
+            language: "en" | "hi" | "mr";
+            /** Household Id */
+            household_id?: string | null;
+            /**
+             * Via Voice
+             * @default false
+             */
+            via_voice: boolean;
+            /** History */
+            history?: {
+                [key: string]: string;
+            }[];
+        };
+        /** SimpleChatResponse */
+        SimpleChatResponse: {
+            /** Success */
+            success: boolean;
+            /** Reply */
+            reply: string;
+            /**
+             * Triage Level
+             * @enum {string}
+             */
+            triage_level: "routine" | "caution" | "urgent";
+            /** Suggest Sos */
+            suggest_sos: boolean;
+            /** Referenced Tasks */
+            referenced_tasks?: string[];
+            /** Suggested Prompts */
+            suggested_prompts?: string[];
+            /** Disclaimer */
+            disclaimer: string;
+            /**
+             * Provider
+             * @default nvidia
+             */
+            provider: string;
+            /** Model Used */
+            model_used?: string | null;
         };
         /** SosAlertOut */
         SosAlertOut: {
@@ -3313,6 +3780,310 @@ export interface operations {
             };
         };
     };
+    updateEmergencyLocation: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-demo-actor"?: string | null;
+                "x-consumer-mode"?: string | null;
+                "x-caretaker-token"?: string | null;
+            };
+            path: {
+                household_id: string;
+                emergency_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmergencyLocationUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmergencyOut"];
+                };
+            };
+            /** @description Missing or invalid sign-in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Action outside viewer permissions. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Resource unavailable in this household. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description State changed or request already resolved. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    respondEmergency: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-demo-actor"?: string | null;
+                "x-consumer-mode"?: string | null;
+                "x-caretaker-token"?: string | null;
+            };
+            path: {
+                household_id: string;
+                emergency_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["EmergencyActionRequest"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmergencyOut"];
+                };
+            };
+            /** @description Missing or invalid sign-in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Action outside viewer permissions. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Resource unavailable in this household. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description State changed or request already resolved. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancelEmergency: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-demo-actor"?: string | null;
+                "x-consumer-mode"?: string | null;
+                "x-caretaker-token"?: string | null;
+            };
+            path: {
+                household_id: string;
+                emergency_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["EmergencyActionRequest"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmergencyOut"];
+                };
+            };
+            /** @description Missing or invalid sign-in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Action outside viewer permissions. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Resource unavailable in this household. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description State changed or request already resolved. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    stopEmergencySharing: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-demo-actor"?: string | null;
+                "x-consumer-mode"?: string | null;
+                "x-caretaker-token"?: string | null;
+            };
+            path: {
+                household_id: string;
+                emergency_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmergencyOut"];
+                };
+            };
+            /** @description Missing or invalid sign-in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Action outside viewer permissions. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Resource unavailable in this household. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description State changed or request already resolved. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     resolveEmergency: {
         parameters: {
             query?: never;
@@ -3386,6 +4157,446 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    postSimpleChat: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-demo-actor"?: string | null;
+                "x-consumer-mode"?: string | null;
+                "x-caretaker-token"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SimpleChatRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SimpleChatResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    createEmergencyApi: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-demo-actor"?: string | null;
+                "x-consumer-mode"?: string | null;
+                "x-caretaker-token"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmergencyTriggerRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmergencyOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listActiveEmergenciesApi: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-demo-actor"?: string | null;
+                "x-consumer-mode"?: string | null;
+                "x-caretaker-token"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmergencyOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listEmergencyHistoryApi: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-demo-actor"?: string | null;
+                "x-consumer-mode"?: string | null;
+                "x-caretaker-token"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmergencyOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getEmergencyByIdApi: {
+        parameters: {
+            query?: {
+                track?: string | null;
+            };
+            header?: {
+                authorization?: string | null;
+                "x-demo-actor"?: string | null;
+                "x-consumer-mode"?: string | null;
+                "x-caretaker-token"?: string | null;
+            };
+            path: {
+                emergency_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmergencyOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    updateEmergencyLocationApi: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-demo-actor"?: string | null;
+                "x-consumer-mode"?: string | null;
+                "x-caretaker-token"?: string | null;
+            };
+            path: {
+                emergency_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmergencyLocationUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmergencyOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    acknowledgeEmergencyApi: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-demo-actor"?: string | null;
+                "x-consumer-mode"?: string | null;
+                "x-caretaker-token"?: string | null;
+            };
+            path: {
+                emergency_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["EmergencyActionRequest"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmergencyOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    respondEmergencyApi: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-demo-actor"?: string | null;
+                "x-consumer-mode"?: string | null;
+                "x-caretaker-token"?: string | null;
+            };
+            path: {
+                emergency_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["EmergencyActionRequest"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmergencyOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    resolveEmergencyApi: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-demo-actor"?: string | null;
+                "x-consumer-mode"?: string | null;
+                "x-caretaker-token"?: string | null;
+            };
+            path: {
+                emergency_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["EmergencyActionRequest"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmergencyOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancelEmergencyApi: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-demo-actor"?: string | null;
+                "x-consumer-mode"?: string | null;
+                "x-caretaker-token"?: string | null;
+            };
+            path: {
+                emergency_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["EmergencyActionRequest"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmergencyOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    stopEmergencySharingApi: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-demo-actor"?: string | null;
+                "x-consumer-mode"?: string | null;
+                "x-caretaker-token"?: string | null;
+            };
+            path: {
+                emergency_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmergencyOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    root__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: string;
+                    };
                 };
             };
         };

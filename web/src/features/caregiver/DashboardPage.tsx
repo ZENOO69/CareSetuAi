@@ -89,8 +89,10 @@ export function DashboardPage() {
     await Promise.allSettled([
       triggerEmergencyMut.mutateAsync({
         emergency_type: 'caregiver_manual',
+        severity: 'critical',
         reason: 'Urgent SOS alert from Elder Care AI Dashboard',
         is_simulation: false,
+        location_consent: true,
       }),
       triggerSos.mutateAsync({
         reason: 'Urgent SOS alert from Elder Care AI Dashboard',

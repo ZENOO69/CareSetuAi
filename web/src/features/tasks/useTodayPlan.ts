@@ -3,6 +3,7 @@ import {
   ApiError,
   acknowledgeEmergency,
   addWellnessEntry,
+  cancelEmergency,
   completeTaskById,
   createTask,
   fetchFirebaseStatus,
@@ -16,10 +17,12 @@ import {
   listWellnessEntries,
   requestTaskHandover,
   resolveEmergency,
+  respondEmergency,
   respondToHandoverRequest,
   revokeMemberAccess,
   saveProfileIntake,
   silenceEmergency,
+  stopEmergencySharing,
   syncFirestoreDatabase,
   testFcmDispatch,
   triggerEmergency,
@@ -217,11 +220,76 @@ export function useEmergencyMutations(householdId: string = DEFAULT_HOUSEHOLD_ID
     },
   });
 
+  const respondEmergencyMut = useMutation({
+    mutationFn: ({ emergencyId, body }: { emergencyId: string; body?: EmergencyActionRequest }) =>
+      respondEmergency(householdId, emergencyId, body),
+    retry: false,
+    onSuccess: async (item) => {
+      await syncEmergency(item);
+      addToast({
+        title: 'Help On The Way',
+        description: `${item.responding_by_name ?? 'Caregiver'} is heading to ${item.elderly_person_name}.`,
+        variant: 'info',
+      });
+    },
+    onError: (err) => {
+      addToast({
+        title: 'Could not confirm response',
+        description: err instanceof Error ? err.message : 'Caregiver role required.',
+        variant: 'error',
+      });
+    },
+  });
+
+  const cancelEmergencyMut = useMutation({
+    mutationFn: ({ emergencyId, body }: { emergencyId: string; body?: EmergencyActionRequest }) =>
+      cancelEmergency(householdId, emergencyId, body),
+    retry: false,
+    onSuccess: async (item) => {
+      await syncEmergency(item);
+      addToast({
+        title: 'Accidental Alert Cancelled',
+        description: 'Emergency closed and GPS tracking stopped cleanly.',
+        variant: 'info',
+      });
+    },
+    onError: (err) => {
+      addToast({
+        title: 'Could not cancel alert',
+        description: err instanceof Error ? err.message : 'Unable to cancel alert.',
+        variant: 'error',
+      });
+    },
+  });
+
+  const stopSharingMut = useMutation({
+    mutationFn: (emergencyId: string) => stopEmergencySharing(householdId, emergencyId),
+    retry: false,
+    onSuccess: async (item) => {
+      await syncEmergency(item);
+      addToast({
+        title: 'Location sharing stopped',
+        description: 'Live GPS tracking stopped cleanly.',
+        variant: 'info',
+      });
+    },
+    onError: (err) => {
+      addToast({
+        title: 'Could not stop location sharing',
+        description: err instanceof Error ? err.message : 'Unable to stop sharing.',
+        variant: 'error',
+      });
+    },
+  });
+
   return {
     triggerEmergencyMut,
     silenceEmergencyMut,
     acknowledgeEmergencyMut,
+    respondEmergencyMut,
     resolveEmergencyMut,
+    cancelEmergencyMut,
+    stopSharingMut,
   };
 }
 

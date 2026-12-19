@@ -208,6 +208,11 @@ class ProfileIntakeRequest(BaseModel):
     emergency_contact_phone: str | None = Field(default=None, max_length=32)
     care_notes: str = Field(default="Standard daily coordination", max_length=1000)
     fcm_device_token: str | None = Field(default=None, max_length=512)
+    age: int | None = Field(default=None, ge=1, le=125)
+    blood_group: str | None = Field(default=None, max_length=16)
+    allergies: str | None = Field(default=None, max_length=300)
+    medical_conditions: str | None = Field(default=None, max_length=400)
+    share_medical_in_sos: bool = False
 
 class ProfileRecordOut(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -227,6 +232,11 @@ class ProfileRecordOut(BaseModel):
     fcm_registered: bool
     firestore_synced: bool
     firestore_doc_path: str | None
+    age: int | None = None
+    blood_group: str | None = None
+    allergies: str | None = None
+    medical_conditions: str | None = None
+    share_medical_in_sos: bool = False
     created_at: str
 
 class ServiceCheck(BaseModel):
@@ -279,6 +289,26 @@ class AssistantChatResponse(BaseModel):
     provider: Literal["nvidia", "gemini", "care-engine"]
     model_used: str | None = None
 
+class SimpleChatRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    message: str = Field(min_length=1, max_length=1000)
+    language: Literal["en", "hi", "mr"] = "en"
+    household_id: str | None = Field(default=None, max_length=64)
+    via_voice: bool = False
+    history: list[dict[str, str]] = Field(default_factory=list, max_length=12)
+
+class SimpleChatResponse(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    success: bool
+    reply: str
+    triage_level: Literal["routine", "caution", "urgent"]
+    suggest_sos: bool
+    referenced_tasks: list[str] = Field(default_factory=list)
+    suggested_prompts: list[str] = Field(default_factory=list)
+    disclaimer: str
+    provider: str = "nvidia"
+    model_used: str | None = None
+
 class MumbaiTimeOut(BaseModel):
     model_config = ConfigDict(extra="forbid")
     iso_timestamp: str
@@ -326,19 +356,59 @@ EmergencyType = Literal[
     "monitoring_critical",
     "caregiver_manual",
 ]
-EmergencyStatus = Literal["ACTIVE", "ACKNOWLEDGED", "RESOLVED"]
+EmergencyStatus = Literal["ACTIVE", "ACKNOWLEDGED", "HELP_ON_THE_WAY", "RESOLVED", "CANCELLED"]
+LocationStatus = Literal[
+    "FETCHING",
+    "LIVE",
+    "STALE",
+    "PERMISSION_DENIED",
+    "UNAVAILABLE",
+    "OFFLINE",
+    "STOPPED",
+]
+EmergencySeverity = Literal["critical", "high", "moderate"]
+
+class ResponderMedicalSummary(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    elder_name: str
+    age: int | None = None
+    blood_group: str | None = None
+    allergies: str | None = None
+    medical_conditions: str | None = None
+    emergency_contact: str | None = None
+    consent_approved: bool = False
 
 class EmergencyTriggerRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     emergency_type: EmergencyType = "manual_sos"
+    severity: EmergencySeverity = "critical"
     reason: str = Field(default="Emergency SOS alert triggered", min_length=2, max_length=300)
     is_simulation: bool = False
     elderly_person_id: str | None = None
     elderly_photo_url: str | None = Field(default=None, max_length=500)
     location_label: str | None = Field(default=None, max_length=240)
-    latitude: float | None = None
-    longitude: float | None = None
+    latitude: float | None = Field(default=None, ge=-90.0, le=90.0)
+    longitude: float | None = Field(default=None, ge=-180.0, le=180.0)
+    accuracy: float | None = Field(default=None, ge=0.0, le=100_000.0)
+    speed: float | None = Field(default=None, ge=0.0, le=500.0)
+    heading: float | None = Field(default=None, ge=0.0, le=360.0)
+    address: str | None = Field(default=None, max_length=300)
+    location_status: LocationStatus | None = None
+    location_timestamp: str | None = Field(default=None, max_length=64)
+    location_consent: bool = True
+    household_id: str | None = Field(default=None, max_length=64)
     notify_phone: str | None = Field(default=None, max_length=32)
+
+class EmergencyLocationUpdateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    latitude: float | None = Field(default=None, ge=-90.0, le=90.0)
+    longitude: float | None = Field(default=None, ge=-180.0, le=180.0)
+    accuracy: float | None = Field(default=None, ge=0.0, le=100_000.0)
+    speed: float | None = Field(default=None, ge=0.0, le=500.0)
+    heading: float | None = Field(default=None, ge=0.0, le=360.0)
+    address: str | None = Field(default=None, max_length=300)
+    location_status: LocationStatus = "LIVE"
+    location_timestamp: str | None = Field(default=None, max_length=64)
 
 class EmergencyActionRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -354,14 +424,26 @@ class EmergencyOut(BaseModel):
     triggered_by_id: str
     triggered_by_name: str
     emergency_type: EmergencyType
+    severity: EmergencySeverity = "critical"
     is_simulation: bool
     reason: str
     location_label: str
     latitude: float | None
     longitude: float | None
+    accuracy: float | None = None
+    speed: float | None = None
+    heading: float | None = None
+    address: str | None = None
+    location_status: LocationStatus = "FETCHING"
+    location_timestamp: str | None = None
+    location_sharing_active: bool = True
     maps_url: str | None
+    navigation_url: str | None = None
+    tracking_url: str | None = None
     emergency_contact_phone: str | None
     status: EmergencyStatus
+    assigned_caregivers: list[str] = Field(default_factory=list)
+    notification_status: dict[str, str] = Field(default_factory=dict)
     escalation_stage: int
     escalation_log: list[str]
     silenced_at: str | None
@@ -369,9 +451,17 @@ class EmergencyOut(BaseModel):
     acknowledged_by_name: str | None
     acknowledged_at: str | None
     response_time_seconds: int | None
+    responding_by_id: str | None = None
+    responding_by_name: str | None = None
+    responding_at: str | None = None
     resolved_by_name: str | None
     resolved_at: str | None
     resolution_time_seconds: int | None
+    cancelled_by_name: str | None = None
+    cancelled_at: str | None = None
+    expires_at: str | None = None
+    updated_at: str | None = None
+    responder_medical: ResponderMedicalSummary | None = None
     sha256_hash: str
     created_at: str
 

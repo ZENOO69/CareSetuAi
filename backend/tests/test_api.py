@@ -37,11 +37,14 @@ client = TestClient(app)
 def test_health():
     res = client.get("/health")
     assert res.status_code == 200
-    assert res.json() == {"status": "ok"}
+    assert res.json() == {"status": "healthy"}
 
-    root_res = client.get("/", follow_redirects=False)
-    assert root_res.status_code in (302, 307)
-    assert root_res.headers["location"] == "/docs"
+    root_res = client.get("/")
+    assert root_res.status_code == 200
+    assert root_res.json() == {
+        "message": "Elder Care AI Backend is running",
+        "status": "online",
+    }
 
     fav_res = client.get("/favicon.ico")
     assert fav_res.status_code == 204
@@ -432,7 +435,7 @@ def test_elder_readonly_enforcement_and_emergency_lifecycle_and_nvidia_mock(monk
     eid = emg_data["id"]
     assert emg_data["status"] == "ACTIVE"
     assert emg_data["is_simulation"] is True
-    assert "maps.google.com" in (emg_data["maps_url"] or "")
+    assert "google.com/maps" in (emg_data["maps_url"] or "")
 
     sil = client.post(
         f"/api/v1/households/home-1/emergencies/{eid}/silence",
@@ -683,4 +686,158 @@ def test_dual_auth_roles_firebase_uid_rbac_and_cross_household_isolation(monkeyp
     me_fb = client.get("/api/v1/auth/me", headers={"Authorization": "Bearer fake-firebase-jwt"})
     assert me_fb.status_code == 200
     assert me_fb.json()["role"] == "older_adult"
+
+
+def test_api_chat_and_live_gps_emergency_endpoints(monkeypatch):
+    from app.services import assistant_service
+
+    monkeypatch.setenv("NVIDIA_API_KEY", "nvapi-test-key")
+    from app.core.config import get_settings
+
+    get_settings.cache_clear()
+    monkeypatch.setattr(
+        assistant_service,
+        "_try_nvidia_reply",
+        lambda **kwargs: (
+            f"[{kwargs['language']}] Keep steady morning walks and hydration.",
+            "qwen/qwen4-35b-a3b",
+        ),
+    )
+
+    for lang in ("en", "hi", "mr"):
+        chat_res = client.post(
+            "/api/chat",
+            json={
+                "message": "How can I maintain a healthy daily routine?",
+                "language": lang,
+                "history": [{"role": "user", "content": "Hello"}],
+            },
+        )
+        assert chat_res.status_code == 200
+        payload = chat_res.json()
+        assert payload["success"] is True
+        assert f"[{lang}]" in payload["reply"]
+        assert payload["provider"] == "nvidia"
+
+    invalid_chat = client.post("/api/chat", json={"message": ""})
+    assert invalid_chat.status_code == 422
+
+    unauth_create = client.post("/api/emergency/create", json={"reason": "Should fail"})
+    assert unauth_create.status_code == 401
+
+    created = client.post(
+        "/api/emergency/create",
+        headers={"X-Demo-Actor": "mem-3"},
+        json={
+            "emergency_type": "manual_sos",
+            "reason": "Elder tapped SOS",
+            "is_simulation": False,
+            "location_consent": True,
+        },
+    )
+    assert created.status_code == 201
+    emg = created.json()
+    eid = emg["id"]
+    assert emg["status"] == "ACTIVE"
+    assert emg["location_status"] == "FETCHING"
+    assert emg["tracking_url"]
+    track_tok = emg["tracking_url"].split("track=")[1]
+
+    duplicate = client.post(
+        "/api/emergency/create",
+        headers={"X-Demo-Actor": "mem-3"},
+        json={"emergency_type": "manual_sos", "reason": "Repeated press", "is_simulation": False},
+    )
+    assert duplicate.status_code == 201
+    assert duplicate.json()["id"] == eid
+
+    caregiver_override = client.post(
+        f"/api/emergency/{eid}/location",
+        headers={"X-Demo-Actor": "mem-1"},
+        json={
+            "latitude": 18.52,
+            "longitude": 73.85,
+            "accuracy": 12.0,
+            "location_status": "LIVE",
+            "location_timestamp": "2026-12-20T05:00:00+05:30",
+        },
+    )
+    assert caregiver_override.status_code == 403
+
+    gps_ok = client.post(
+        f"/api/emergency/{eid}/location",
+        headers={"X-Demo-Actor": "mem-3"},
+        json={
+            "latitude": 19.07609,
+            "longitude": 72.877426,
+            "accuracy": 14.5,
+            "speed": 0.5,
+            "heading": 90.0,
+            "address": "Dadar West, Mumbai",
+            "location_status": "LIVE",
+            "location_timestamp": "2026-12-20T05:05:00+05:30",
+        },
+    )
+    assert gps_ok.status_code == 200
+    assert gps_ok.json()["location_status"] == "LIVE"
+    assert "maps/search/?api=1&query=19.076090,72.877426" in (gps_ok.json()["maps_url"] or "")
+    assert "maps/dir/?api=1&destination=19.076090,72.877426" in (gps_ok.json()["navigation_url"] or "")
+
+    older_gps = client.post(
+        f"/api/emergency/{eid}/location",
+        headers={"X-Demo-Actor": "mem-3"},
+        json={
+            "latitude": 19.01,
+            "longitude": 72.81,
+            "location_status": "LIVE",
+            "location_timestamp": "2026-12-20T05:01:00+05:30",
+        },
+    )
+    assert older_gps.status_code == 409
+
+    tracked = client.get(f"/api/emergency/{eid}?track={track_tok}")
+    assert tracked.status_code == 200
+    assert tracked.json()["address"] == "Dadar West, Mumbai"
+
+    responding = client.post(
+        f"/api/emergency/{eid}/respond",
+        headers={"X-Demo-Actor": "mem-1"},
+        json={"note": "Heading over now"},
+    )
+    assert responding.status_code == 200
+    assert responding.json()["status"] == "HELP_ON_THE_WAY"
+    assert responding.json()["responding_by_name"] == "Prajwalit"
+
+    stopped = client.post(
+        f"/api/emergency/{eid}/stop-sharing",
+        headers={"X-Demo-Actor": "mem-3"},
+    )
+    assert stopped.status_code == 200
+    assert stopped.json()["location_sharing_active"] is False
+    assert stopped.json()["location_status"] == "STOPPED"
+
+    gps_after_stop = client.post(
+        f"/api/emergency/{eid}/location",
+        headers={"X-Demo-Actor": "mem-3"},
+        json={
+            "latitude": 19.08,
+            "longitude": 72.88,
+            "location_status": "LIVE",
+            "location_timestamp": "2026-12-20T05:06:00+05:30",
+        },
+    )
+    assert gps_after_stop.status_code == 409
+
+    cancelled = client.post(
+        f"/api/emergency/{eid}/cancel",
+        headers={"X-Demo-Actor": "mem-3"},
+        json={"note": "Accidental press"},
+    )
+    assert cancelled.status_code == 200
+    assert cancelled.json()["status"] == "CANCELLED"
+
+    expired_link = client.get(f"/api/emergency/{eid}?track={track_tok}")
+    assert expired_link.status_code == 403
+
+    get_settings.cache_clear()
 

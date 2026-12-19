@@ -28,6 +28,11 @@ const profileSchema = z.object({
   emergency_contact_phone: z.string().optional(),
   care_notes: z.string().min(2, 'Enter care or intake details.'),
   fcm_device_token: z.string().optional(),
+  age: z.string().optional(),
+  blood_group: z.string().optional(),
+  allergies: z.string().optional(),
+  medical_conditions: z.string().optional(),
+  share_medical_in_sos: z.boolean().optional(),
 });
 
 type ProfileFormValues = z.infer<typeof profileSchema>;
@@ -63,6 +68,11 @@ export function DatabaseConsolePage() {
       emergency_contact_phone: values.emergency_contact_phone?.trim() || null,
       care_notes: values.care_notes.trim(),
       fcm_device_token: values.fcm_device_token?.trim() || null,
+      age: values.age?.trim() ? Number(values.age.trim()) || null : null,
+      blood_group: values.blood_group?.trim() || null,
+      allergies: values.allergies?.trim() || null,
+      medical_conditions: values.medical_conditions?.trim() || null,
+      share_medical_in_sos: Boolean(values.share_medical_in_sos),
     });
     reset({
       full_name: '',
@@ -75,6 +85,11 @@ export function DatabaseConsolePage() {
       emergency_contact_phone: '',
       care_notes: '',
       fcm_device_token: '',
+      age: '',
+      blood_group: '',
+      allergies: '',
+      medical_conditions: '',
+      share_medical_in_sos: false,
     });
   });
 
@@ -269,6 +284,29 @@ export function DatabaseConsolePage() {
                     {errors.care_notes.message}
                   </p>
                 )}
+              </div>
+
+              <div className="space-y-2 rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] p-3">
+                <p className="text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)]">
+                  Responder Medical Summary (Consent-Approved)
+                </p>
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  <Input placeholder="Age (e.g. 72)" {...register('age')} />
+                  <Input placeholder="Blood Group (e.g. B+)" {...register('blood_group')} />
+                </div>
+                <Input placeholder="Known allergies (optional)" {...register('allergies')} />
+                <Input
+                  placeholder="Consent-approved medical conditions"
+                  {...register('medical_conditions')}
+                />
+                <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-[var(--text-primary)]">
+                  <input
+                    type="checkbox"
+                    {...register('share_medical_in_sos')}
+                    className="h-4 w-4 accent-[var(--brand-primary)]"
+                  />
+                  <span>Approve sharing this medical sheet on Emergency Responder screens</span>
+                </label>
               </div>
 
               <Button
