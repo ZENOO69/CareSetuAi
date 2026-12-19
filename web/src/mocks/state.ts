@@ -438,7 +438,7 @@ export function registerDemoAccount(body: RegisterRequest) {
     role: body.role ?? 'caregiver',
     organization_name: body.organization_name ?? db.householdName,
     household_id: DEMO_HOUSEHOLD_ID,
-    member_id: 'mem-1',
+    member_id: body.role === 'older_adult' ? 'mem-3' : 'mem-1',
     phone_e164: body.phone_e164 ?? null,
     preferred_language: body.preferred_language ?? 'en',
     hash_algorithm: 'pbkdf2_hmac_sha256',
@@ -468,11 +468,36 @@ export function registerDemoAccount(body: RegisterRequest) {
   return { access_token: `cs.demo.${account.id}`, token_type: 'bearer', account };
 }
 
-export function loginDemoAccount(emailRaw: string, password: string) {
+export function loginDemoAccount(
+  emailRaw: string,
+  password: string,
+  expectedPortal?: 'older_adult' | 'caregiver' | null,
+) {
   const email = emailRaw.trim().toLowerCase();
   const match = db.accounts.find((a) => a.account.email === email && a.password === password);
-  if (!match) return null;
-  return { access_token: `cs.demo.${match.account.id}`, token_type: 'bearer', account: match.account };
+  if (!match) return { errorStatus: 401 as const, detail: 'Invalid email or password.' };
+  const isElder = match.account.role === 'older_adult';
+  if (expectedPortal === 'older_adult' && !isElder) {
+    return {
+      errorStatus: 403 as const,
+      detail: 'This account is registered as a Family Caregiver. Please use the Family Caregiver Login portal.',
+    };
+  }
+  if (expectedPortal === 'caregiver' && isElder) {
+    return {
+      errorStatus: 403 as const,
+      detail: 'This account is registered as an Elderly Family Member. Please use the Elderly Member Login portal.',
+    };
+  }
+  return {
+    data: { access_token: `cs.demo.${match.account.id}`, token_type: 'bearer', account: match.account },
+  };
+}
+
+export function getDemoAccountByToken(token: string | null): AccountSummaryOut | null {
+  if (!token || !token.startsWith('cs.demo.')) return null;
+  const id = token.slice('cs.demo.'.length);
+  return db.accounts.find((a) => a.account.id === id)?.account ?? null;
 }
 
 export function getDemoProfiles(): ProfileRecordOut[] {

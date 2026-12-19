@@ -27,6 +27,7 @@ from app.schemas.care import (
     EmergencyTriggerRequest,
     FcmTestOut,
     FcmTestRequest,
+    FirebaseSessionRequest,
     FirebaseStatusOut,
     FirestoreSyncOut,
     HouseholdSetupOut,
@@ -61,6 +62,7 @@ from app.services.auth import (
     get_optional_actor,
     get_verified_actor,
     require_caregiver,
+    resolve_account_from_bearer,
     resolve_member_from_credentials,
 )
 
@@ -98,6 +100,19 @@ def register_account(body: RegisterRequest, db: Session = Depends(get_db)) -> Au
 def login_account(body: LoginRequest, db: Session = Depends(get_db)) -> AuthResponse:
     return account_service.login_account(db, body)
 
+@router.post(
+    "/auth/firebase-session",
+    response_model=AuthResponse,
+    operation_id="authenticateFirebaseSession",
+    responses=PROBLEM_RESPONSES,
+)
+def authenticate_firebase_session(
+    body: FirebaseSessionRequest,
+    authorization: str | None = Header(default=None),
+    db: Session = Depends(get_db),
+) -> AuthResponse:
+    return account_service.authenticate_firebase_session(db, authorization, body)
+
 @router.get(
     "/auth/me",
     response_model=AccountSummaryOut,
@@ -108,13 +123,7 @@ def get_current_account(
     authorization: str | None = Header(default=None),
     db: Session = Depends(get_db),
 ) -> AccountSummaryOut:
-    if not authorization or not authorization.lower().startswith("bearer "):
-        raise HTTPException(status_code=401, detail="Missing or invalid sign-in.")
-    token = authorization.split(" ", 1)[1].strip()
-    claims = verify_session_token(token)
-    if not claims:
-        raise HTTPException(status_code=401, detail="Missing or invalid sign-in.")
-    account = db.get(UserAccount, claims.get("sub"))
+    account = resolve_account_from_bearer(db, authorization)
     if not account:
         raise HTTPException(status_code=401, detail="Missing or invalid sign-in.")
     return account_service._to_account_out(account)
@@ -168,6 +177,8 @@ def list_profiles(
 ) -> list[ProfileRecordOut]:
     if not _actor:
         raise HTTPException(status_code=401, detail="Missing or invalid sign-in.")
+    if _actor.role != "caregiver" or _actor.household_id != household_id:
+        raise HTTPException(status_code=403, detail="Action outside viewer permissions.")
     return account_service.list_profiles(db, household_id)
 
 @router.post(
@@ -182,6 +193,8 @@ def save_profile_intake(
     actor: HouseholdMember | None = Depends(get_optional_actor),
     db: Session = Depends(get_db),
 ) -> ProfileRecordOut:
+    if not actor:
+        raise HTTPException(status_code=401, detail="Missing or invalid sign-in.")
     return account_service.save_profile_intake(db, actor, body)
 
 @router.get(
@@ -223,7 +236,7 @@ def update_household_setup(
 def create_task(
     household_id: str,
     body: CreateTaskRequest,
-    actor: HouseholdMember = Depends(get_verified_actor),
+    actor: HouseholdMember = Depends(require_caregiver),
     db: Session = Depends(get_db),
 ) -> Task:
     household = _require_household(db, household_id)

@@ -213,18 +213,18 @@ describe('Elder Care AI Handover Workflow & Accessibility Views', () => {
     expect(screen.getByRole('heading', { name: /^आता$/ })).toBeInTheDocument();
   });
 
-  it('registers via initial Auth tabs and saves records in Database Console', async () => {
+  it('registers via separated Caregiver portal and saves records in Database Console', async () => {
     const user = userEvent.setup();
     const homeView = renderAtRoute('/');
 
-    const createTab = await screen.findByRole('tab', { name: /Create Account/i });
-    await user.click(createTab);
+    await screen.findByRole('link', { name: /Login as Elderly Member/i });
+    await user.click(screen.getByRole('link', { name: /Register Caregiver Account/i }));
 
-    await user.type(screen.getByLabelText(/Full name/i), 'Prajwalit');
+    await user.type(await screen.findByLabelText(/Full name/i), 'Prajwalit');
     await user.type(screen.getByLabelText(/Email address/i), 'prajwalit@caresetu.org');
     await user.type(screen.getByLabelText(/^Password$/i), 'StrongPass123');
     await user.type(screen.getByLabelText(/Confirm password/i), 'StrongPass123');
-    await user.click(screen.getByRole('button', { name: /Create Account & Store Credentials/i }));
+    await user.click(screen.getByRole('button', { name: /Create Caregiver Account & Open Dashboard/i }));
 
     await screen.findAllByText('Pick up groceries', {}, { timeout: 4000 });
     homeView.unmount();
@@ -238,9 +238,9 @@ describe('Elder Care AI Handover Workflow & Accessibility Views', () => {
     await screen.findByText(/Roshan/i);
   });
 
-  it('supports login paging into Care Dashboard and top-right Health AI chat + voice fallback', async () => {
+  it('supports caregiver login paging into Care Dashboard and top-right Health AI chat + voice fallback', async () => {
     const user = userEvent.setup();
-    const authView = renderAtRoute('/login');
+    const authView = renderAtRoute('/login/caregiver');
 
     await screen.findByText(/Page 1 of 2/i);
     await user.click(screen.getByRole('button', { name: /Next: Create Account/i }));
@@ -325,29 +325,41 @@ describe('Elder Care AI Handover Workflow & Accessibility Views', () => {
     await screen.findByRole('button', { name: /What tasks or medicines are open for Dadaji/i });
   });
 
-  it('isolates Web Consumer Portal and requires Caretaker Password to unlock household data', async () => {
+  it('enforces dual separated login portals, rejects cross-portal sign-in, and blocks Elderly access to Caregiver Dashboard', async () => {
     const user = userEvent.setup();
-    const consumerView = renderAtRoute('/consumer');
 
-    await screen.findByRole('heading', { name: /Public Health & Service Directory/i });
-    expect(useUIStore.getState().consumerMode).toBe(true);
-    expect(screen.queryByText('Pick up groceries')).not.toBeInTheDocument();
-    consumerView.unmount();
+    const elderRegView = renderAtRoute('/register/elder');
+    await screen.findByRole('heading', { name: /Elderly Family Member Login/i });
+    await user.type(screen.getByLabelText(/Full name/i), 'Dadaji');
+    await user.type(screen.getByLabelText(/Email address/i), 'dadaji@family.org');
+    await user.type(screen.getByLabelText(/^Password$/i), 'ElderStrong123');
+    await user.type(screen.getByLabelText(/Confirm password/i), 'ElderStrong123');
+    await user.click(screen.getByRole('button', { name: /Create Elderly Account & Open My Day/i }));
 
-    const gatedView = renderAtRoute('/dashboard');
-    await screen.findByRole('heading', { name: /Caretaker Password Required/i });
+    await screen.findByRole('heading', { name: /Hello, Dadaji/i });
+    expect(screen.getByText(/Read-only · Synced Live/i)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Add Personal Reminder/i })).not.toBeInTheDocument();
+    elderRegView.unmount();
 
-    const pwInput = screen.getByLabelText(/Caretaker Passcode/i);
-    await user.type(pwInput, 'wrongpass');
-    await user.click(screen.getByRole('button', { name: /Unlock Caretaker Data/i }));
-    await screen.findByText(/Incorrect caretaker password/i);
+    const blockedCareRoute = renderAtRoute('/dashboard');
+    await screen.findByRole('heading', { name: /Caregiver Access Required \(403\)/i });
+    blockedCareRoute.unmount();
 
-    await user.clear(pwInput);
-    await user.type(pwInput, 'care2026');
-    await user.click(screen.getByRole('button', { name: /Unlock Caretaker Data/i }));
-    await screen.findByRole('heading', { name: /Dashboard/i });
-    expect(screen.getAllByText(/Pick up groceries/i).length).toBeGreaterThan(0);
-    gatedView.unmount();
+    useUIStore.getState().clearSession();
+    const wrongCarePortal = renderAtRoute('/login/caregiver');
+    await screen.findByRole('heading', { name: /Family Caregiver Login/i });
+    await user.type(screen.getByLabelText(/Email address/i), 'dadaji@family.org');
+    await user.type(screen.getByLabelText(/^Password$/i), 'ElderStrong123');
+    await user.click(screen.getByRole('button', { name: /Sign In & Open Caregiver Dashboard/i }));
+    await screen.findByText(/registered as an Elderly Family Member/i);
+    wrongCarePortal.unmount();
+
+    const elderLoginView = renderAtRoute('/login/elder');
+    await user.type(screen.getByLabelText(/Email address/i), 'dadaji@family.org');
+    await user.type(screen.getByLabelText(/^Password$/i), 'ElderStrong123');
+    await user.click(screen.getByRole('button', { name: /Sign In & Open My Day/i }));
+    await screen.findByRole('heading', { name: /Hello, Dadaji/i });
+    elderLoginView.unmount();
   });
 
   it('simulates fall emergency, silences without resolving, acknowledges, and marks as safe', async () => {

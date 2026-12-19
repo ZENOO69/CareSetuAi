@@ -148,16 +148,24 @@ def get_day_plan(db: Session, household: Household, actor: HouseholdMember) -> D
         items=[_serialize_task(db, task) for task in tasks],
     )
 
+def _emit_schedule_update(household_id: str, task_id: str | None = None) -> None:
+    try:
+        from app.services.emergency_service import _broadcast_household
+
+        _broadcast_household(household_id, "schedule.updated", {"task_id": task_id})
+    except Exception:
+        return
+
 def create_task(
     db: Session,
     household: Household,
     actor: HouseholdMember,
     body: CreateTaskRequest,
 ) -> Task:
-    if actor.role == "older_adult" and body.owner_id != actor.id:
+    if actor.role != "caregiver":
         raise HTTPException(
             status_code=403,
-            detail="Older adults can schedule personal reminders assigned to themselves; caregiver tasks are scheduled by caregivers.",
+            detail="Elderly family member accounts have read-only schedule access; caregivers manage tasks.",
         )
 
     owner = db.scalar(
@@ -198,6 +206,7 @@ def create_task(
     db.refresh(task)
     out = _serialize_task(db, task)
     sync_doc_to_firestore(f"households/{household.id}/tasks/{task.id}", out.model_dump())
+    _emit_schedule_update(household.id, task.id)
     return out
 
 def request_handover(
@@ -273,6 +282,7 @@ def request_handover(
     db.refresh(task)
     out = _serialize_task(db, task)
     sync_doc_to_firestore(f"households/{household.id}/tasks/{task.id}", out.model_dump())
+    _emit_schedule_update(household.id, task.id)
     return out
 
 def respond_to_handover(
@@ -337,6 +347,7 @@ def respond_to_handover(
     db.refresh(task)
     out = _serialize_task(db, task)
     sync_doc_to_firestore(f"households/{household.id}/tasks/{task.id}", out.model_dump())
+    _emit_schedule_update(household.id, task.id)
     return out
 
 def complete_task(
@@ -386,6 +397,7 @@ def complete_task(
     db.refresh(task)
     out = _serialize_task(db, task)
     sync_doc_to_firestore(f"households/{household.id}/tasks/{task.id}", out.model_dump())
+    _emit_schedule_update(household.id, task.id)
     return out
 
 def list_members(db: Session, household_id: str) -> list[MemberDetail]:
@@ -410,12 +422,13 @@ def invite_caregiver(
     body: InviteCaregiverRequest,
 ) -> MemberDetail:
     ts = now_in_zone(household.time_zone)
+    member_role = "older_adult" if body.role == "older_adult" else "caregiver"
     member = HouseholdMember(
         id=f"mem-{uuid4().hex[:6]}",
         household_id=household.id,
         firebase_uid=None,
         name=body.name.strip(),
-        role="caregiver",
+        role=member_role,
         phone_e164=body.phone_e164.strip() if body.phone_e164 else None,
         active=True,
         created_at=ts,
@@ -426,7 +439,7 @@ def invite_caregiver(
         household.id,
         "family.invited",
         actor,
-        {"member_id": member.id, "summary": f"{actor.name} invited caregiver {member.name}"},
+        {"member_id": member.id, "summary": f"{actor.name} invited {member_role.replace('_', ' ')} {member.name}"},
         ts,
     )
     db.commit()
@@ -445,7 +458,7 @@ def invite_caregiver(
     return MemberDetail(
         id=member.id,
         name=member.name,
-        role="caregiver",
+        role=member_role,
         phone_e164=member.phone_e164,
         active=member.active,
     )
@@ -699,6 +712,7 @@ def update_household_setup(
                 {"id": m.id, "name": m.name, "role": m.role, "phone_e164": m.phone_e164, "active": m.active},
             )
 
+    _emit_schedule_update(household.id, None)
     return HouseholdSetupOut(
         household_id=household.id,
         household_name=household.name,

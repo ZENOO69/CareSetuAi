@@ -31,6 +31,7 @@ import {
   addDemoTask,
   addDemoWellness,
   allocateHandoverId,
+  getDemoAccountByToken,
   getDemoDayPlan,
   getDemoEmergencies,
   getDemoMembers,
@@ -57,6 +58,14 @@ function problem(status: number, detail: string) {
 }
 
 function resolveActorId(request: Request): DemoActorId | null {
+  const authHeader = request.headers.get('Authorization');
+  if (authHeader?.toLowerCase().startsWith('bearer ')) {
+    const token = authHeader.slice(7).trim();
+    const acct = getDemoAccountByToken(token);
+    if (acct) {
+      return acct.role === 'older_adult' ? 'mem-3' : 'mem-1';
+    }
+  }
   const raw = request.headers.get('X-Demo-Actor');
   if (raw === 'mem-1' || raw === 'mem-2' || raw === 'mem-3') {
     return raw;
@@ -94,10 +103,10 @@ export const handlers = [
       return problem(404, 'Resource unavailable in this household.');
     }
     const actor = DEMO_ACTORS[actorId];
-    const body = (await request.json()) as CreateTaskRequest;
-    if (actor.role === 'older_adult' && body.owner_id !== actorId) {
-      return problem(403, 'Older adults can only schedule personal reminders assigned to themselves.');
+    if (actor.role !== 'caregiver') {
+      return problem(403, 'Elderly family member accounts have read-only schedule access; caregivers manage tasks.');
     }
+    const body = (await request.json()) as CreateTaskRequest;
 
     const owner = getDemoMembers().find(
       (m) => m.id === body.owner_id && (m.role === 'caregiver' || m.role === 'older_adult') && m.active,
@@ -401,9 +410,18 @@ export const handlers = [
   http.post('http://*/api/v1/auth/login', async ({ request }) => {
     await applyDelay();
     const body = (await request.json()) as LoginRequest;
-    const res = loginDemoAccount(body.email, body.password);
-    if (!res) return problem(401, 'Invalid email or password.');
-    return HttpResponse.json(res, { status: 200 });
+    const res = loginDemoAccount(body.email, body.password, body.expected_portal);
+    if ('errorStatus' in res) return problem(res.errorStatus ?? 401, res.detail ?? 'Authentication failed.');
+    return HttpResponse.json(res.data, { status: 200 });
+  }),
+
+  http.get('http://*/api/v1/auth/me', async ({ request }) => {
+    await applyDelay();
+    const authHeader = request.headers.get('Authorization');
+    const token = authHeader?.toLowerCase().startsWith('bearer ') ? authHeader.slice(7).trim() : null;
+    const acct = getDemoAccountByToken(token);
+    if (!acct) return problem(401, 'Missing or invalid sign-in.');
+    return HttpResponse.json(acct, { status: 200 });
   }),
 
   http.get('http://*/api/v1/system/firebase-status', async () => {

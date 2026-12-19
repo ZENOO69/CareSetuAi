@@ -21,6 +21,7 @@ export type SosAlertOut = components['schemas']['SosAlertOut'];
 
 export type RegisterRequest = components['schemas']['RegisterRequest'];
 export type LoginRequest = components['schemas']['LoginRequest'];
+export type FirebaseSessionRequest = components['schemas']['FirebaseSessionRequest'];
 export type AccountSummaryOut = components['schemas']['AccountSummaryOut'];
 export type AuthResponse = components['schemas']['AuthResponse'];
 export type ProfileIntakeRequest = components['schemas']['ProfileIntakeRequest'];

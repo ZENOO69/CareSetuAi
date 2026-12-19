@@ -162,6 +162,102 @@
         }
       }
     },
+    "/api/v1/auth/firebase-session": {
+      "post": {
+        "summary": "Authenticate Firebase Session",
+        "operationId": "authenticateFirebaseSession",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FirebaseSessionRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid sign-in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Action outside viewer permissions.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource unavailable in this household.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "State changed or request already resolved.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/auth/me": {
       "get": {
         "summary": "Get Current Account",
@@ -4061,6 +4157,17 @@
             ],
             "title": "Member Id"
           },
+          "firebase_uid": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Firebase Uid"
+          },
           "phone_e164": {
             "anyOf": [
               {
@@ -4915,6 +5022,104 @@
         "type": "object",
         "title": "FcmTestRequest"
       },
+      "FirebaseSessionRequest": {
+        "properties": {
+          "expected_portal": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "older_adult",
+                  "caregiver"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Portal"
+          },
+          "full_name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120,
+                "minLength": 2
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Full Name"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "caregiver",
+              "older_adult",
+              "coordinator"
+            ],
+            "title": "Role",
+            "default": "caregiver"
+          },
+          "organization_name": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 2,
+            "title": "Organization Name",
+            "default": "Prajwalit & Roshan Home"
+          },
+          "household_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Household Id"
+          },
+          "elder_name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Elder Name"
+          },
+          "phone_e164": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 32
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone E164"
+          },
+          "preferred_language": {
+            "type": "string",
+            "enum": [
+              "en",
+              "hi",
+              "mr"
+            ],
+            "title": "Preferred Language",
+            "default": "en"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "FirebaseSessionRequest"
+      },
       "FirebaseStatusOut": {
         "properties": {
           "project_id": {
@@ -5192,6 +5397,27 @@
               }
             ],
             "title": "Phone E164"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "caregiver",
+              "older_adult"
+            ],
+            "title": "Role",
+            "default": "caregiver"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 180
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
           }
         },
         "additionalProperties": false,
@@ -5214,6 +5440,21 @@
             "maxLength": 128,
             "minLength": 6,
             "title": "Password"
+          },
+          "expected_portal": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "older_adult",
+                  "caregiver"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Portal"
           }
         },
         "additionalProperties": false,
@@ -5723,6 +5964,18 @@
             "minLength": 2,
             "title": "Organization Name",
             "default": "Prajwalit & Roshan Home"
+          },
+          "household_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Household Id"
           },
           "elder_name": {
             "anyOf": [

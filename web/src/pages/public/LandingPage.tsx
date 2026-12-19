@@ -2,15 +2,13 @@ import * as React from 'react';
 import {
   ArrowRight,
   Clock,
-  Globe2,
   LayoutDashboard,
-  Lock,
   LogIn,
   Server,
+  ShieldCheck,
   UserPlus,
   UserRoundCheck,
 } from 'lucide-react';
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { Link } from 'react-router-dom';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -18,20 +16,17 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Container } from '@/components/ui/Container';
 import { CareSetuLogo } from '@/components/shared/CareSetuLogo';
 import { LanguageSwitcher } from '@/components/shared/LanguageSwitcher';
-import { AuthPortalCard } from '@/features/auth/AuthPortalCard';
+import { useAuth } from '@/features/auth/useAuth';
 import { FirebaseStatusWidget } from '@/features/system/FirebaseStatusWidget';
 import { useI18n } from '@/i18n/useI18n';
 import { useUIStore } from '@/stores/uiStore';
 import { formatLocalDate, formatTimeInZone } from '@/utils/date';
 
-type LandingTab = 'family' | 'elder' | 'consumer';
-
 export function LandingPage() {
   const { t } = useI18n();
-  const shouldReduceMotion = useReducedMotion();
+  const { account, isAuthenticated } = useAuth();
   const demoClockIso = useUIStore((s) => s.demoClockIso);
   const timeSource = useUIStore((s) => s.timeSource);
-  const [activeTab, setActiveTab] = React.useState<LandingTab>('family');
   const [showSystemStatus, setShowSystemStatus] = React.useState(false);
 
   return (
@@ -55,17 +50,19 @@ export function LandingPage() {
           <div className="lg:hidden">
             <LanguageSwitcher />
           </div>
-          <Button asChild variant="outline" size="sm">
-            <Link to="/consumer">
-              <Globe2 className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Consumer Portal</span>
-            </Link>
-          </Button>
+          {isAuthenticated && account && (
+            <Button asChild size="sm">
+              <Link to={account.role === 'older_adult' ? '/my-day' : '/dashboard'}>
+                <LayoutDashboard className="h-4 w-4" aria-hidden="true" />
+                <span>Open My Workspace</span>
+              </Link>
+            </Button>
+          )}
         </div>
       </nav>
 
       <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-12">
-        <div className="space-y-6 lg:col-span-6">
+        <div className="space-y-6 lg:col-span-5">
           <div className="flex items-center gap-4">
             <CareSetuLogo size="lg" />
             <div>
@@ -78,118 +75,14 @@ export function LandingPage() {
             </div>
           </div>
 
-          <div
-            role="tablist"
-            aria-label="Choose how you use Elder Care AI"
-            className="inline-flex w-full flex-wrap gap-1.5 rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-1.5"
-          >
-            {(
-              [
-                { id: 'family', label: 'Family & Caretakers' },
-                { id: 'elder', label: 'Older Adult View' },
-                { id: 'consumer', label: 'Web Consumer (Public)' },
-              ] as const
-            ).map((tab) => (
-              <button
-                key={tab.id}
-                role="tab"
-                type="button"
-                aria-selected={activeTab === tab.id}
-                onClick={() => setActiveTab(tab.id)}
-                className={`flex-1 cursor-pointer rounded-[var(--radius-md)] px-3 py-2 text-xs font-bold transition-colors sm:text-sm ${
-                  activeTab === tab.id
-                    ? 'bg-[var(--brand-primary)] text-white shadow-sm'
-                    : 'text-[var(--text-secondary)] hover:bg-[var(--bg-surface-muted)]'
-                }`}
-              >
-                {tab.label}
-              </button>
-            ))}
+          <div className="space-y-2">
+            <h2 className="text-2xl font-semibold tracking-tight text-[var(--text-primary)] sm:text-3xl">
+              {t.landing.title}
+            </h2>
+            <p className="max-w-xl text-base leading-relaxed text-[var(--text-secondary)]">
+              {t.landing.subtitle}
+            </p>
           </div>
-
-          <AnimatePresence mode="wait">
-            <motion.div
-              key={activeTab}
-              initial={shouldReduceMotion ? false : { opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={shouldReduceMotion ? undefined : { opacity: 0, y: -6 }}
-              transition={{ duration: 0.18 }}
-              className="space-y-5"
-            >
-              {activeTab === 'family' && (
-                <>
-                  <div className="space-y-2">
-                    <h2 className="text-2xl font-semibold tracking-tight text-[var(--text-primary)] sm:text-3xl">
-                      {t.landing.title}
-                    </h2>
-                    <p className="max-w-xl text-base leading-relaxed text-[var(--text-secondary)]">
-                      {t.landing.subtitle}
-                    </p>
-                  </div>
-                  <div className="flex flex-wrap gap-3">
-                    <Button asChild size="elder" className="w-full sm:w-auto">
-                      <Link to="/dashboard">
-                        <LayoutDashboard className="h-5 w-5" aria-hidden="true" />
-                        <span>Open Care Dashboard</span>
-                        <ArrowRight className="h-5 w-5" aria-hidden="true" />
-                      </Link>
-                    </Button>
-                    <Button asChild size="elder" variant="outline" className="w-full sm:w-auto">
-                      <Link to="/schedule">
-                        <span>Custom Schedule</span>
-                      </Link>
-                    </Button>
-                  </div>
-                </>
-              )}
-
-              {activeTab === 'elder' && (
-                <Card className="border-[var(--brand-primary)]/40 bg-[var(--brand-primary-soft)]/25">
-                  <CardHeader>
-                    <CardTitle className="flex items-center gap-2 text-2xl">
-                      <UserRoundCheck className="h-6 w-6 text-[var(--brand-primary)]" aria-hidden="true" />
-                      <span>Gentle Large-Print View for Older Adults</span>
-                    </CardTitle>
-                    <CardDescription className="text-base">
-                      Focused on Now, Next, who is helping, personal reminders, English/Hindi/Marathi voice assistant, and One-Tap SOS.
-                    </CardDescription>
-                  </CardHeader>
-                  <CardContent>
-                    <Button asChild size="elder" className="w-full sm:w-auto">
-                      <Link to="/my-day">
-                        <UserRoundCheck className="h-5 w-5" aria-hidden="true" />
-                        <span>{t.nav.myDay}</span>
-                        <ArrowRight className="h-5 w-5" aria-hidden="true" />
-                      </Link>
-                    </Button>
-                  </CardContent>
-                </Card>
-              )}
-
-              {activeTab === 'consumer' && (
-                <Card className="border-[var(--border-strong)]">
-                  <CardHeader>
-                    <CardTitle className="flex items-center gap-2 text-xl">
-                      <Lock className="h-5 w-5 text-[var(--brand-primary)]" aria-hidden="true" />
-                      <span>Public Consumer Portal (Isolated from Household Data)</span>
-                    </CardTitle>
-                    <CardDescription>
-                      Public visitors see India elder helplines &amp; platform guide only. Accessing private caregiver or older adult schedules requires the Caretaker Password.
-                    </CardDescription>
-                  </CardHeader>
-                  <CardContent>
-                    <Button asChild size="elder" variant="default" className="w-full sm:w-auto">
-                      <Link to="/consumer">
-                        <Globe2 className="h-5 w-5" aria-hidden="true" />
-                        <span>Open Consumer Portal</span>
-                        <ArrowRight className="h-5 w-5" aria-hidden="true" />
-                      </Link>
-                    </Button>
-                  </CardContent>
-                </Card>
-              )}
-            </motion.div>
-          </AnimatePresence>
 
           <div className="pt-2">
             <Button
@@ -211,22 +104,63 @@ export function LandingPage() {
           </div>
         </div>
 
-        <div className="space-y-4 lg:col-span-6">
-          <AuthPortalCard initialTab="login" />
-          <div className="grid grid-cols-2 gap-3">
-            <Button asChild variant="outline" size="lg" className="min-h-[48px]">
-              <Link to="/login">
-                <LogIn className="h-4 w-4" aria-hidden="true" />
-                <span>Sign In Page</span>
-              </Link>
-            </Button>
-            <Button asChild variant="outline" size="lg" className="min-h-[48px]">
-              <Link to="/register">
-                <UserPlus className="h-4 w-4" aria-hidden="true" />
-                <span>Create Account Page</span>
-              </Link>
-            </Button>
-          </div>
+        {/* Dedicated Dual-Role Portal Entry — Elderly Member vs Family Caregiver */}
+        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:col-span-7">
+          <Card className="flex flex-col justify-between border-2 border-[var(--brand-primary)]/45 bg-[var(--brand-primary-soft)]/20">
+            <CardHeader>
+              <Badge variant="info" className="w-fit">
+                <UserRoundCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Elderly Family Member</span>
+              </Badge>
+              <CardTitle className="mt-2 text-xl">Elderly Member Login</CardTitle>
+              <CardDescription>
+                Read-only view for daily routines, medicines, appointments, caregiver updates, AI Health guidance, and One-Tap SOS.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-2.5">
+              <Button asChild size="elder" className="w-full">
+                <Link to="/login/elder">
+                  <LogIn className="h-5 w-5" aria-hidden="true" />
+                  <span>Login as Elderly Member</span>
+                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                </Link>
+              </Button>
+              <Button asChild variant="outline" size="md" className="min-h-[44px] w-full">
+                <Link to="/register/elder">
+                  <UserPlus className="h-4 w-4" aria-hidden="true" />
+                  <span>Register Elderly Account</span>
+                </Link>
+              </Button>
+            </CardContent>
+          </Card>
+
+          <Card className="flex flex-col justify-between border-2 border-[var(--border-strong)]">
+            <CardHeader>
+              <Badge variant="primary" className="w-fit">
+                <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Family Caregiver / Caretaker</span>
+              </Badge>
+              <CardTitle className="mt-2 text-xl">Family Caregiver Login</CardTitle>
+              <CardDescription>
+                Authorized dashboard to manage routines, appointments, task handovers, family members, and live SOS escalation.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-2.5">
+              <Button asChild size="elder" className="w-full">
+                <Link to="/login/caregiver">
+                  <LogIn className="h-5 w-5" aria-hidden="true" />
+                  <span>Login as Caregiver</span>
+                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                </Link>
+              </Button>
+              <Button asChild variant="outline" size="md" className="min-h-[44px] w-full">
+                <Link to="/register/caregiver">
+                  <UserPlus className="h-4 w-4" aria-hidden="true" />
+                  <span>Register Caregiver Account</span>
+                </Link>
+              </Button>
+            </CardContent>
+          </Card>
         </div>
       </div>
     </Container>

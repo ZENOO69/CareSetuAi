@@ -43,6 +43,7 @@ export function FamilyHubPage() {
     await inviteMember.mutateAsync({
       name: values.name.trim(),
       phone_e164: values.phone_e164?.trim() || null,
+      role: 'caregiver',
     });
     reset({ name: '', phone_e164: '' });
   });

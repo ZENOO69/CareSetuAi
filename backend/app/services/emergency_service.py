@@ -136,13 +136,16 @@ def _sync_emergency_firestore(out: EmergencyOut) -> None:
             {"id": None, "status": "RESOLVED", "last_resolved_id": out.id},
         )
 
-def _broadcast_out(event_name: str, out: EmergencyOut) -> None:
+def _broadcast_household(household_id: str, event_name: str, payload: dict[str, Any]) -> None:
     _schedule_coro(
         emergency_ws_manager.broadcast(
-            out.household_id,
-            {"event": event_name, "emergency": out.model_dump()},
+            household_id,
+            {"event": event_name, **payload},
         )
     )
+
+def _broadcast_out(event_name: str, out: EmergencyOut) -> None:
+    _broadcast_household(out.household_id, event_name, {"emergency": out.model_dump()})
 
 async def _send_twilio_alerts(
     targets: list[str],

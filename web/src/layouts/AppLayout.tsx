@@ -20,7 +20,7 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
+import { Link, NavLink, useLocation } from 'react-router-dom';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Container } from '@/components/ui/Container';
@@ -51,21 +51,24 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
   const { account, isAuthenticated, logout } = useAuth();
   const { t } = useI18n();
   const location = useLocation();
-  const navigate = useNavigate();
   const demoClockIso = useUIStore((s) => s.demoClockIso);
+  const demoActorId = useUIStore((s) => s.demoActorId);
   const consumerMode = useUIStore((s) => s.consumerMode);
   const caretakerToken = useUIStore((s) => s.caretakerToken);
-  const lockCaretakerVault = useUIStore((s) => s.lockCaretakerVault);
 
   const isLockedConsumer = consumerMode && !caretakerToken;
-  const isConsumerRoute = location.pathname === '/consumer' || isLockedConsumer;
+  const effectiveRole = account ? account.role : demoActorId === 'mem-3' ? 'older_adult' : 'caregiver';
+  const isElderRole = effectiveRole === 'older_adult';
   const isElderRoute = location.pathname === '/my-day' || location.pathname === '/elder';
   const isAuthPortalRoute =
     location.pathname === '/' ||
-    location.pathname === '/login' ||
-    location.pathname === '/register' ||
-    isConsumerRoute;
-  const showSidebar = !isElderRoute && !isAuthPortalRoute;
+    location.pathname.startsWith('/login') ||
+    location.pathname.startsWith('/register') ||
+    location.pathname === '/elder/login' ||
+    location.pathname === '/caregiver/login' ||
+    location.pathname === '/consumer' ||
+    isLockedConsumer;
+  const showSidebar = !isElderRoute && !isAuthPortalRoute && !isElderRole;
   const showMobileBottomNav = showSidebar;
 
   const navGroups: NavGroup[] = [
@@ -108,7 +111,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
         {t.skipToContent}
       </a>
 
-      {!isConsumerRoute && <DemoActorBar />}
+      {!isAuthPortalRoute && <DemoActorBar />}
 
       <header className="sticky top-0 z-40 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)]/95 backdrop-blur">
         <Container size="wide" className="flex min-h-16 items-center justify-between gap-3 py-2">
@@ -123,7 +126,10 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
             {account && (
               <Badge variant="neutral" className="hidden sm:inline-flex">
                 <Building2 className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>{account.organization_name}</span>
+                <span>
+                  {account.organization_name} ·{' '}
+                  {account.role === 'older_adult' ? 'Elderly Member' : 'Caregiver'}
+                </span>
               </Badge>
             )}
           </div>
@@ -131,12 +137,24 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
           <div className="flex items-center gap-2">
             {isElderRoute ? (
               <>
-                <Button asChild variant="outline" size="elder">
-                  <Link to="/dashboard">
-                    <LayoutDashboard className="h-5 w-5" aria-hidden="true" />
-                    <span className="hidden sm:inline">{t.nav.caregiverView}</span>
-                  </Link>
-                </Button>
+                {!isElderRole && (
+                  <Button asChild variant="outline" size="elder">
+                    <Link to="/dashboard">
+                      <LayoutDashboard className="h-5 w-5" aria-hidden="true" />
+                      <span className="hidden sm:inline">{t.nav.caregiverView}</span>
+                    </Link>
+                  </Button>
+                )}
+                {isAuthenticated && (
+                  <Button
+                    variant="outline"
+                    size="elder"
+                    onClick={() => void logout()}
+                  >
+                    <ShieldCheck className="h-5 w-5" aria-hidden="true" />
+                    <span className="hidden sm:inline">{t.nav.signOut}</span>
+                  </Button>
+                )}
                 <HealthAssistantWidget elderSize />
               </>
             ) : (
@@ -145,20 +163,6 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                   <Clock className="h-3.5 w-3.5 text-[var(--brand-primary)]" aria-hidden="true" />
                   <span>{formatTimeInZone(demoClockIso, 'Asia/Kolkata')} IST</span>
                 </div>
-                {!isLockedConsumer && (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="hidden md:inline-flex"
-                    onClick={() => {
-                      lockCaretakerVault();
-                      navigate('/consumer');
-                    }}
-                  >
-                    <Lock className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>Consumer Lock</span>
-                  </Button>
-                )}
                 <div className="hidden lg:block">
                   <LanguageSwitcher />
                 </div>
@@ -184,7 +188,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                   </Button>
                 )}
 
-                {!isConsumerRoute && <HealthAssistantWidget />}
+                {!isAuthPortalRoute && <HealthAssistantWidget />}
 
                 {showSidebar && (
                   <button

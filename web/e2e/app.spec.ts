@@ -14,7 +14,11 @@ const ROUTES_TO_AUDIT = [
   '/history',
   '/database',
   '/login',
+  '/login/elder',
+  '/login/caregiver',
   '/register',
+  '/register/elder',
+  '/register/caregiver',
   '/showcase',
   '/consumer',
 ];
@@ -45,7 +49,7 @@ test.describe('Elder Care AI E2E, Responsive & Accessibility Checks', () => {
 
   test('passes axe WCAG 2.2 AA scans on core routes', async ({ page }) => {
     test.setTimeout(90_000);
-    for (const route of ['/', '/dashboard', '/today', '/schedule', '/handovers', '/emergencies', '/wellness', '/my-day', '/family', '/history', '/database', '/login', '/register', '/consumer']) {
+    for (const route of ['/', '/dashboard', '/today', '/schedule', '/handovers', '/emergencies', '/wellness', '/my-day', '/family', '/history', '/database', '/login', '/login/elder', '/login/caregiver', '/register', '/consumer']) {
       await page.goto(route);
       await page.waitForSelector('h1');
 
@@ -115,17 +119,19 @@ test.describe('Elder Care AI E2E, Responsive & Accessibility Checks', () => {
     await expect(page.getByRole('heading', { name: /नमस्कार, ज्येष्ठ सदस्य/i })).toBeVisible();
   });
 
-  test('navigates login paging to dashboard and opens top-right Health AI chatbot with voice module on mobile', async ({
+  test('navigates dual login portals and opens top-right Health AI chatbot with voice module on mobile', async ({
     page,
   }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/login');
-    await expect(page.getByText(/Page 1 of 2/i)).toBeVisible();
+    await expect(page.getByRole('link', { name: /Login as Elderly Family Member/i })).toBeVisible();
+    await page.getByRole('link', { name: /Login as Family Caregiver/i }).click();
 
+    await expect(page.getByText(/Page 1 of 2/i)).toBeVisible();
     await page.getByRole('button', { name: /Next: Create Account/i }).click();
     await expect(page.getByText(/Page 2 of 2/i)).toBeVisible();
 
-    await page.getByRole('link', { name: /Open Dashboard/i }).first().click();
+    await page.goto('/dashboard');
     await expect(page.getByRole('heading', { name: /Dashboard/i })).toBeVisible();
 
     const trigger = page.getByRole('button', { name: /Elder Care AI Health/i });
@@ -168,21 +174,48 @@ test.describe('Elder Care AI E2E, Responsive & Accessibility Checks', () => {
     await expect(page.getByRole('heading', { name: /Hello, Dadaji/i })).toBeVisible();
   });
 
-  test('enforces Consumer Portal isolation and Caretaker Password gate + Emergency simulation', async ({
+  test('enforces dual-role login separation, Elderly read-only RBAC, and Emergency simulation', async ({
     page,
   }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto('/consumer');
-    await expect(page.getByRole('heading', { name: /Public Health & Service Directory/i })).toBeVisible();
+    await page.goto('/register/elder');
+    await page.getByLabel(/Full name/i).fill('Dadaji');
+    await page.getByLabel(/Email address/i).fill('dadaji.e2e@family.org');
+    await page.getByLabel(/^Password$/i).fill('ElderPass123');
+    await page.getByLabel(/Confirm password/i).fill('ElderPass123');
+    await page.getByRole('button', { name: /Create Elderly Account & Open My Day/i }).click();
 
-    await page.goto('/dashboard');
-    await expect(page.getByRole('heading', { name: /Caretaker Password Required/i })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /Hello, Dadaji/i })).toBeVisible();
+    await expect(page.getByText(/Read-only · Synced Live/i)).toBeVisible();
 
-    await page.getByLabel(/Caretaker Passcode/i).fill('care2026');
-    await page.getByRole('button', { name: /Unlock Caretaker Data/i }).click();
-    await expect(page.getByRole('heading', { name: /Dashboard/i })).toBeVisible();
+    await page.evaluate(() => {
+      window.history.pushState({}, '', '/dashboard');
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    });
+    await expect(page.getByRole('heading', { name: /Caregiver Access Required \(403\)/i })).toBeVisible();
 
-    await page.goto('/emergencies');
+    await page.getByRole('link', { name: /Sign in as Caregiver/i }).click();
+    await expect(page.getByRole('heading', { name: /Family Caregiver Login/i })).toBeVisible();
+    await page.getByRole('button', { name: /Sign out/i }).first().click();
+
+    await page.evaluate(() => {
+      window.history.pushState({}, '', '/schedule');
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    });
+    await page.getByLabel(/Task or event title/i).fill('Cardiology checkup');
+    await page.getByRole('button', { name: /Add to schedule/i }).click();
+    await expect(page.getByText('Cardiology checkup').first()).toBeVisible();
+
+    await page.evaluate(() => {
+      window.history.pushState({}, '', '/my-day');
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    });
+    await expect(page.getByText('Cardiology checkup').first()).toBeVisible();
+
+    await page.evaluate(() => {
+      window.history.pushState({}, '', '/emergencies');
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    });
     await page.getByRole('button', { name: /Simulate Fall Detected/i }).click();
     await expect(page.getByRole('heading', { name: /^EMERGENCY ALERT$/i })).toBeVisible();
     await page.getByRole('button', { name: /MARK AS SAFE/i }).click();

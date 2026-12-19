@@ -2,7 +2,11 @@ import * as React from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { fetchMumbaiTime, getEmergencyWebSocketUrl, listEmergencies } from '@/api/client';
 import { DEFAULT_HOUSEHOLD_ID, useActorScope } from '@/features/tasks/useTodayPlan';
-import { subscribeFirestoreEmergencies, subscribeForegroundPush } from '@/services/firebase/messaging';
+import {
+  subscribeFirestoreEmergencies,
+  subscribeFirestoreSchedule,
+  subscribeForegroundPush,
+} from '@/services/firebase/messaging';
 import { useUIStore } from '@/stores/uiStore';
 import type { EmergencyOut } from '@/types/domain';
 
@@ -119,6 +123,8 @@ export function useEmergencyRealtimeEffect(householdId: string = DEFAULT_HOUSEHO
             };
             if (msg.event === 'snapshot' && Array.isArray(msg.emergencies)) {
               setEmergencies(msg.emergencies);
+            } else if (msg.event === 'schedule.updated') {
+              void queryClient.invalidateQueries({ queryKey: ['household', householdId] });
             } else if (msg.emergency) {
               upsertEmergency(msg.emergency);
               void queryClient.invalidateQueries({ queryKey: ['household', householdId, 'emergencies'] });
@@ -152,6 +158,12 @@ export function useEmergencyRealtimeEffect(householdId: string = DEFAULT_HOUSEHO
       }
     });
 
+    const unsubSchedule = subscribeFirestoreSchedule(householdId, () => {
+      if (!cancelled) {
+        void queryClient.invalidateQueries({ queryKey: ['household', householdId] });
+      }
+    });
+
     let unsubPush: (() => void) | undefined;
     void subscribeForegroundPush((title, body) => {
       addToast({ title, description: body, variant: 'warning' });
@@ -166,6 +178,7 @@ export function useEmergencyRealtimeEffect(householdId: string = DEFAULT_HOUSEHO
       if (reconnectTimer) window.clearTimeout(reconnectTimer);
       socket?.close();
       unsubFirestore();
+      unsubSchedule();
       unsubPush?.();
     };
   }, [

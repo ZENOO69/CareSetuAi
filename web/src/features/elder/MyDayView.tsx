@@ -1,11 +1,9 @@
 import * as React from 'react';
-import { CalendarPlus, CheckCircle2, Clock, PhoneCall, RefreshCw, UserCheck } from 'lucide-react';
+import { Calendar, CheckCircle2, Clock, PhoneCall, RefreshCw, ShieldCheck, UserCheck } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
 import { Container } from '@/components/ui/Container';
-import { Input } from '@/components/ui/Input';
-import { Label } from '@/components/ui/Label';
 import { Modal } from '@/components/ui/Modal';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { CareSetuLogo } from '@/components/shared/CareSetuLogo';
@@ -13,6 +11,7 @@ import { LanguageSwitcher } from '@/components/shared/LanguageSwitcher';
 import {
   DEFAULT_HOUSEHOLD_ID,
   useEmergencyMutations,
+  useMembers,
   useTaskMutations,
   useTodayPlan,
 } from '@/features/tasks/useTodayPlan';
@@ -52,18 +51,14 @@ function ElderStatusLabel({ task, nowIso }: { task: Task; nowIso: string }) {
 export function MyDayView() {
   const { data, isLoading, isError, error, isFetching, refetch } =
     useTodayPlan(DEFAULT_HOUSEHOLD_ID);
-  const { createTaskMutation, triggerSos } = useTaskMutations(DEFAULT_HOUSEHOLD_ID);
+  const { data: members } = useMembers(DEFAULT_HOUSEHOLD_ID);
+  const { triggerSos } = useTaskMutations(DEFAULT_HOUSEHOLD_ID);
   const { triggerEmergencyMut } = useEmergencyMutations(DEFAULT_HOUSEHOLD_ID);
   const { t, locale, language } = useI18n();
   const demoClockIso = useUIStore((s) => s.demoClockIso);
   const elderLargeText = useUIStore((s) => s.elderLargeText);
   const setElderLargeText = useUIStore((s) => s.setElderLargeText);
   const [sosModalOpen, setSosModalOpen] = React.useState(false);
-  const [addReminderOpen, setAddReminderOpen] = React.useState(false);
-  const [reminderTitle, setReminderTitle] = React.useState('');
-  const [reminderDate, setReminderDate] = React.useState('');
-  const [reminderTime, setReminderTime] = React.useState('18:30');
-  const effectiveReminderDate = reminderDate || data?.local_date || demoClockIso.slice(0, 10);
 
   const elderName = data?.elder_name ?? 'Family Elder';
   const dynamicGreeting =
@@ -77,6 +72,8 @@ export function MyDayView() {
 
   const sortedTasks = data ? sortTasksForToday(data.items, demoClockIso) : [];
   const openTasks = sortedTasks.filter((task) => task.status === 'open');
+  const upcomingAppointments = openTasks.filter((task) => task.kind === 'appointment');
+  const activeCaregivers = (members ?? []).filter((m) => m.role === 'caregiver' && m.active);
   const nowTask = openTasks[0] ?? null;
   const nextTask = openTasks[1] ?? null;
 
@@ -93,19 +90,6 @@ export function MyDayView() {
     setSosModalOpen(false);
   };
 
-  const handleCreateSelfReminder = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!reminderTitle.trim()) return;
-    await createTaskMutation.mutateAsync({
-      title: reminderTitle.trim(),
-      kind: 'routine',
-      due_at: `${effectiveReminderDate}T${reminderTime}:00+05:30`,
-      owner_id: data?.viewer.id ?? 'mem-3',
-    });
-    setReminderTitle('');
-    setAddReminderOpen(false);
-  };
-
   return (
     <Container
       size="narrow"
@@ -116,10 +100,16 @@ export function MyDayView() {
           <div className="flex items-center gap-3.5">
             <CareSetuLogo size="md" />
             <div>
-              <p className="text-base font-bold text-[var(--brand-primary)]">
-                {t.elder.eyebrow}
-                {data?.household_name ? ` · ${data.household_name}` : ''}
-              </p>
+              <div className="flex flex-wrap items-center gap-2">
+                <p className="text-base font-bold text-[var(--brand-primary)]">
+                  {t.elder.eyebrow}
+                  {data?.household_name ? ` · ${data.household_name}` : ''}
+                </p>
+                <Badge variant="neutral" className="text-xs">
+                  <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Read-only · Synced Live</span>
+                </Badge>
+              </div>
               <h1 className="mt-0.5 text-3xl font-bold tracking-tight text-[var(--text-primary)]">
                 {dynamicGreeting}
               </h1>
@@ -155,66 +145,8 @@ export function MyDayView() {
             <PhoneCall className="h-5 w-5" aria-hidden="true" />
             <span>{t.elder.needHelpBtn}</span>
           </Button>
-          <Button variant="secondary" size="elder" onClick={() => setAddReminderOpen(true)}>
-            <CalendarPlus className="h-5 w-5" aria-hidden="true" />
-            <span>Add Personal Reminder</span>
-          </Button>
         </div>
       </div>
-
-      <Modal
-        open={addReminderOpen}
-        onOpenChange={(open) => setAddReminderOpen(open)}
-        title="Add My Personal Reminder"
-        description="Schedule your own upcoming reminder without changing caregiver-assigned tasks."
-      >
-        <form onSubmit={(e) => void handleCreateSelfReminder(e)} className="space-y-4">
-          <div className="space-y-1.5">
-            <Label htmlFor="elder-rem-title">What would you like to remember?</Label>
-            <Input
-              id="elder-rem-title"
-              placeholder="e.g. Evening prayer or glass of warm water"
-              value={reminderTitle}
-              onChange={(e) => setReminderTitle(e.target.value)}
-              className="min-h-[48px] text-base"
-              required
-            />
-          </div>
-          <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-1.5">
-              <Label htmlFor="elder-rem-date">Date</Label>
-              <Input
-                id="elder-rem-date"
-                type="date"
-                min={data?.local_date ?? demoClockIso.slice(0, 10)}
-                value={effectiveReminderDate}
-                onChange={(e) => setReminderDate(e.target.value)}
-                className="min-h-[48px]"
-                required
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="elder-rem-time">Time (IST)</Label>
-              <Input
-                id="elder-rem-time"
-                type="time"
-                value={reminderTime}
-                onChange={(e) => setReminderTime(e.target.value)}
-                className="min-h-[48px]"
-                required
-              />
-            </div>
-          </div>
-          <div className="flex justify-end gap-2">
-            <Button type="button" variant="outline" size="elder" onClick={() => setAddReminderOpen(false)}>
-              Cancel
-            </Button>
-            <Button type="submit" size="elder" isLoading={createTaskMutation.isPending}>
-              Save Reminder
-            </Button>
-          </div>
-        </form>
-      </Modal>
 
       {isLoading && (
         <div className="space-y-4">
@@ -302,6 +234,37 @@ export function MyDayView() {
             </section>
           )}
 
+          {upcomingAppointments.length > 0 && (
+            <section aria-labelledby="elder-appointments-heading" className="space-y-3">
+              <h2
+                id="elder-appointments-heading"
+                className="flex items-center gap-2 text-xl font-bold text-[var(--text-primary)]"
+              >
+                <Calendar className="h-5 w-5 text-[var(--brand-primary)]" aria-hidden="true" />
+                <span>Upcoming Appointments</span>
+              </h2>
+              <ul className="space-y-3">
+                {upcomingAppointments.map((appt) => (
+                  <li key={appt.id}>
+                    <Card className="border-[var(--brand-primary)]/40">
+                      <CardContent className="flex flex-wrap items-center justify-between gap-3 p-5">
+                        <div>
+                          <p className="font-bold text-[var(--text-primary)]">{appt.title}</p>
+                          <p className="text-base text-[var(--text-secondary)]">
+                            {appt.due_at.slice(0, 10)} ·{' '}
+                            {formatTimeInZone(appt.due_at, data.time_zone, locale)} · With{' '}
+                            <strong>{appt.owner.name}</strong>
+                          </p>
+                        </div>
+                        <ElderStatusLabel task={appt} nowIso={demoClockIso} />
+                      </CardContent>
+                    </Card>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
           <section aria-labelledby="day-schedule-heading" className="space-y-3">
             <h2 id="day-schedule-heading" className="text-xl font-bold text-[var(--text-primary)]">
               {t.elder.fullSchedule}
@@ -326,6 +289,37 @@ export function MyDayView() {
               ))}
             </ul>
           </section>
+
+          {activeCaregivers.length > 0 && (
+            <section aria-labelledby="elder-caregivers-heading" className="space-y-3">
+              <h2
+                id="elder-caregivers-heading"
+                className="text-xl font-bold text-[var(--text-primary)]"
+              >
+                Your Family Caregivers
+              </h2>
+              <Card>
+                <CardContent className="divide-y divide-[var(--border-subtle)] p-0">
+                  {activeCaregivers.map((cg) => (
+                    <div
+                      key={cg.id}
+                      className="flex flex-wrap items-center justify-between gap-3 p-4 sm:px-6"
+                    >
+                      <span className="font-semibold text-[var(--text-primary)]">{cg.name}</span>
+                      {cg.phone_e164 && (
+                        <Button asChild variant="outline" size="elder">
+                          <a href={`tel:${cg.phone_e164}`}>
+                            <PhoneCall className="h-4 w-4" aria-hidden="true" />
+                            <span>{cg.phone_e164}</span>
+                          </a>
+                        </Button>
+                      )}
+                    </div>
+                  ))}
+                </CardContent>
+              </Card>
+            </section>
+          )}
         </>
       )}
 

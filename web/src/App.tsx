@@ -8,11 +8,14 @@ import { Skeleton } from '@/components/ui/Skeleton';
 import { ToastViewport } from '@/components/ui/ToastViewport';
 import { AuthProvider } from '@/features/auth/AuthProvider';
 import { CaretakerGate } from '@/features/auth/CaretakerGate';
+import { RoleGuard } from '@/features/auth/RoleGuard';
 import { EmergencyOverlay } from '@/features/safety/EmergencyOverlay';
 import { DEFAULT_HOUSEHOLD_ID } from '@/features/tasks/useTodayPlan';
 import { useEmergencyRealtimeEffect, useIndiaClockEffect } from '@/hooks/useIndiaClock';
 import { useThemeEffect } from '@/hooks/useTheme';
 import { AppLayout } from '@/layouts/AppLayout';
+import { CaregiverAuthPage } from '@/pages/public/CaregiverAuthPage';
+import { ElderAuthPage } from '@/pages/public/ElderAuthPage';
 import { LandingPage } from '@/pages/public/LandingPage';
 import { LoginPage } from '@/pages/public/LoginPage';
 import { NotFoundPage } from '@/pages/public/NotFoundPage';
@@ -88,6 +91,14 @@ function PageFallback() {
   );
 }
 
+function CaregiverRoute({ children }: { children: React.ReactNode }) {
+  return (
+    <RoleGuard allowedRoles={['caregiver', 'coordinator']}>
+      <CaretakerGate>{children}</CaretakerGate>
+    </RoleGuard>
+  );
+}
+
 export function AppRoutes() {
   const location = useLocation();
   const shouldReduceMotion = useReducedMotion();
@@ -103,21 +114,31 @@ export function AppRoutes() {
         <Routes location={location}>
           <Route path="/" element={<LandingPage />} />
           <Route path="/login" element={<LoginPage />} />
+          <Route path="/login/elder" element={<ElderAuthPage initialTab="login" />} />
+          <Route path="/elder/login" element={<ElderAuthPage initialTab="login" />} />
+          <Route path="/register/elder" element={<ElderAuthPage initialTab="register" />} />
+          <Route path="/login/caregiver" element={<CaregiverAuthPage initialTab="login" />} />
+          <Route path="/login/caretaker" element={<CaregiverAuthPage initialTab="login" />} />
+          <Route path="/caregiver/login" element={<CaregiverAuthPage initialTab="login" />} />
+          <Route path="/register/caregiver" element={<CaregiverAuthPage initialTab="register" />} />
           <Route path="/register" element={<RegisterPage />} />
           <Route path="/consumer" element={<ConsumerPortalPage />} />
-          <Route path="/onboarding" element={<CaretakerGate><OnboardingPage /></CaretakerGate>} />
-          <Route path="/dashboard" element={<CaretakerGate><DashboardPage /></CaretakerGate>} />
+
           <Route path="/elder" element={<CaretakerGate><MyDayView /></CaretakerGate>} />
           <Route path="/my-day" element={<CaretakerGate><MyDayView /></CaretakerGate>} />
-          <Route path="/family" element={<CaretakerGate><FamilyHubPage /></CaretakerGate>} />
-          <Route path="/schedule" element={<CaretakerGate><SchedulePage /></CaretakerGate>} />
           <Route path="/wellness" element={<CaretakerGate><WellnessDiaryPage /></CaretakerGate>} />
-          <Route path="/history" element={<CaretakerGate><HistoryPage /></CaretakerGate>} />
-          <Route path="/emergencies" element={<CaretakerGate><EmergencyCenterPage /></CaretakerGate>} />
-          <Route path="/database" element={<CaretakerGate><DatabaseConsolePage /></CaretakerGate>} />
-          <Route path="/caregiver" element={<CaretakerGate><TodayView /></CaretakerGate>} />
-          <Route path="/today" element={<CaretakerGate><TodayView /></CaretakerGate>} />
-          <Route path="/handovers" element={<CaretakerGate><HandoversView /></CaretakerGate>} />
+
+          <Route path="/onboarding" element={<CaregiverRoute><OnboardingPage /></CaregiverRoute>} />
+          <Route path="/dashboard" element={<CaregiverRoute><DashboardPage /></CaregiverRoute>} />
+          <Route path="/family" element={<CaregiverRoute><FamilyHubPage /></CaregiverRoute>} />
+          <Route path="/schedule" element={<CaregiverRoute><SchedulePage /></CaregiverRoute>} />
+          <Route path="/history" element={<CaregiverRoute><HistoryPage /></CaregiverRoute>} />
+          <Route path="/emergencies" element={<CaregiverRoute><EmergencyCenterPage /></CaregiverRoute>} />
+          <Route path="/database" element={<CaregiverRoute><DatabaseConsolePage /></CaregiverRoute>} />
+          <Route path="/caregiver" element={<CaregiverRoute><TodayView /></CaregiverRoute>} />
+          <Route path="/today" element={<CaregiverRoute><TodayView /></CaregiverRoute>} />
+          <Route path="/handovers" element={<CaregiverRoute><HandoversView /></CaregiverRoute>} />
+
           <Route path="/settings" element={<SettingsPage />} />
           <Route path="/showcase" element={<ShowcasePage />} />
           <Route path="*" element={<NotFoundPage />} />

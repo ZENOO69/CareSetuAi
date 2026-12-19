@@ -1,4 +1,4 @@
-import { collection, getFirestore, onSnapshot, orderBy, query } from 'firebase/firestore';
+import { collection, doc, getFirestore, onSnapshot, orderBy, query } from 'firebase/firestore';
 import { getMessaging, getToken, isSupported, onMessage } from 'firebase/messaging';
 import { registerPushToken } from '@/api/client';
 import { getFirebaseApp, isFirebaseConfigured } from './config';
@@ -112,12 +112,60 @@ export function subscribeFirestoreEmergencies(
     return onSnapshot(
       q,
       (snap) => {
-        const items = snap.docs.map((doc) => doc.data() as EmergencyOut);
+        const items = snap.docs.map((d) => d.data() as EmergencyOut);
         if (items.length > 0) onItems(items);
       },
       () => {
+        return;
       },
     );
+  } catch {
+    return () => undefined;
+  }
+}
+
+export function subscribeFirestoreSchedule(
+  householdId: string,
+  onScheduleChanged: () => void,
+): () => void {
+  if (!isFirebaseConfigured) return () => undefined;
+  const app = getFirebaseApp();
+  if (!app) return () => undefined;
+
+  try {
+    const fs = getFirestore(app);
+    let initialTasks = true;
+    const unsubTasks = onSnapshot(
+      collection(fs, `households/${householdId}/tasks`),
+      () => {
+        if (initialTasks) {
+          initialTasks = false;
+          return;
+        }
+        onScheduleChanged();
+      },
+      () => {
+        return;
+      },
+    );
+    let initialHousehold = true;
+    const unsubHousehold = onSnapshot(
+      doc(fs, `households/${householdId}`),
+      () => {
+        if (initialHousehold) {
+          initialHousehold = false;
+          return;
+        }
+        onScheduleChanged();
+      },
+      () => {
+        return;
+      },
+    );
+    return () => {
+      unsubTasks();
+      unsubHousehold();
+    };
   } catch {
     return () => undefined;
   }

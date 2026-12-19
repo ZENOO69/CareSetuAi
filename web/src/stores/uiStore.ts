@@ -70,6 +70,29 @@ interface UIState {
 
 const isUnitTestMode = import.meta.env.MODE === 'test';
 const CONSUMER_LOCK_KEY = 'eldercare_consumer_lock';
+const SESSION_TOKEN_KEY = 'eldercare_session_token';
+
+function readSessionToken(): string | null {
+  if (isUnitTestMode || typeof window === 'undefined') return null;
+  try {
+    return window.sessionStorage.getItem(SESSION_TOKEN_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function writeSessionToken(token: string | null): void {
+  if (isUnitTestMode || typeof window === 'undefined') return;
+  try {
+    if (token) {
+      window.sessionStorage.setItem(SESSION_TOKEN_KEY, token);
+    } else {
+      window.sessionStorage.removeItem(SESSION_TOKEN_KEY);
+    }
+  } catch {
+    return;
+  }
+}
 
 function readConsumerLockFlag(): boolean {
   if (isUnitTestMode || typeof window === 'undefined') return false;
@@ -98,7 +121,7 @@ export const useUIStore = create<UIState>((set) => ({
   language: 'en',
   elderLargeText: false,
   toasts: [],
-  sessionToken: null,
+  sessionToken: readSessionToken(),
   sessionAccount: null,
   consumerMode: readConsumerLockFlag(),
   caretakerToken: null,
@@ -118,13 +141,18 @@ export const useUIStore = create<UIState>((set) => ({
   setTheme: (theme) => set({ theme }),
   setLanguage: (language) => set({ language }),
   setElderLargeText: (elderLargeText) => set({ elderLargeText }),
-  setSession: (sessionToken, sessionAccount) =>
+  setSession: (sessionToken, sessionAccount) => {
+    writeSessionToken(sessionToken);
     set({
       sessionToken,
       sessionAccount,
       language: sessionAccount.preferred_language,
-    }),
-  clearSession: () => set({ sessionToken: null, sessionAccount: null, caretakerToken: null }),
+    });
+  },
+  clearSession: () => {
+    writeSessionToken(null);
+    set({ sessionToken: null, sessionAccount: null, caretakerToken: null });
+  },
   enterConsumerMode: () => {
     writeConsumerLockFlag(true);
     set({ consumerMode: true, caretakerToken: null });

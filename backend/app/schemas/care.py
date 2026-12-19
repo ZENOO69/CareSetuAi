@@ -95,6 +95,8 @@ class InviteCaregiverRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     name: str = Field(min_length=2, max_length=100)
     phone_e164: str | None = Field(default=None, max_length=32)
+    role: Literal["caregiver", "older_adult"] = "caregiver"
+    email: str | None = Field(default=None, max_length=180)
 
 class WellnessCreateRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -149,6 +151,7 @@ class RegisterRequest(BaseModel):
     password: str = Field(min_length=8, max_length=128)
     role: Literal["caregiver", "older_adult", "coordinator"] = "caregiver"
     organization_name: str = Field(default="Prajwalit & Roshan Home", min_length=2, max_length=120)
+    household_id: str | None = Field(default=None, max_length=64)
     elder_name: str | None = Field(default=None, max_length=100)
     phone_e164: str | None = Field(default=None, max_length=32)
     preferred_language: Literal["en", "hi", "mr"] = "en"
@@ -158,6 +161,18 @@ class LoginRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     email: str = Field(min_length=5, max_length=180)
     password: str = Field(min_length=6, max_length=128)
+    expected_portal: Literal["older_adult", "caregiver"] | None = None
+
+class FirebaseSessionRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    expected_portal: Literal["older_adult", "caregiver"] | None = None
+    full_name: str | None = Field(default=None, min_length=2, max_length=120)
+    role: Literal["caregiver", "older_adult", "coordinator"] = "caregiver"
+    organization_name: str = Field(default="Prajwalit & Roshan Home", min_length=2, max_length=120)
+    household_id: str | None = Field(default=None, max_length=64)
+    elder_name: str | None = Field(default=None, max_length=100)
+    phone_e164: str | None = Field(default=None, max_length=32)
+    preferred_language: Literal["en", "hi", "mr"] = "en"
 
 class AccountSummaryOut(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -168,6 +183,7 @@ class AccountSummaryOut(BaseModel):
     organization_name: str
     household_id: str
     member_id: str | None
+    firebase_uid: str | None = None
     phone_e164: str | None
     preferred_language: Literal["en", "hi", "mr"]
     hash_algorithm: str

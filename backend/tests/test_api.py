@@ -373,8 +373,8 @@ def test_mumbai_time_and_consumer_caretaker_password_gate():
     )
     assert unlocked.status_code == 200
 
-def test_elder_self_reminder_and_emergency_lifecycle_and_nvidia_mock(monkeypatch):
-    self_task = client.post(
+def test_elder_readonly_enforcement_and_emergency_lifecycle_and_nvidia_mock(monkeypatch):
+    forbidden_self = client.post(
         "/api/v1/households/home-1/tasks",
         headers={"X-Demo-Actor": "mem-3"},
         json={
@@ -384,8 +384,7 @@ def test_elder_self_reminder_and_emergency_lifecycle_and_nvidia_mock(monkeypatch
             "owner_id": "mem-3",
         },
     )
-    assert self_task.status_code == 201
-    assert self_task.json()["owner"]["id"] == "mem-3"
+    assert forbidden_self.status_code == 403
 
     forbidden_other = client.post(
         "/api/v1/households/home-1/tasks",
@@ -398,6 +397,9 @@ def test_elder_self_reminder_and_emergency_lifecycle_and_nvidia_mock(monkeypatch
         },
     )
     assert forbidden_other.status_code == 403
+
+    forbidden_profile = client.get("/api/v1/profiles", headers={"X-Demo-Actor": "mem-3"})
+    assert forbidden_profile.status_code == 403
 
     tk = client.post(
         "/api/v1/households/home-1/push-tokens",
@@ -478,4 +480,169 @@ def test_elder_self_reminder_and_emergency_lifecycle_and_nvidia_mock(monkeypatch
         assert snap["event"] == "snapshot"
         assert len(snap["emergencies"]) == 1
         assert snap["emergencies"][0]["status"] == "RESOLVED"
+
+
+def test_dual_auth_roles_firebase_uid_rbac_and_cross_household_isolation(monkeypatch):
+    elder_reg = client.post(
+        "/api/v1/auth/register",
+        json={
+            "full_name": "Dadaji Sharma",
+            "email": "dadaji.elder@caresetu.org",
+            "password": "ElderPassword123",
+            "role": "older_adult",
+            "organization_name": "Prajwalit & Roshan Home",
+            "preferred_language": "hi",
+        },
+    )
+    assert elder_reg.status_code == 201
+    elder_token = elder_reg.json()["access_token"]
+    elder_headers = {"Authorization": f"Bearer {elder_token}"}
+
+    care_reg = client.post(
+        "/api/v1/auth/register",
+        json={
+            "full_name": "Caregiver Ananya",
+            "email": "ananya.care@caresetu.org",
+            "password": "CarePassword123",
+            "role": "caregiver",
+            "organization_name": "Prajwalit & Roshan Home",
+            "preferred_language": "en",
+        },
+    )
+    assert care_reg.status_code == 201
+    care_token = care_reg.json()["access_token"]
+    care_headers = {"Authorization": f"Bearer {care_token}"}
+
+    wrong_portal_elder = client.post(
+        "/api/v1/auth/login",
+        json={
+            "email": "dadaji.elder@caresetu.org",
+            "password": "ElderPassword123",
+            "expected_portal": "caregiver",
+        },
+    )
+    assert wrong_portal_elder.status_code == 403
+
+    wrong_portal_care = client.post(
+        "/api/v1/auth/login",
+        json={
+            "email": "ananya.care@caresetu.org",
+            "password": "CarePassword123",
+            "expected_portal": "older_adult",
+        },
+    )
+    assert wrong_portal_care.status_code == 403
+
+    ok_elder = client.post(
+        "/api/v1/auth/login",
+        json={
+            "email": "dadaji.elder@caresetu.org",
+            "password": "ElderPassword123",
+            "expected_portal": "older_adult",
+        },
+    )
+    assert ok_elder.status_code == 200
+    assert ok_elder.json()["account"]["role"] == "older_adult"
+
+    elder_today = client.get("/api/v1/households/home-1/today", headers=elder_headers)
+    assert elder_today.status_code == 200
+    assert elder_today.json()["role"] == "older_adult"
+
+    assert (
+        client.post(
+            "/api/v1/households/home-1/tasks",
+            headers=elder_headers,
+            json={
+                "title": "Attempted elder edit",
+                "kind": "routine",
+                "due_at": "2027-02-01T10:00:00+05:30",
+                "owner_id": elder_reg.json()["account"]["member_id"],
+            },
+        ).status_code
+        == 403
+    )
+    assert client.get("/api/v1/households/home-1/history", headers=elder_headers).status_code == 403
+    assert (
+        client.put(
+            "/api/v1/households/home-1/setup",
+            headers=elder_headers,
+            json={"household_name": "Hacked", "elder_name": "Hacker"},
+        ).status_code
+        == 403
+    )
+    assert (
+        client.post(
+            "/api/v1/households/home-1/tasks/task-2/complete",
+            headers=elder_headers,
+            json={"expected_version": 1},
+        ).status_code
+        == 403
+    )
+
+    elder_chat = client.post(
+        "/api/v1/households/home-1/assistant/chat",
+        headers=elder_headers,
+        json={"message": "What tasks are scheduled today?", "language": "en"},
+    )
+    assert elder_chat.status_code == 200
+
+    other_household_care = client.post(
+        "/api/v1/auth/register",
+        json={
+            "full_name": "Outside Caregiver",
+            "email": "outside@otherhome.org",
+            "password": "OutsidePassword123",
+            "role": "caregiver",
+            "organization_name": "Other Family",
+            "household_id": "home-2",
+        },
+    )
+    assert other_household_care.status_code == 201
+    outside_headers = {"Authorization": f"Bearer {other_household_care.json()['access_token']}"}
+    assert client.get("/api/v1/households/home-1/today", headers=outside_headers).status_code == 403
+
+    created_task = client.post(
+        "/api/v1/households/home-1/tasks",
+        headers=care_headers,
+        json={
+            "title": "Morning physiotherapy",
+            "kind": "appointment",
+            "due_at": "2027-02-01T11:00:00+05:30",
+            "owner_id": care_reg.json()["account"]["member_id"],
+        },
+    )
+    assert created_task.status_code == 201
+
+    from app.services import account_service, auth as auth_service
+
+    monkeypatch.setattr(
+        auth_service,
+        "verify_firebase_jwt",
+        lambda _tk: ("fb-uid-elder-99", "dadaji.elder@caresetu.org", "Dadaji Sharma"),
+    )
+    monkeypatch.setattr(
+        account_service,
+        "verify_firebase_jwt",
+        lambda _tk: ("fb-uid-elder-99", "dadaji.elder@caresetu.org", "Dadaji Sharma"),
+    )
+
+    fb_mismatch = client.post(
+        "/api/v1/auth/firebase-session",
+        headers={"Authorization": "Bearer fake-firebase-jwt"},
+        json={"expected_portal": "caregiver", "role": "caregiver"},
+    )
+    assert fb_mismatch.status_code == 403
+
+    fb_ok = client.post(
+        "/api/v1/auth/firebase-session",
+        headers={"Authorization": "Bearer fake-firebase-jwt"},
+        json={"expected_portal": "older_adult", "role": "caregiver"},
+    )
+    assert fb_ok.status_code == 200
+    assert fb_ok.json()["account"]["role"] == "older_adult"
+    assert fb_ok.json()["account"]["firebase_uid"] == "fb-uid-elder-99"
+
+    me_fb = client.get("/api/v1/auth/me", headers={"Authorization": "Bearer fake-firebase-jwt"})
+    assert me_fb.status_code == 200
+    assert me_fb.json()["role"] == "older_adult"
 

@@ -1,0 +1,93 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function memberPath(householdId, uid) {
+      return /databases/$(database)/documents/households/$(householdId)/members/$(uid);
+    }
+
+    function belongsToHousehold(householdId) {
+      return isSignedIn() && (
+        request.auth.token.household_id == householdId ||
+        exists(memberPath(householdId, request.auth.uid))
+      );
+    }
+
+    function isCaregiver(householdId) {
+      return belongsToHousehold(householdId) && (
+        request.auth.token.role == 'caregiver' ||
+        request.auth.token.role == 'coordinator' ||
+        (exists(memberPath(householdId, request.auth.uid)) &&
+         get(memberPath(householdId, request.auth.uid)).data.role == 'caregiver' &&
+         get(memberPath(householdId, request.auth.uid)).data.active == true)
+      );
+    }
+
+    match /user_accounts/{accountId} {
+      allow read: if isSignedIn() && (
+        resource.data.firebase_uid == request.auth.uid ||
+        resource.data.id == request.auth.uid
+      );
+      allow create, update, delete: if false;
+    }
+
+    match /care_profiles/{profileId} {
+      allow read: if isSignedIn() && isCaregiver(resource.data.household_id);
+      allow write: if false;
+    }
+
+    match /households/{householdId} {
+      allow read: if belongsToHousehold(householdId);
+      allow write: if isCaregiver(householdId);
+
+      match /tasks/{taskId} {
+        allow read: if belongsToHousehold(householdId);
+        allow create, update, delete: if isCaregiver(householdId);
+      }
+
+      match /members/{memberId} {
+        allow read: if belongsToHousehold(householdId);
+        allow create, update, delete: if isCaregiver(householdId);
+      }
+
+      match /wellness/{entryId} {
+        allow read: if belongsToHousehold(householdId);
+        allow create: if belongsToHousehold(householdId);
+        allow update, delete: if isCaregiver(householdId);
+      }
+
+      match /record_book/{recordId} {
+        allow read: if isCaregiver(householdId);
+        allow write: if false;
+      }
+
+      match /emergencies/{emergencyId} {
+        allow read: if belongsToHousehold(householdId);
+        allow create: if belongsToHousehold(householdId);
+        allow update: if isCaregiver(householdId);
+        allow delete: if false;
+      }
+
+      match /sos_alerts/{alertId} {
+        allow read: if belongsToHousehold(householdId);
+        allow create: if belongsToHousehold(householdId);
+        allow update, delete: if false;
+      }
+
+      match /push_tokens/{tokenId} {
+        allow read: if isCaregiver(householdId);
+        allow create, update: if belongsToHousehold(householdId);
+        allow delete: if false;
+      }
+
+      match /meta/{docId} {
+        allow read: if belongsToHousehold(householdId);
+        allow write: if isCaregiver(householdId);
+      }
+    }
+  }
+}

@@ -7,7 +7,7 @@ from app.db.models import Household, HouseholdMember, UserAccount
 from app.db.session import get_db
 from app.services.firebase_service import get_initialized_firebase_app
 
-def _verify_firebase_jwt(token: str) -> str:
+def verify_firebase_jwt(token: str) -> tuple[str, str | None, str | None]:
     app = get_initialized_firebase_app()
     if not app:
         raise HTTPException(status_code=401, detail="Firebase token verification not configured.")
@@ -16,9 +16,62 @@ def _verify_firebase_jwt(token: str) -> str:
 
     try:
         decoded = fb_auth.verify_id_token(token, app=app)
-        return str(decoded["uid"])
+        uid = str(decoded["uid"])
+        email = str(decoded["email"]).strip().lower() if decoded.get("email") else None
+        name = str(decoded["name"]).strip() if decoded.get("name") else None
+        return uid, email, name
     except Exception as exc:
         raise HTTPException(status_code=401, detail="Missing or invalid sign-in.") from exc
+
+def _lookup_member_by_firebase(
+    db: Session,
+    uid: str,
+    email: str | None,
+    household_id: str | None,
+) -> HouseholdMember | None:
+    member_query = select(HouseholdMember).where(
+        HouseholdMember.firebase_uid == uid,
+        HouseholdMember.active.is_(True),
+    )
+    if household_id:
+        member_query = member_query.where(HouseholdMember.household_id == household_id)
+    member = db.scalar(member_query)
+    if member:
+        return member
+
+    account = db.scalar(select(UserAccount).where(UserAccount.firebase_uid == uid))
+    if not account and email:
+        account = db.scalar(select(UserAccount).where(UserAccount.email == email))
+        if account:
+            account.firebase_uid = uid
+            db.commit()
+    if not account or not account.member_id:
+        return None
+    if household_id and account.household_id != household_id:
+        return None
+    member = db.scalar(
+        select(HouseholdMember).where(
+            HouseholdMember.id == account.member_id,
+            HouseholdMember.active.is_(True),
+        )
+    )
+    if member and not member.firebase_uid:
+        member.firebase_uid = uid
+        db.commit()
+    return member
+
+def resolve_account_from_bearer(db: Session, authorization: str | None) -> UserAccount | None:
+    if not authorization or not authorization.lower().startswith("bearer "):
+        return None
+    token = authorization.split(" ", 1)[1].strip()
+    claims = verify_session_token(token)
+    if claims:
+        return db.get(UserAccount, claims.get("sub"))
+    uid, email, _ = verify_firebase_jwt(token)
+    acct = db.scalar(select(UserAccount).where(UserAccount.firebase_uid == uid))
+    if not acct and email:
+        acct = db.scalar(select(UserAccount).where(UserAccount.email == email))
+    return acct
 
 def resolve_member_from_credentials(
     db: Session,
@@ -40,14 +93,8 @@ def resolve_member_from_credentials(
                     )
                 )
         try:
-            uid = _verify_firebase_jwt(token)
-            query = select(HouseholdMember).where(
-                HouseholdMember.firebase_uid == uid,
-                HouseholdMember.active.is_(True),
-            )
-            if household_id:
-                query = query.where(HouseholdMember.household_id == household_id)
-            return db.scalar(query)
+            uid, email, _ = verify_firebase_jwt(token)
+            return _lookup_member_by_firebase(db, uid, email, household_id)
         except HTTPException:
             return None
 
@@ -113,14 +160,8 @@ def get_verified_actor(
                     )
                 )
         else:
-            uid = _verify_firebase_jwt(token)
-            member = db.scalar(
-                select(HouseholdMember).where(
-                    HouseholdMember.household_id == household_id,
-                    HouseholdMember.firebase_uid == uid,
-                    HouseholdMember.active.is_(True),
-                )
-            )
+            uid, email, _ = verify_firebase_jwt(token)
+            member = _lookup_member_by_firebase(db, uid, email, household_id)
     elif settings.is_development and x_demo_actor:
         member = db.scalar(
             select(HouseholdMember).where(
@@ -140,4 +181,3 @@ def require_caregiver(actor: HouseholdMember = Depends(get_verified_actor)) -> H
     if actor.role != "caregiver":
         raise HTTPException(status_code=403, detail="Action outside viewer permissions.")
     return actor
-

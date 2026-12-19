@@ -17,6 +17,7 @@ import type {
   EmergencyTriggerRequest,
   FcmTestOut,
   FcmTestRequest,
+  FirebaseSessionRequest,
   FirebaseStatusOut,
   FirestoreSyncOut,
   HouseholdSetupOut,
@@ -177,6 +178,14 @@ export function loginAccount(body: LoginRequest): Promise<AuthResponse> {
 export function fetchCurrentAccount(): Promise<AccountSummaryOut> {
   return withTimeoutSignal((signal) =>
     apiClient.GET('/api/v1/auth/me', { signal }),
+  );
+}
+
+export function authenticateFirebaseSession(
+  body: FirebaseSessionRequest,
+): Promise<AuthResponse> {
+  return withTimeoutSignal((signal) =>
+    apiClient.POST('/api/v1/auth/firebase-session', { body, signal }),
   );
 }
 
