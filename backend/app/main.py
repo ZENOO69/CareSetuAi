@@ -10,9 +10,7 @@ from app.db.session import Base, SessionLocal, engine
 from app.services import emergency_service
 from app.services.firebase_service import sync_household_to_firestore
 
-
 def _ensure_additive_columns() -> None:
-    """Apply additive columns on existing SQLite dev DBs without dropping live data."""
     with engine.begin() as conn:
         dialect = engine.dialect.name
         if dialect != "sqlite":
@@ -29,7 +27,6 @@ def _ensure_additive_columns() -> None:
             if col not in cols:
                 conn.execute(text(ddl))
 
-
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     emergency_service.set_main_event_loop(asyncio.get_running_loop())
@@ -45,7 +42,6 @@ async def lifespan(_app: FastAPI):
     finally:
         emergency_service.shutdown_all_escalations()
         emergency_service.set_main_event_loop(None)
-
 
 def create_app() -> FastAPI:
     settings = get_settings()
@@ -70,5 +66,5 @@ def create_app() -> FastAPI:
 
     return app
 
-
 app = create_app()
+

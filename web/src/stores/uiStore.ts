@@ -13,7 +13,6 @@ export const DEMO_DEFAULT_CLOCK = '2027-01-10T15:00:00+05:30';
 
 function currentIstIsoString(): string {
   const now = new Date();
-  // Represent IST (+05:30) timestamp cleanly for initial non-test render
   const parts = new Intl.DateTimeFormat('en-CA', {
     timeZone: 'Asia/Kolkata',
     year: 'numeric',
@@ -33,18 +32,14 @@ interface UIState {
   language: AppLanguage;
   elderLargeText: boolean;
   toasts: ToastItem[];
-  /** In-memory session token & account (never persisted to localStorage) */
   sessionToken: string | null;
   sessionAccount: AccountSummaryOut | null;
-  /** Consumer mode isolation & password-protected caretaker vault unlock */
   consumerMode: boolean;
   caretakerToken: string | null;
-  /** Real-time India / Mumbai IST clock */
   demoActorId: DemoActorId;
   demoClockIso: string;
   timeSource: 'google-ist' | 'server-ist' | 'demo-fixed';
   indiaOffsetMs: number;
-  /** Emergency siren & push status */
   soundEnabled: boolean;
   soundBlockedReason: string | null;
   pushPermission: NotificationPermission | 'unsupported';
@@ -94,7 +89,7 @@ function writeConsumerLockFlag(locked: boolean): void {
       window.sessionStorage.removeItem(CONSUMER_LOCK_KEY);
     }
   } catch {
-    // Ignore storage access restrictions
+    return;
   }
 }
 

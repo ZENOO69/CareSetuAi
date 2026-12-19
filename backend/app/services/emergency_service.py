@@ -1,5 +1,3 @@
-"""Real-time Emergency SOS Engine with WebSocket fanout, FCM dispatch, and backend escalation."""
-
 from __future__ import annotations
 
 import asyncio
@@ -30,11 +28,9 @@ STAGE_3_DELAY_SECONDS = 60.0
 _main_loop: asyncio.AbstractEventLoop | None = None
 _active_escalation_tasks: dict[str, asyncio.Task[Any]] = {}
 
-
 def set_main_event_loop(loop: asyncio.AbstractEventLoop | None) -> None:
     global _main_loop
     _main_loop = loop
-
 
 class EmergencyConnectionManager:
     def __init__(self) -> None:
@@ -66,9 +62,7 @@ class EmergencyConnectionManager:
         for ws in dead:
             self.disconnect(household_id, ws)
 
-
 emergency_ws_manager = EmergencyConnectionManager()
-
 
 def _schedule_coro(coro: Any) -> None:
     if _main_loop and _main_loop.is_running():
@@ -78,7 +72,6 @@ def _schedule_coro(coro: Any) -> None:
             coro.close()
         except Exception:
             pass
-
 
 def _parse_iso(ts: str | None) -> datetime | None:
     if not ts:
@@ -91,7 +84,6 @@ def _parse_iso(ts: str | None) -> datetime | None:
     except Exception:
         return None
 
-
 def _parse_log(raw: str) -> list[str]:
     try:
         data = json.loads(raw)
@@ -100,7 +92,6 @@ def _parse_log(raw: str) -> list[str]:
     except Exception:
         pass
     return []
-
 
 def _serialize_emergency(row: EmergencyAlert) -> EmergencyOut:
     return EmergencyOut(
@@ -111,7 +102,7 @@ def _serialize_emergency(row: EmergencyAlert) -> EmergencyOut:
         elderly_photo_url=row.elderly_photo_url,
         triggered_by_id=row.triggered_by_id,
         triggered_by_name=row.triggered_by_name,
-        emergency_type=row.emergency_type,  # type: ignore[arg-type]
+        emergency_type=row.emergency_type,
         is_simulation=row.is_simulation,
         reason=row.reason,
         location_label=row.location_label,
@@ -119,7 +110,7 @@ def _serialize_emergency(row: EmergencyAlert) -> EmergencyOut:
         longitude=row.longitude,
         maps_url=row.maps_url,
         emergency_contact_phone=row.emergency_contact_phone,
-        status=row.status,  # type: ignore[arg-type]
+        status=row.status,
         escalation_stage=row.escalation_stage,
         escalation_log=_parse_log(row.escalation_log),
         silenced_at=row.silenced_at,
@@ -134,7 +125,6 @@ def _serialize_emergency(row: EmergencyAlert) -> EmergencyOut:
         created_at=row.created_at,
     )
 
-
 def _sync_emergency_firestore(out: EmergencyOut) -> None:
     payload = out.model_dump()
     sync_doc_to_firestore(f"households/{out.household_id}/emergencies/{out.id}", payload)
@@ -146,7 +136,6 @@ def _sync_emergency_firestore(out: EmergencyOut) -> None:
             {"id": None, "status": "RESOLVED", "last_resolved_id": out.id},
         )
 
-
 def _broadcast_out(event_name: str, out: EmergencyOut) -> None:
     _schedule_coro(
         emergency_ws_manager.broadcast(
@@ -154,7 +143,6 @@ def _broadcast_out(event_name: str, out: EmergencyOut) -> None:
             {"event": event_name, "emergency": out.model_dump()},
         )
     )
-
 
 async def _send_twilio_alerts(
     targets: list[str],
@@ -208,7 +196,6 @@ async def _send_twilio_alerts(
             except Exception as exc:
                 logs.append(f"Stage 3 (60s): Call error for {phone}: {str(exc)[:80]}")
     return logs
-
 
 async def _run_escalation_loop(emergency_id: str) -> None:
     try:
@@ -313,7 +300,6 @@ async def _run_escalation_loop(emergency_id: str) -> None:
     finally:
         _active_escalation_tasks.pop(emergency_id, None)
 
-
 def _start_escalation(emergency_id: str) -> None:
     if emergency_id in _active_escalation_tasks:
         return
@@ -324,7 +310,6 @@ def _start_escalation(emergency_id: str) -> None:
 
         asyncio.run_coroutine_threadsafe(_spawn(), _main_loop)
 
-
 def _cancel_escalation(emergency_id: str) -> None:
     task = _active_escalation_tasks.pop(emergency_id, None)
     if task and not task.done():
@@ -333,18 +318,15 @@ def _cancel_escalation(emergency_id: str) -> None:
         else:
             task.cancel()
 
-
 def restore_active_escalations() -> None:
     with SessionLocal() as db:
         rows = db.scalars(select(EmergencyAlert).where(EmergencyAlert.status == "ACTIVE")).all()
         for row in rows:
             _start_escalation(row.id)
 
-
 def shutdown_all_escalations() -> None:
     for eid in list(_active_escalation_tasks.keys()):
         _cancel_escalation(eid)
-
 
 def trigger_emergency(
     db: Session,
@@ -478,7 +460,6 @@ def trigger_emergency(
     _start_escalation(row.id)
     return out
 
-
 def list_emergencies(db: Session, household_id: str) -> list[EmergencyOut]:
     rows = db.scalars(
         select(EmergencyAlert)
@@ -486,7 +467,6 @@ def list_emergencies(db: Session, household_id: str) -> list[EmergencyOut]:
         .order_by(EmergencyAlert.created_at.desc())
     ).all()
     return [_serialize_emergency(r) for r in rows]
-
 
 def _get_household_emergency(db: Session, household_id: str, emergency_id: str) -> EmergencyAlert:
     row = db.scalar(
@@ -498,7 +478,6 @@ def _get_household_emergency(db: Session, household_id: str, emergency_id: str) 
     if not row:
         raise HTTPException(status_code=404, detail="Emergency alert not found in this household.")
     return row
-
 
 def silence_emergency(
     db: Session,
@@ -522,7 +501,6 @@ def silence_emergency(
     _sync_emergency_firestore(out)
     _broadcast_out("emergency.silenced", out)
     return out
-
 
 def acknowledge_emergency(
     db: Session,
@@ -574,7 +552,6 @@ def acknowledge_emergency(
     _sync_emergency_firestore(out)
     _broadcast_out("emergency.acknowledged", out)
     return out
-
 
 def resolve_emergency(
     db: Session,
@@ -629,3 +606,4 @@ def resolve_emergency(
     _sync_emergency_firestore(out)
     _broadcast_out("emergency.resolved", out)
     return out
+

@@ -40,7 +40,6 @@ export function EmergencyOverlay({ householdId = 'home-1' }: { householdId?: str
   const { silenceEmergencyMut, acknowledgeEmergencyMut, resolveEmergencyMut } =
     useEmergencyMutations(householdId);
 
-  // Never expose elder or family emergency details in locked Consumer Mode
   const isLockedConsumer = consumerMode && !caretakerToken;
   const unresolved = isLockedConsumer
     ? undefined
@@ -77,7 +76,6 @@ export function EmergencyOverlay({ householdId = 'home-1' }: { householdId?: str
       aria-labelledby="emergency-overlay-title"
       className="fixed inset-0 z-[95] overflow-y-auto bg-[#3b060a]/95 p-3 text-white backdrop-blur-sm sm:p-6"
     >
-      {/* Smooth accessible pulsing border (no rapid strobe) */}
       <div
         className="mx-auto flex min-h-full max-w-4xl flex-col justify-between rounded-[var(--radius-xl)] border-4 border-red-400 bg-gradient-to-b from-[#690b12] to-[#3f070c] p-5 shadow-2xl sm:p-8 motion-safe:animate-[pulse_2.2s_ease-in-out_infinite]"
         style={{ animationIterationCount: isActive ? 'infinite' : '0' }}

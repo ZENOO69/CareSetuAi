@@ -1,9 +1,3 @@
-"""Initial CareSetu AI schema.
-
-Revision ID: 0001_initial_schema
-Revises:
-Create Date: 2026-12-19
-"""
 from alembic import op
 import sqlalchemy as sa
 
@@ -11,7 +5,6 @@ revision = "0001_initial_schema"
 down_revision = None
 branch_labels = None
 depends_on = None
-
 
 def upgrade() -> None:
     op.create_table(
@@ -90,7 +83,6 @@ def upgrade() -> None:
         sa.Column("created_at", sa.String(40), nullable=False),
     )
 
-
 def downgrade() -> None:
     for table in [
         "sos_alerts",
@@ -102,3 +94,4 @@ def downgrade() -> None:
         "households",
     ]:
         op.drop_table(table)
+

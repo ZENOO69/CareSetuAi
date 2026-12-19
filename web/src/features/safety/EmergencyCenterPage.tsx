@@ -170,7 +170,6 @@ export function EmergencyCenterPage() {
         </div>
       </div>
 
-      {/* Sound & Push Readiness Banner */}
       {(!soundEnabled || soundBlockedReason) && (
         <div
           role="alert"
@@ -193,7 +192,6 @@ export function EmergencyCenterPage() {
       )}
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        {/* Audio, Push & Location Controls */}
         <Card className="lg:col-span-5">
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
@@ -252,7 +250,6 @@ export function EmergencyCenterPage() {
           </CardContent>
         </Card>
 
-        {/* Simulate Emergency & Live Triggers */}
         <Card className="lg:col-span-7">
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-[var(--status-danger)]">
@@ -335,7 +332,6 @@ export function EmergencyCenterPage() {
         </Card>
       </div>
 
-      {/* Emergency Audit History */}
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">

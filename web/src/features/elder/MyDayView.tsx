@@ -49,11 +49,6 @@ function ElderStatusLabel({ task, nowIso }: { task: Task; nowIso: string }) {
   );
 }
 
-/**
- * Older-adult friendly My Day view.
- * Keeps caregiver handover/edit controls out, provides 19-20px scalable text,
- * >=48px controls, English/Hindi/Marathi switcher, and a 2-step SOS family help button.
- */
 export function MyDayView() {
   const { data, isLoading, isError, error, isFetching, refetch } =
     useTodayPlan(DEFAULT_HOUSEHOLD_ID);

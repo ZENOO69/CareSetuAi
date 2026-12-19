@@ -1,11 +1,3 @@
-"""Grounded elder health assistance & care coordination engine.
-
-Combines deterministic household context (Mumbai IST time, full schedule, responsible
-caregivers, decrypted wellness notes, active emergencies, and urgent red-flag triage)
-with live NVIDIA NIM Chat Completions (when NVIDIA_API_KEY is configured server-side)
-and optional Gemini API fallback.
-"""
-
 from datetime import datetime
 from typing import Literal
 from zoneinfo import ZoneInfo
@@ -108,7 +100,6 @@ DEFAULT_PROMPTS: dict[LanguageCode, list[str]] = {
     ],
 }
 
-
 def _detect_triage(text: str) -> tuple[Literal["routine", "caution", "urgent"], bool]:
     lowered = text.lower()
     if any(keyword in lowered for keyword in URGENT_KEYWORDS):
@@ -117,13 +108,11 @@ def _detect_triage(text: str) -> tuple[Literal["routine", "caution", "urgent"], 
         return "caution", False
     return "routine", False
 
-
 def _format_due_datetime(iso_ts: str, time_zone: str) -> str:
     dt = datetime.fromisoformat(iso_ts)
     if dt.tzinfo is None:
         dt = dt.replace(tzinfo=ZoneInfo(time_zone))
     return dt.astimezone(ZoneInfo(time_zone)).strftime("%d %b %I:%M %p").lstrip("0")
-
 
 def _try_nvidia_reply(
     *,
@@ -206,7 +195,6 @@ def _try_nvidia_reply(
             continue
     return None
 
-
 def _try_gemini_reply(
     *,
     message: str,
@@ -261,7 +249,6 @@ def _try_gemini_reply(
     except Exception:
         return None
     return None
-
 
 def _build_local_reply(
     *,
@@ -357,7 +344,6 @@ def _build_local_reply(
             "keep walkways brightly lit with non-slip footwear to prevent falls, and track sleep or appetite notes in the Wellness Diary."
         )
 
-    # General balanced summary grounded in current household state
     open_summary = "; ".join(open_tasks_lines[:2]) if open_tasks_lines else "no open items yet"
     if language == "hi":
         return (
@@ -373,7 +359,6 @@ def _build_local_reply(
         f"Elder Care AI is tracking {household_name} for {elder_name} ({open_summary}). "
         "Ask about today's medicines, who is helping next, wellness diary notes, hydration tips, or symptom guidance."
     )
-
 
 def _prompts_for_elder(language: LanguageCode, elder_name: str) -> list[str]:
     if language == "hi":
@@ -393,7 +378,6 @@ def _prompts_for_elder(language: LanguageCode, elder_name: str) -> list[str]:
         f"How is {elder_name}'s recent wellness diary?",
         "Share hydration and fall-safety tips",
     ]
-
 
 def answer_health_query(
     db: Session,
@@ -492,3 +476,4 @@ def answer_health_query(
         provider=provider,
         model_used=model_used,
     )
+

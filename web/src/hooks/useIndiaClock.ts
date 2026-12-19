@@ -39,7 +39,7 @@ export function useIndiaClockEffect(): void {
         setIndiaTimeSync(offsetMs, res.source);
         setDemoClockIso(formatIstIso(Date.now() + offsetMs));
       } catch {
-        // Fallback to local Intl Asia/Kolkata clock
+        return;
       }
     };
 
@@ -82,7 +82,6 @@ export function useEmergencyRealtimeEffect(householdId: string = DEFAULT_HOUSEHO
     let reconnectTimer: number | undefined;
     let pingTimer: number | undefined;
 
-    // Initial HTTP fetch restores unresolved emergencies right after page refresh
     const hydrate = async () => {
       try {
         const items = await listEmergencies(householdId);
@@ -90,7 +89,7 @@ export function useEmergencyRealtimeEffect(householdId: string = DEFAULT_HOUSEHO
           setEmergencies(items);
         }
       } catch {
-        // Ignore transient offline errors
+        return;
       }
     };
     void hydrate();
@@ -125,7 +124,7 @@ export function useEmergencyRealtimeEffect(householdId: string = DEFAULT_HOUSEHO
               void queryClient.invalidateQueries({ queryKey: ['household', householdId, 'emergencies'] });
             }
           } catch {
-            // Ignore malformed socket frames
+            return;
           }
         };
 

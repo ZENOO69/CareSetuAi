@@ -39,11 +39,9 @@ from app.schemas.care import (
     WellnessEntryOut,
 )
 
-
 def now_in_zone(time_zone: str) -> str:
     dt, _ = get_india_now(sync_google=False, zone_name=time_zone or "Asia/Kolkata")
     return dt.isoformat(timespec="seconds")
-
 
 def append_record_book_entry(
     db: Session,
@@ -93,7 +91,6 @@ def append_record_book_entry(
     )
     return entry
 
-
 def _serialize_task(db: Session, task: TaskRecord) -> Task:
     pending = db.scalar(
         select(HandoverRecord).where(
@@ -113,15 +110,14 @@ def _serialize_task(db: Session, task: TaskRecord) -> Task:
     return Task(
         id=task.id,
         title=task.title,
-        kind=task.kind,  # type: ignore[arg-type]
+        kind=task.kind,
         due_at=task.due_at,
         owner=Member(id=task.owner.id, name=task.owner.name),
-        status=task.status,  # type: ignore[arg-type]
+        status=task.status,
         version=task.version,
         pending_handover=pending_schema,
         completed_at=task.completed_at,
     )
-
 
 def get_day_plan(db: Session, household: Household, actor: HouseholdMember) -> DayPlan:
     tasks = db.scalars(
@@ -148,10 +144,9 @@ def get_day_plan(db: Session, household: Household, actor: HouseholdMember) -> D
         local_date=local_date,
         time_zone=household.time_zone,
         viewer=Member(id=actor.id, name=actor.name),
-        role=actor.role,  # type: ignore[arg-type]
+        role=actor.role,
         items=[_serialize_task(db, task) for task in tasks],
     )
-
 
 def create_task(
     db: Session,
@@ -204,7 +199,6 @@ def create_task(
     out = _serialize_task(db, task)
     sync_doc_to_firestore(f"households/{household.id}/tasks/{task.id}", out.model_dump())
     return out
-
 
 def request_handover(
     db: Session,
@@ -281,7 +275,6 @@ def request_handover(
     sync_doc_to_firestore(f"households/{household.id}/tasks/{task.id}", out.model_dump())
     return out
 
-
 def respond_to_handover(
     db: Session,
     household: Household,
@@ -346,7 +339,6 @@ def respond_to_handover(
     sync_doc_to_firestore(f"households/{household.id}/tasks/{task.id}", out.model_dump())
     return out
 
-
 def complete_task(
     db: Session,
     household: Household,
@@ -396,7 +388,6 @@ def complete_task(
     sync_doc_to_firestore(f"households/{household.id}/tasks/{task.id}", out.model_dump())
     return out
 
-
 def list_members(db: Session, household_id: str) -> list[MemberDetail]:
     members = db.scalars(
         select(HouseholdMember).where(HouseholdMember.household_id == household_id)
@@ -405,13 +396,12 @@ def list_members(db: Session, household_id: str) -> list[MemberDetail]:
         MemberDetail(
             id=m.id,
             name=m.name,
-            role=m.role,  # type: ignore[arg-type]
+            role=m.role,
             phone_e164=m.phone_e164,
             active=m.active,
         )
         for m in members
     ]
-
 
 def invite_caregiver(
     db: Session,
@@ -460,7 +450,6 @@ def invite_caregiver(
         active=member.active,
     )
 
-
 def revoke_member_access(
     db: Session,
     household: Household,
@@ -503,11 +492,10 @@ def revoke_member_access(
     return MemberDetail(
         id=target.id,
         name=target.name,
-        role=target.role,  # type: ignore[arg-type]
+        role=target.role,
         phone_e164=target.phone_e164,
         active=target.active,
     )
-
 
 def add_wellness_entry(
     db: Session,
@@ -558,7 +546,6 @@ def add_wellness_entry(
         recorded_at=entry.recorded_at,
     )
 
-
 def list_wellness_entries(db: Session, household_id: str) -> list[WellnessEntryOut]:
     rows = db.scalars(
         select(WellnessEntry)
@@ -576,7 +563,6 @@ def list_wellness_entries(db: Session, household_id: str) -> list[WellnessEntryO
         )
         for row in rows
     ]
-
 
 def get_record_book(db: Session, household_id: str) -> RecordBookResponse:
     rows = db.scalars(
@@ -602,7 +588,6 @@ def get_record_book(db: Session, household_id: str) -> RecordBookResponse:
             )
         )
     return RecordBookResponse(household_id=household_id, chain_valid=chain_valid, entries=items)
-
 
 def update_household_setup(
     db: Session,
@@ -723,3 +708,4 @@ def update_household_setup(
         cleared_tasks=cleared_tasks,
         firestore_synced=synced,
     )
+

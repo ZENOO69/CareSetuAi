@@ -2,7 +2,6 @@ from sqlalchemy import Boolean, Float, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.db.session import Base
 
-
 class Household(Base):
     __tablename__ = "households"
 
@@ -15,7 +14,6 @@ class Household(Base):
     caretaker_passcode_hash: Mapped[str | None] = mapped_column(String(128), nullable=True)
     caretaker_passcode_salt: Mapped[str | None] = mapped_column(String(64), nullable=True)
     created_at: Mapped[str] = mapped_column(String(40), nullable=False)
-
 
 class UserAccount(Base):
     __tablename__ = "user_accounts"
@@ -37,7 +35,6 @@ class UserAccount(Base):
     firestore_synced: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     created_at: Mapped[str] = mapped_column(String(40), nullable=False)
 
-
 class CareProfile(Base):
     __tablename__ = "care_profiles"
 
@@ -58,7 +55,6 @@ class CareProfile(Base):
     firestore_doc_path: Mapped[str | None] = mapped_column(String(200), nullable=True)
     created_at: Mapped[str] = mapped_column(String(40), nullable=False)
 
-
 class HouseholdMember(Base):
     __tablename__ = "household_members"
 
@@ -66,11 +62,10 @@ class HouseholdMember(Base):
     household_id: Mapped[str] = mapped_column(ForeignKey("households.id"), index=True, nullable=False)
     firebase_uid: Mapped[str | None] = mapped_column(String(128), unique=True, nullable=True)
     name: Mapped[str] = mapped_column(String(100), nullable=False)
-    role: Mapped[str] = mapped_column(String(32), nullable=False)  # caregiver | older_adult
+    role: Mapped[str] = mapped_column(String(32), nullable=False)
     phone_e164: Mapped[str | None] = mapped_column(String(32), nullable=True)
     active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     created_at: Mapped[str] = mapped_column(String(40), nullable=False)
-
 
 class TaskRecord(Base):
     __tablename__ = "tasks"
@@ -78,15 +73,14 @@ class TaskRecord(Base):
     id: Mapped[str] = mapped_column(String(64), primary_key=True)
     household_id: Mapped[str] = mapped_column(ForeignKey("households.id"), index=True, nullable=False)
     title: Mapped[str] = mapped_column(String(200), nullable=False)
-    kind: Mapped[str] = mapped_column(String(32), nullable=False)  # household | routine | appointment
+    kind: Mapped[str] = mapped_column(String(32), nullable=False)
     due_at: Mapped[str] = mapped_column(String(40), nullable=False, index=True)
     owner_id: Mapped[str] = mapped_column(ForeignKey("household_members.id"), nullable=False)
-    status: Mapped[str] = mapped_column(String(16), nullable=False, default="open")  # open | done
+    status: Mapped[str] = mapped_column(String(16), nullable=False, default="open")
     version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
     completed_at: Mapped[str | None] = mapped_column(String(40), nullable=True)
 
     owner: Mapped[HouseholdMember] = relationship("HouseholdMember", foreign_keys=[owner_id])
-
 
 class HandoverRecord(Base):
     __tablename__ = "handovers"
@@ -102,7 +96,6 @@ class HandoverRecord(Base):
 
     recipient: Mapped[HouseholdMember] = relationship("HouseholdMember", foreign_keys=[recipient_id])
 
-
 class WellnessEntry(Base):
     __tablename__ = "wellness_entries"
 
@@ -115,7 +108,6 @@ class WellnessEntry(Base):
     recorded_at: Mapped[str] = mapped_column(String(40), nullable=False)
 
     author: Mapped[HouseholdMember] = relationship("HouseholdMember", foreign_keys=[author_id])
-
 
 class RecordBookEntry(Base):
     __tablename__ = "record_book_entries"
@@ -131,7 +123,6 @@ class RecordBookEntry(Base):
     entry_hash: Mapped[str] = mapped_column(String(64), nullable=False)
     created_at: Mapped[str] = mapped_column(String(40), nullable=False)
 
-
 class SosAlert(Base):
     __tablename__ = "sos_alerts"
 
@@ -144,7 +135,6 @@ class SosAlert(Base):
     sha256_hash: Mapped[str] = mapped_column(String(64), nullable=False)
     created_at: Mapped[str] = mapped_column(String(40), nullable=False)
 
-
 class DevicePushToken(Base):
     __tablename__ = "device_push_tokens"
 
@@ -156,7 +146,6 @@ class DevicePushToken(Base):
     platform: Mapped[str] = mapped_column(String(32), nullable=False, default="web")
     created_at: Mapped[str] = mapped_column(String(40), nullable=False)
     updated_at: Mapped[str] = mapped_column(String(40), nullable=False)
-
 
 class EmergencyAlert(Base):
     __tablename__ = "emergency_alerts"
@@ -189,3 +178,4 @@ class EmergencyAlert(Base):
     resolution_time_seconds: Mapped[int | None] = mapped_column(Integer, nullable=True)
     sha256_hash: Mapped[str] = mapped_column(String(64), nullable=False)
     created_at: Mapped[str] = mapped_column(String(40), nullable=False)
+

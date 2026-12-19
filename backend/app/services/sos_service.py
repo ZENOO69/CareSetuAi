@@ -9,7 +9,6 @@ from app.schemas.care import Member, SosAlertOut, SosTriggerRequest
 from app.services.care_service import append_record_book_entry, now_in_zone
 from app.services.firebase_service import sync_doc_to_firestore
 
-
 def _dispatch_sos_webhook(payload: dict) -> bool:
     settings = get_settings()
     if not settings.sos_webhook_configured:
@@ -20,7 +19,6 @@ def _dispatch_sos_webhook(payload: dict) -> bool:
             return 200 <= response.status_code < 300
     except httpx.HTTPError:
         return False
-
 
 def trigger_sos_alert(
     db: Session,
@@ -91,7 +89,6 @@ def trigger_sos_alert(
     db.commit()
     db.refresh(alert)
 
-    # Mirror into real-time EmergencyAlert lifecycle (overlay, siren, voice & backend escalation)
     try:
         from app.schemas.care import EmergencyTriggerRequest
         from app.services import emergency_service
@@ -133,7 +130,6 @@ def trigger_sos_alert(
         created_at=alert.created_at,
     )
 
-
 def list_sos_alerts(db: Session, household_id: str) -> list[SosAlertOut]:
     alerts = db.scalars(
         select(SosAlert)
@@ -161,3 +157,4 @@ def list_sos_alerts(db: Session, household_id: str) -> list[SosAlertOut]:
         )
         for a in alerts
     ]
+

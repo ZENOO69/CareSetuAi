@@ -23,12 +23,6 @@ import { DEFAULT_HOUSEHOLD_ID } from '@/features/tasks/useTodayPlan';
 import { useUIStore } from '@/stores/uiStore';
 import { formatLocalDate, formatTimeInZone } from '@/utils/date';
 
-/**
- * Isolated public Consumer Portal (/consumer).
- * Strictly hides all private Caretaker and Older Adult schedules, medical notes,
- * member names, and emergency records until unlocked with the server-verified
- * Caretaker Password.
- */
 export function ConsumerPortalPage() {
   const navigate = useNavigate();
   const shouldReduceMotion = useReducedMotion();

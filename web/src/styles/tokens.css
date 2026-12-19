@@ -1,5 +1,4 @@
 :root {
-  /* CareSetu AI Minimal Serene Paper Tokens (Light - WCAG 2.2 AA >= 4.5:1) */
   --bg-canvas: #faf9f6;
   --bg-surface: #ffffff;
   --bg-surface-muted: #f4f3ef;
@@ -13,7 +12,6 @@
   --border-subtle: #e6e4dd;
   --border-strong: #c8cbc4;
 
-  /* Brand & Semantic Tokens */
   --brand-primary: #14534b;
   --brand-primary-hover: #0e3d37;
   --brand-primary-soft: #eaf4f1;

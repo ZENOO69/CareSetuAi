@@ -1,5 +1,3 @@
-"""Main launcher for the CareSetu website (FastAPI backend + React/Vite frontend)."""
-
 from __future__ import annotations
 
 import os
@@ -15,7 +13,6 @@ ROOT = Path(__file__).resolve().parent
 BACKEND_DIR = ROOT / "backend"
 WEB_DIR = ROOT / "web"
 
-
 def ensure_env_files() -> None:
     backend_env = BACKEND_DIR / ".env"
     if not backend_env.exists():
@@ -24,7 +21,6 @@ def ensure_env_files() -> None:
     web_env = WEB_DIR / ".env.local"
     if not web_env.exists():
         shutil.copyfile(WEB_DIR / ".env.example", web_env)
-
 
 def resolve_python() -> str:
     venv_win = BACKEND_DIR / ".venv" / "Scripts" / "python.exe"
@@ -35,12 +31,10 @@ def resolve_python() -> str:
         return str(venv_unix)
     return sys.executable
 
-
 def is_port_in_use(host: str, port: int) -> bool:
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
         sock.settimeout(0.4)
         return sock.connect_ex((host, port)) == 0
-
 
 def load_env_file(env_path: Path) -> dict[str, str]:
     loaded: dict[str, str] = {}
@@ -53,7 +47,6 @@ def load_env_file(env_path: Path) -> dict[str, str]:
         key, val = line.split("=", 1)
         loaded[key.strip()] = val.strip().strip('"').strip("'")
     return loaded
-
 
 def main() -> int:
     ensure_env_files()
@@ -118,6 +111,6 @@ def main() -> int:
 
     return 0
 
-
 if __name__ == "__main__":
     raise SystemExit(main())
+

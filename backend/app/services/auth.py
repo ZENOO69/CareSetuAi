@@ -7,7 +7,6 @@ from app.db.models import Household, HouseholdMember, UserAccount
 from app.db.session import get_db
 from app.services.firebase_service import get_initialized_firebase_app
 
-
 def _verify_firebase_jwt(token: str) -> str:
     app = get_initialized_firebase_app()
     if not app:
@@ -20,7 +19,6 @@ def _verify_firebase_jwt(token: str) -> str:
         return str(decoded["uid"])
     except Exception as exc:
         raise HTTPException(status_code=401, detail="Missing or invalid sign-in.") from exc
-
 
 def resolve_member_from_credentials(
     db: Session,
@@ -63,7 +61,6 @@ def resolve_member_from_credentials(
         return db.scalar(query)
     return None
 
-
 def get_optional_actor(
     authorization: str | None = Header(default=None),
     x_demo_actor: str | None = Header(default=None),
@@ -72,11 +69,9 @@ def get_optional_actor(
     db: Session = Depends(get_db),
 ) -> HouseholdMember | None:
     if (x_consumer_mode or "").strip().lower() == "locked":
-        # Without household path param, verify against default or token's embedded hid
         if not x_caretaker_token or not verify_caretaker_token(x_caretaker_token, "home-1"):
             return None
     return resolve_member_from_credentials(db, None, authorization, x_demo_actor)
-
 
 def get_verified_actor(
     household_id: str = Path(...),
@@ -141,8 +136,8 @@ def get_verified_actor(
         raise HTTPException(status_code=403, detail="Action outside viewer permissions.")
     return member
 
-
 def require_caregiver(actor: HouseholdMember = Depends(get_verified_actor)) -> HouseholdMember:
     if actor.role != "caregiver":
         raise HTTPException(status_code=403, detail="Action outside viewer permissions.")
     return actor
+

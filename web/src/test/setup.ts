@@ -5,7 +5,6 @@ import { setupServer } from 'msw/node';
 import { handlers } from '@/mocks/handlers';
 import { resetDemoDb } from '@/mocks/state';
 
-// Polyfill ResizeObserver for Recharts / Radix in jsdom
 class ResizeObserverMock {
   observe() {}
   unobserve() {}
@@ -13,7 +12,6 @@ class ResizeObserverMock {
 }
 vi.stubGlobal('ResizeObserver', ResizeObserverMock);
 
-// Polyfill matchMedia for theme hook in jsdom
 Object.defineProperty(window, 'matchMedia', {
   writable: true,
   value: vi.fn().mockImplementation((query: string) => ({

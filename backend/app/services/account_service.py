@@ -22,23 +22,21 @@ from app.schemas.care import (
 from app.services.care_service import append_record_book_entry, now_in_zone
 from app.services.firebase_service import sync_profile_to_firestore
 
-
 def _to_account_out(account: UserAccount) -> AccountSummaryOut:
     return AccountSummaryOut(
         id=account.id,
         email=account.email,
         full_name=account.full_name,
-        role=account.role,  # type: ignore[arg-type]
+        role=account.role,
         organization_name=account.organization_name,
         household_id=account.household_id,
         member_id=account.member_id,
         phone_e164=account.phone_e164,
-        preferred_language=account.preferred_language,  # type: ignore[arg-type]
+        preferred_language=account.preferred_language,
         hash_algorithm=account.hash_algorithm,
         firestore_synced=account.firestore_synced,
         created_at=account.created_at,
     )
-
 
 def _ensure_default_household(db: Session, org_name: str) -> Household:
     household = db.get(Household, "home-1")
@@ -53,7 +51,6 @@ def _ensure_default_household(db: Session, org_name: str) -> Household:
     db.add(household)
     db.flush()
     return household
-
 
 def register_account(db: Session, body: RegisterRequest) -> AuthResponse:
     normalized_email = body.email.strip().lower()
@@ -173,7 +170,6 @@ def register_account(db: Session, body: RegisterRequest) -> AuthResponse:
     token = create_session_token(account.id, account.household_id, account.role)
     return AuthResponse(access_token=token, account=_to_account_out(account))
 
-
 def login_account(db: Session, body: LoginRequest) -> AuthResponse:
     normalized_email = body.email.strip().lower()
     account = db.scalar(select(UserAccount).where(UserAccount.email == normalized_email))
@@ -182,7 +178,6 @@ def login_account(db: Session, body: LoginRequest) -> AuthResponse:
 
     token = create_session_token(account.id, account.household_id, account.role)
     return AuthResponse(access_token=token, account=_to_account_out(account))
-
 
 def save_profile_intake(
     db: Session,
@@ -322,7 +317,6 @@ def save_profile_intake(
         created_at=profile.created_at,
     )
 
-
 def list_profiles(db: Session, household_id: str = "home-1") -> list[ProfileRecordOut]:
     rows = db.scalars(
         select(CareProfile)
@@ -360,3 +354,4 @@ def list_profiles(db: Session, household_id: str = "home-1") -> list[ProfileReco
             )
         )
     return out
+

@@ -73,13 +73,11 @@ PROBLEM_RESPONSES = {
     409: {"model": Problem, "description": "State changed or request already resolved."},
 }
 
-
 def _require_household(db: Session, household_id: str) -> Household:
     household = db.get(Household, household_id)
     if not household:
         raise HTTPException(status_code=404, detail="Resource unavailable in this household.")
     return household
-
 
 @router.post(
     "/auth/register",
@@ -91,7 +89,6 @@ def _require_household(db: Session, household_id: str) -> Household:
 def register_account(body: RegisterRequest, db: Session = Depends(get_db)) -> AuthResponse:
     return account_service.register_account(db, body)
 
-
 @router.post(
     "/auth/login",
     response_model=AuthResponse,
@@ -100,7 +97,6 @@ def register_account(body: RegisterRequest, db: Session = Depends(get_db)) -> Au
 )
 def login_account(body: LoginRequest, db: Session = Depends(get_db)) -> AuthResponse:
     return account_service.login_account(db, body)
-
 
 @router.get(
     "/auth/me",
@@ -123,7 +119,6 @@ def get_current_account(
         raise HTTPException(status_code=401, detail="Missing or invalid sign-in.")
     return account_service._to_account_out(account)
 
-
 @router.get(
     "/system/time",
     response_model=MumbaiTimeOut,
@@ -131,7 +126,6 @@ def get_current_account(
 )
 def get_mumbai_time() -> MumbaiTimeOut:
     return MumbaiTimeOut(**time_service.get_mumbai_time_info(sync_google=True))
-
 
 @router.get(
     "/system/firebase-status",
@@ -141,7 +135,6 @@ def get_mumbai_time() -> MumbaiTimeOut:
 def get_firebase_status(db: Session = Depends(get_db)) -> FirebaseStatusOut:
     return firebase_service.check_firebase_status(db)
 
-
 @router.post(
     "/system/fcm-test",
     response_model=FcmTestOut,
@@ -149,7 +142,6 @@ def get_firebase_status(db: Session = Depends(get_db)) -> FirebaseStatusOut:
 )
 def test_fcm_dispatch(body: FcmTestRequest) -> FcmTestOut:
     return firebase_service.send_fcm_notification(body.device_token, dry_run=body.dry_run)
-
 
 @router.post(
     "/system/sync-firestore",
@@ -162,7 +154,6 @@ def sync_firestore_database(
 ) -> FirestoreSyncOut:
     result = firebase_service.sync_household_to_firestore(db, household_id)
     return FirestoreSyncOut(**result)
-
 
 @router.get(
     "/profiles",
@@ -179,7 +170,6 @@ def list_profiles(
         raise HTTPException(status_code=401, detail="Missing or invalid sign-in.")
     return account_service.list_profiles(db, household_id)
 
-
 @router.post(
     "/profiles",
     response_model=ProfileRecordOut,
@@ -194,7 +184,6 @@ def save_profile_intake(
 ) -> ProfileRecordOut:
     return account_service.save_profile_intake(db, actor, body)
 
-
 @router.get(
     "/households/{household_id}/today",
     response_model=DayPlan,
@@ -208,7 +197,6 @@ def get_today(
 ) -> DayPlan:
     household = _require_household(db, household_id)
     return care_service.get_day_plan(db, household, actor)
-
 
 @router.put(
     "/households/{household_id}/setup",
@@ -225,7 +213,6 @@ def update_household_setup(
     household = _require_household(db, household_id)
     return care_service.update_household_setup(db, household, actor, body)
 
-
 @router.post(
     "/households/{household_id}/tasks",
     response_model=Task,
@@ -241,7 +228,6 @@ def create_task(
 ) -> Task:
     household = _require_household(db, household_id)
     return care_service.create_task(db, household, actor, body)
-
 
 @router.post(
     "/households/{household_id}/tasks/{task_id}/handovers",
@@ -267,7 +253,6 @@ def request_handover(
         expected_version=body.expected_version,
     )
 
-
 @router.post(
     "/households/{household_id}/handovers/{handover_id}/response",
     response_model=Task,
@@ -291,7 +276,6 @@ def respond_to_handover(
         expected_version=body.expected_version,
     )
 
-
 @router.post(
     "/households/{household_id}/tasks/{task_id}/complete",
     response_model=Task,
@@ -314,7 +298,6 @@ def complete_task(
         expected_version=body.expected_version,
     )
 
-
 @router.get(
     "/households/{household_id}/members",
     response_model=list[MemberDetail],
@@ -328,7 +311,6 @@ def list_members(
 ) -> list[MemberDetail]:
     _require_household(db, household_id)
     return care_service.list_members(db, household_id)
-
 
 @router.post(
     "/households/{household_id}/members",
@@ -346,7 +328,6 @@ def invite_caregiver(
     household = _require_household(db, household_id)
     return care_service.invite_caregiver(db, household, actor, body)
 
-
 @router.post(
     "/households/{household_id}/members/{member_id}/revoke",
     response_model=MemberDetail,
@@ -362,7 +343,6 @@ def revoke_member_access(
     household = _require_household(db, household_id)
     return care_service.revoke_member_access(db, household, actor, member_id)
 
-
 @router.get(
     "/households/{household_id}/wellness",
     response_model=list[WellnessEntryOut],
@@ -376,7 +356,6 @@ def list_wellness_entries(
 ) -> list[WellnessEntryOut]:
     _require_household(db, household_id)
     return care_service.list_wellness_entries(db, household_id)
-
 
 @router.post(
     "/households/{household_id}/wellness",
@@ -394,7 +373,6 @@ def add_wellness_entry(
     household = _require_household(db, household_id)
     return care_service.add_wellness_entry(db, household, actor, body)
 
-
 @router.get(
     "/households/{household_id}/history",
     response_model=RecordBookResponse,
@@ -409,7 +387,6 @@ def get_record_book(
     _require_household(db, household_id)
     return care_service.get_record_book(db, household_id)
 
-
 @router.get(
     "/households/{household_id}/sos",
     response_model=list[SosAlertOut],
@@ -423,7 +400,6 @@ def list_sos_alerts(
 ) -> list[SosAlertOut]:
     _require_household(db, household_id)
     return sos_service.list_sos_alerts(db, household_id)
-
 
 @router.post(
     "/households/{household_id}/sos",
@@ -440,7 +416,6 @@ def trigger_sos_alert(
 ) -> SosAlertOut:
     household = _require_household(db, household_id)
     return sos_service.trigger_sos_alert(db, household, actor, body)
-
 
 @router.post(
     "/households/{household_id}/assistant/chat",
@@ -463,7 +438,6 @@ def chat_health_assistant(
         language=body.language,
         history=body.history,
     )
-
 
 @router.post(
     "/households/{household_id}/caretaker-unlock",
@@ -509,7 +483,6 @@ def unlock_caretaker_access(
         detail="Caretaker access unlocked for this session.",
     )
 
-
 @router.post(
     "/households/{household_id}/push-tokens",
     response_model=DeviceTokenOut,
@@ -533,7 +506,6 @@ def register_push_token(
         member_id=body.member_id,
     )
 
-
 @router.get(
     "/households/{household_id}/emergencies",
     response_model=list[EmergencyOut],
@@ -547,7 +519,6 @@ def list_emergencies(
 ) -> list[EmergencyOut]:
     _require_household(db, household_id)
     return emergency_service.list_emergencies(db, household_id)
-
 
 @router.post(
     "/households/{household_id}/emergencies",
@@ -565,7 +536,6 @@ def trigger_emergency(
     household = _require_household(db, household_id)
     return emergency_service.trigger_emergency(db, household, actor, body)
 
-
 @router.post(
     "/households/{household_id}/emergencies/{emergency_id}/silence",
     response_model=EmergencyOut,
@@ -580,7 +550,6 @@ def silence_emergency(
 ) -> EmergencyOut:
     household = _require_household(db, household_id)
     return emergency_service.silence_emergency(db, household, actor, emergency_id)
-
 
 @router.post(
     "/households/{household_id}/emergencies/{emergency_id}/acknowledge",
@@ -598,7 +567,6 @@ def acknowledge_emergency(
     household = _require_household(db, household_id)
     return emergency_service.acknowledge_emergency(db, household, actor, emergency_id, body)
 
-
 @router.post(
     "/households/{household_id}/emergencies/{emergency_id}/resolve",
     response_model=EmergencyOut,
@@ -614,7 +582,6 @@ def resolve_emergency(
 ) -> EmergencyOut:
     household = _require_household(db, household_id)
     return emergency_service.resolve_emergency(db, household, actor, emergency_id, body)
-
 
 @router.websocket("/ws/households/{household_id}/emergencies")
 async def emergency_websocket(
@@ -650,3 +617,4 @@ async def emergency_websocket(
         emergency_service.emergency_ws_manager.disconnect(household_id, websocket)
     except Exception:
         emergency_service.emergency_ws_manager.disconnect(household_id, websocket)
+

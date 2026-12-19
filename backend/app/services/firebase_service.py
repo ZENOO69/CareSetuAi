@@ -20,7 +20,6 @@ from app.schemas.care import DeviceTokenOut, FcmTestOut, FirebaseStatusOut, Serv
 
 _app_init_attempted = False
 
-
 def get_initialized_firebase_app():
     global _app_init_attempted
     settings = get_settings()
@@ -48,7 +47,6 @@ def get_initialized_firebase_app():
         return None
     return None
 
-
 def sync_doc_to_firestore(doc_path: str, data: dict[str, Any]) -> bool:
     app = get_initialized_firebase_app()
     if not app:
@@ -62,14 +60,12 @@ def sync_doc_to_firestore(doc_path: str, data: dict[str, Any]) -> bool:
     except Exception:
         return False
 
-
 def sync_profile_to_firestore(
     collection_name: str, doc_id: str, data: dict[str, Any]
 ) -> tuple[bool, str | None]:
     path = f"{collection_name}/{doc_id}"
     ok = sync_doc_to_firestore(path, data)
     return (True, path) if ok else (False, None)
-
 
 def sync_household_to_firestore(db: Session, household_id: str = "home-1") -> dict[str, Any]:
     app = get_initialized_firebase_app()
@@ -226,7 +222,6 @@ def sync_household_to_firestore(db: Session, household_id: str = "home-1") -> di
         "detail": f"Synced {written} Elder Care AI documents to Cloud Firestore.",
     }
 
-
 def send_fcm_notification(device_token: str | None, dry_run: bool = True) -> FcmTestOut:
     app = get_initialized_firebase_app()
     if not app:
@@ -254,7 +249,6 @@ def send_fcm_notification(device_token: str | None, dry_run: bool = True) -> Fcm
         )
     except Exception as exc:
         return FcmTestOut(success=False, detail=str(exc)[:240])
-
 
 def register_device_token(
     db: Session,
@@ -318,7 +312,6 @@ def register_device_token(
         created_at=row.created_at,
     )
 
-
 def send_fcm_to_household(
     db: Session,
     household_id: str,
@@ -367,7 +360,6 @@ def send_fcm_to_household(
         return sent, failed, f"FCM push confirmed for {sent}/{len(tokens)} registered device(s)."
     except Exception as exc:
         return 0, len(tokens), f"FCM send error: {str(exc)[:180]}"
-
 
 def check_firebase_status(db: Session) -> FirebaseStatusOut:
     settings = get_settings()
@@ -452,3 +444,4 @@ def check_firebase_status(db: Session) -> FirebaseStatusOut:
         fcm_messaging=fcm_check,
         sql_database=sql_check,
     )
+

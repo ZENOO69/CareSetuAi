@@ -1,10 +1,3 @@
-"""Authoritative India / Mumbai (Asia/Kolkata) clock helper.
-
-Cross-checks Google's public HTTP Date header (with a short cache & strict timeout)
-and converts cleanly to IST (`Asia/Kolkata`), falling back to local system UTC/IST
-when offline or inside sandboxed test environments.
-"""
-
 from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
 import time
@@ -17,7 +10,6 @@ _CACHE_TTL_SECONDS = 60.0
 _cached_offset_seconds: float = 0.0
 _cached_source: str = "server-ist"
 _last_probe_monotonic: float = 0.0
-
 
 def _probe_google_offset() -> tuple[float, str]:
     global _cached_offset_seconds, _cached_source, _last_probe_monotonic
@@ -46,7 +38,6 @@ def _probe_google_offset() -> tuple[float, str]:
     _last_probe_monotonic = now_mono
     return 0.0, "server-ist"
 
-
 def get_india_now(sync_google: bool = False, zone_name: str = "Asia/Kolkata") -> tuple[datetime, str]:
     offset_seconds = 0.0
     source = "server-ist"
@@ -56,11 +47,9 @@ def get_india_now(sync_google: bool = False, zone_name: str = "Asia/Kolkata") ->
     now_utc = datetime.now(timezone.utc) + timedelta(seconds=offset_seconds)
     return now_utc.astimezone(target_zone), source
 
-
 def today_iso_ist() -> str:
     dt, _ = get_india_now(sync_google=False)
     return dt.date().isoformat()
-
 
 def get_mumbai_time_info(sync_google: bool = True) -> dict[str, object]:
     dt, source = get_india_now(sync_google=sync_google, zone_name="Asia/Kolkata")
@@ -74,3 +63,4 @@ def get_mumbai_time_info(sync_google: bool = True) -> dict[str, object]:
         "source": source,
         "epoch_ms": int(dt.timestamp() * 1000),
     }
+

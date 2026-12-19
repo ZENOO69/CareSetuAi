@@ -1,24 +1,20 @@
 from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 
-
 class Problem(BaseModel):
     model_config = ConfigDict(extra="forbid")
     detail: str
-
 
 class Member(BaseModel):
     model_config = ConfigDict(extra="forbid")
     id: str
     name: str
 
-
 class Handover(BaseModel):
     model_config = ConfigDict(extra="forbid")
     id: str
     recipient: Member
     requested_at: str
-
 
 class Task(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -32,7 +28,6 @@ class Task(BaseModel):
     pending_handover: Handover | None
     completed_at: str | None
 
-
 class DayPlan(BaseModel):
     model_config = ConfigDict(extra="forbid")
     household_id: str
@@ -43,7 +38,6 @@ class DayPlan(BaseModel):
     viewer: Member
     role: Literal["caregiver", "older_adult"]
     items: list[Task]
-
 
 class HouseholdSetupRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -58,7 +52,6 @@ class HouseholdSetupRequest(BaseModel):
     caretaker_passcode: str | None = Field(default=None, min_length=4, max_length=64)
     clear_sample_tasks: bool = False
 
-
 class HouseholdSetupOut(BaseModel):
     model_config = ConfigDict(extra="forbid")
     household_id: str
@@ -69,23 +62,19 @@ class HouseholdSetupOut(BaseModel):
     cleared_tasks: int
     firestore_synced: bool
 
-
 class Offer(BaseModel):
     model_config = ConfigDict(extra="forbid")
     expected_version: int = Field(ge=1)
     recipient_id: str
-
 
 class Reply(BaseModel):
     model_config = ConfigDict(extra="forbid")
     expected_version: int = Field(ge=1)
     decision: Literal["accept", "decline"]
 
-
 class Change(BaseModel):
     model_config = ConfigDict(extra="forbid")
     expected_version: int = Field(ge=1)
-
 
 class CreateTaskRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -93,7 +82,6 @@ class CreateTaskRequest(BaseModel):
     kind: Literal["household", "routine", "appointment"]
     due_at: str
     owner_id: str
-
 
 class MemberDetail(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -103,18 +91,15 @@ class MemberDetail(BaseModel):
     phone_e164: str | None
     active: bool
 
-
 class InviteCaregiverRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     name: str = Field(min_length=2, max_length=100)
     phone_e164: str | None = Field(default=None, max_length=32)
 
-
 class WellnessCreateRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     mood: Literal["calm", "happy", "tired", "anxious", "unwell"]
     note: str = Field(min_length=1, max_length=1000)
-
 
 class WellnessEntryOut(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -124,7 +109,6 @@ class WellnessEntryOut(BaseModel):
     note: str
     sha256_hash: str
     recorded_at: str
-
 
 class RecordBookItemOut(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -137,19 +121,16 @@ class RecordBookItemOut(BaseModel):
     entry_hash: str
     created_at: str
 
-
 class RecordBookResponse(BaseModel):
     model_config = ConfigDict(extra="forbid")
     household_id: str
     chain_valid: bool
     entries: list[RecordBookItemOut]
 
-
 class SosTriggerRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     reason: str = Field(default="One-tap emergency SOS alert", min_length=2, max_length=240)
     notify_phone: str | None = Field(default=None, max_length=32)
-
 
 class SosAlertOut(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -160,7 +141,6 @@ class SosAlertOut(BaseModel):
     recipients_summary: str
     sha256_hash: str
     created_at: str
-
 
 class RegisterRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -174,12 +154,10 @@ class RegisterRequest(BaseModel):
     preferred_language: Literal["en", "hi", "mr"] = "en"
     fcm_device_token: str | None = Field(default=None, max_length=512)
 
-
 class LoginRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     email: str = Field(min_length=5, max_length=180)
     password: str = Field(min_length=6, max_length=128)
-
 
 class AccountSummaryOut(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -196,13 +174,11 @@ class AccountSummaryOut(BaseModel):
     firestore_synced: bool
     created_at: str
 
-
 class AuthResponse(BaseModel):
     model_config = ConfigDict(extra="forbid")
     access_token: str
     token_type: str = "bearer"
     account: AccountSummaryOut
-
 
 class ProfileIntakeRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -216,7 +192,6 @@ class ProfileIntakeRequest(BaseModel):
     emergency_contact_phone: str | None = Field(default=None, max_length=32)
     care_notes: str = Field(default="Standard daily coordination", max_length=1000)
     fcm_device_token: str | None = Field(default=None, max_length=512)
-
 
 class ProfileRecordOut(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -238,13 +213,11 @@ class ProfileRecordOut(BaseModel):
     firestore_doc_path: str | None
     created_at: str
 
-
 class ServiceCheck(BaseModel):
     model_config = ConfigDict(extra="forbid")
     connected: bool
     detail: str
     action_url: str | None = None
-
 
 class FirebaseStatusOut(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -255,12 +228,10 @@ class FirebaseStatusOut(BaseModel):
     fcm_messaging: ServiceCheck
     sql_database: ServiceCheck
 
-
 class FcmTestRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     device_token: str | None = Field(default=None, max_length=512)
     dry_run: bool = True
-
 
 class FcmTestOut(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -268,13 +239,11 @@ class FcmTestOut(BaseModel):
     message_id: str | None = None
     detail: str
 
-
 class FirestoreSyncOut(BaseModel):
     model_config = ConfigDict(extra="forbid")
     synced: bool
     documents_written: int
     detail: str
-
 
 class AssistantChatRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -282,7 +251,6 @@ class AssistantChatRequest(BaseModel):
     language: Literal["en", "hi", "mr"] = "en"
     via_voice: bool = False
     history: list[dict[str, str]] = Field(default_factory=list, max_length=12)
-
 
 class AssistantChatResponse(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -295,7 +263,6 @@ class AssistantChatResponse(BaseModel):
     provider: Literal["nvidia", "gemini", "care-engine"]
     model_used: str | None = None
 
-
 class MumbaiTimeOut(BaseModel):
     model_config = ConfigDict(extra="forbid")
     iso_timestamp: str
@@ -307,11 +274,9 @@ class MumbaiTimeOut(BaseModel):
     source: Literal["google-ist", "server-ist"]
     epoch_ms: int
 
-
 class CaretakerUnlockRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     passcode: str = Field(min_length=4, max_length=64)
-
 
 class CaretakerUnlockOut(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -320,13 +285,11 @@ class CaretakerUnlockOut(BaseModel):
     expires_in_seconds: int
     detail: str
 
-
 class DeviceTokenRegisterRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     token: str = Field(min_length=10, max_length=1024)
     platform: str = Field(default="web", max_length=32)
     member_id: str | None = None
-
 
 class DeviceTokenOut(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -338,7 +301,6 @@ class DeviceTokenOut(BaseModel):
     token_preview: str
     created_at: str
 
-
 EmergencyType = Literal[
     "fall_detected",
     "manual_sos",
@@ -349,7 +311,6 @@ EmergencyType = Literal[
     "caregiver_manual",
 ]
 EmergencyStatus = Literal["ACTIVE", "ACKNOWLEDGED", "RESOLVED"]
-
 
 class EmergencyTriggerRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -363,11 +324,9 @@ class EmergencyTriggerRequest(BaseModel):
     longitude: float | None = None
     notify_phone: str | None = Field(default=None, max_length=32)
 
-
 class EmergencyActionRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     note: str | None = Field(default=None, max_length=240)
-
 
 class EmergencyOut(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -399,3 +358,4 @@ class EmergencyOut(BaseModel):
     resolution_time_seconds: int | None
     sha256_hash: str
     created_at: str
+

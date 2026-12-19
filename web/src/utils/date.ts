@@ -2,10 +2,6 @@ import type { Task } from '@/types/domain';
 
 export const DEFAULT_HOUSEHOLD_TZ = 'Asia/Kolkata';
 
-/**
- * Formats an ISO date-time string using built-in Intl.DateTimeFormat
- * anchored to the household's IANA time zone and active display locale.
- */
 export function formatTimeInZone(
   isoString: string,
   timeZone: string = DEFAULT_HOUSEHOLD_TZ,

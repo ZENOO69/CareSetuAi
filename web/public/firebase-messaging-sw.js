@@ -1,4 +1,3 @@
-/* Elder Care AI Background Emergency Push & FCM Service Worker */
 self.addEventListener('install', () => {
   self.skipWaiting();
 });

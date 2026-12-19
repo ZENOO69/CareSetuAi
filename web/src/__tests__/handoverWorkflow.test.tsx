@@ -60,19 +60,15 @@ describe('Elder Care AI Handover Workflow & Accessibility Views', () => {
     await screen.findAllByText('Pick up groceries');
     expect(screen.getAllByText(/Prajwalit/).length).toBeGreaterThan(0);
 
-    // Open "Pick up groceries" task modal (Next up "Manage task" or list button)
     const manageButtons = screen.getAllByRole('button', { name: /Manage task|Open & handover/i });
     await user.click(manageButtons[0]!);
 
-    // Offer handover to Roshan
     const offerButton = await screen.findByRole('button', { name: /Offer handover/i });
     await user.click(offerButton);
 
-    // Prajwalit remains responsible while handover is pending
     await screen.findByText(/Handover offered to Roshan/i);
     expect(screen.getByText(/Prajwalit remains responsible until Roshan accepts/i)).toBeInTheDocument();
 
-    // Close modal and switch to Roshan on /handovers
     await user.click(screen.getByRole('button', { name: /Close dialog/i }));
     view1.unmount();
 
@@ -87,7 +83,6 @@ describe('Elder Care AI Handover Workflow & Accessibility Views', () => {
     });
     view2.unmount();
 
-    // Roshan completes the task on /today
     renderAtRoute('/today');
     await screen.findAllByText('Pick up groceries');
     const openButtons = screen.getAllByRole('button', { name: /Manage task|Open & handover/i });
@@ -137,7 +132,6 @@ describe('Elder Care AI Handover Workflow & Accessibility Views', () => {
     const manageButtons = screen.getAllByRole('button', { name: /Manage task|Open & handover/i });
     await user.click(manageButtons[0]!);
 
-    // Simulate background update while Prajwalit modal still shows v1
     simulateExternalVersionBump('task-2');
 
     await user.click(await screen.findByRole('button', { name: /Offer handover/i }));
@@ -272,15 +266,12 @@ describe('Elder Care AI Handover Workflow & Accessibility Views', () => {
     await screen.findByRole('heading', { name: /Dashboard/i });
     await screen.findAllByText('Pick up groceries');
 
-    // Open top-right Health Assistant chatbot
     await user.click(screen.getByRole('button', { name: /Elder Care AI Health/i }));
     await screen.findByRole('dialog', { name: /Elder Care AI Health/i });
 
-    // Trigger Speech-to-Text voice button (in JSDOM falls back gracefully without crashing)
     await user.click(screen.getByRole('button', { name: /Voice input/i }));
     await screen.findByText(/Speech-to-Text is not supported/i);
 
-    // Send urgent symptom query and verify SOS escalation
     const input = screen.getByLabelText(/Ask about medicines/i);
     await user.type(input, 'Chest pain right now');
     await user.click(screen.getByRole('button', { name: /Send/i }));
@@ -343,17 +334,14 @@ describe('Elder Care AI Handover Workflow & Accessibility Views', () => {
     expect(screen.queryByText('Pick up groceries')).not.toBeInTheDocument();
     consumerView.unmount();
 
-    // Attempting to open Caregiver Dashboard while in Consumer Mode renders the Password Gate
     const gatedView = renderAtRoute('/dashboard');
     await screen.findByRole('heading', { name: /Caretaker Password Required/i });
 
-    // Wrong password stays locked
     const pwInput = screen.getByLabelText(/Caretaker Passcode/i);
     await user.type(pwInput, 'wrongpass');
     await user.click(screen.getByRole('button', { name: /Unlock Caretaker Data/i }));
     await screen.findByText(/Incorrect caretaker password/i);
 
-    // Correct password unlocks the Care Dashboard
     await user.clear(pwInput);
     await user.type(pwInput, 'care2026');
     await user.click(screen.getByRole('button', { name: /Unlock Caretaker Data/i }));
@@ -381,19 +369,15 @@ describe('Elder Care AI Handover Workflow & Accessibility Views', () => {
     const simBtn = await screen.findByRole('button', { name: /Simulate Fall Detected/i });
     await user.click(simBtn);
 
-    // Full-screen overlay appears immediately above routes
     await screen.findByRole('heading', { name: /^EMERGENCY ALERT$/i });
 
-    // Silencing alarm mutes audio only, emergency remains ACTIVE
     await user.click(screen.getByRole('button', { name: /SILENCE ALARM/i }));
     await screen.findByRole('button', { name: /ALARM SILENCED/i });
     expect(screen.getByRole('heading', { name: /^EMERGENCY ALERT$/i })).toBeInTheDocument();
 
-    // Acknowledge transitions to ACKNOWLEDGED
     await user.click(screen.getByRole('button', { name: /ACKNOWLEDGE ALERT/i }));
     await screen.findByText(/ACKNOWLEDGED \(Prajwalit\)/i);
 
-    // Mark as Safe resolves emergency & clears overlay
     await user.click(screen.getByRole('button', { name: /MARK AS SAFE/i }));
     await waitFor(() => {
       expect(screen.queryByRole('heading', { name: /^EMERGENCY ALERT$/i })).not.toBeInTheDocument();

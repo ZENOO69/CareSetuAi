@@ -78,7 +78,6 @@ export function LandingPage() {
             </div>
           </div>
 
-          {/* Progressive Role Navigation Tabs */}
           <div
             role="tablist"
             aria-label="Choose how you use Elder Care AI"
@@ -212,7 +211,6 @@ export function LandingPage() {
           </div>
         </div>
 
-        {/* Focused Sign-In & Create Account Panel */}
         <div className="space-y-4 lg:col-span-6">
           <AuthPortalCard initialTab="login" />
           <div className="grid grid-cols-2 gap-3">

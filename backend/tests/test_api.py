@@ -18,7 +18,6 @@ from app.db.seed import seed_demo_household
 from app.db.session import Base, SessionLocal, engine
 from app.main import app
 
-
 @pytest.fixture(autouse=True)
 def clean_db():
     Base.metadata.drop_all(bind=engine)
@@ -27,22 +26,18 @@ def clean_db():
         seed_demo_household(db)
     yield
 
-
 @pytest.fixture(scope="session", autouse=True)
 def remove_test_db():
     yield
     engine.dispose()
     Path("test_suite.db").unlink(missing_ok=True)
 
-
 client = TestClient(app)
-
 
 def test_health():
     res = client.get("/health")
     assert res.status_code == 200
     assert res.json() == {"status": "ok"}
-
 
 def test_handover_accept_and_complete_lifecycle():
     today = client.get("/api/v1/households/home-1/today", headers={"X-Demo-Actor": "mem-1"})
@@ -51,7 +46,6 @@ def test_handover_accept_and_complete_lifecycle():
     assert groceries["owner"]["name"] == "Prajwalit"
     assert groceries["version"] == 1
 
-    # Prajwalit offers handover to Roshan -> Prajwalit remains owner at v2
     offer = client.post(
         "/api/v1/households/home-1/tasks/task-2/handovers",
         headers={"X-Demo-Actor": "mem-1"},
@@ -63,7 +57,6 @@ def test_handover_accept_and_complete_lifecycle():
     assert offered["version"] == 2
     req_id = offered["pending_handover"]["id"]
 
-    # Stale expected_version returns 409
     stale = client.post(
         f"/api/v1/households/home-1/handovers/{req_id}/response",
         headers={"X-Demo-Actor": "mem-2"},
@@ -71,7 +64,6 @@ def test_handover_accept_and_complete_lifecycle():
     )
     assert stale.status_code == 409
 
-    # Roshan accepts -> Roshan becomes owner at v3
     accept = client.post(
         f"/api/v1/households/home-1/handovers/{req_id}/response",
         headers={"X-Demo-Actor": "mem-2"},
@@ -82,7 +74,6 @@ def test_handover_accept_and_complete_lifecycle():
     assert accept.json()["version"] == 3
     assert accept.json()["pending_handover"] is None
 
-    # Roshan marks done -> v4
     done = client.post(
         "/api/v1/households/home-1/tasks/task-2/complete",
         headers={"X-Demo-Actor": "mem-2"},
@@ -92,7 +83,6 @@ def test_handover_accept_and_complete_lifecycle():
     assert done.json()["status"] == "done"
     assert done.json()["version"] == 4
 
-
 def test_handover_decline_and_permissions():
     offer = client.post(
         "/api/v1/households/home-1/tasks/task-2/handovers",
@@ -101,7 +91,6 @@ def test_handover_decline_and_permissions():
     )
     req_id = offer.json()["pending_handover"]["id"]
 
-    # Older adult Family Elder cannot respond or complete
     denied = client.post(
         f"/api/v1/households/home-1/handovers/{req_id}/response",
         headers={"X-Demo-Actor": "mem-3"},
@@ -109,7 +98,6 @@ def test_handover_decline_and_permissions():
     )
     assert denied.status_code == 403
 
-    # Roshan declines -> Prajwalit remains owner at v3
     decline = client.post(
         f"/api/v1/households/home-1/handovers/{req_id}/response",
         headers={"X-Demo-Actor": "mem-2"},
@@ -120,13 +108,10 @@ def test_handover_decline_and_permissions():
     assert decline.json()["version"] == 3
     assert decline.json()["pending_handover"] is None
 
-    # Cross-household access denied with 404
     cross = client.get("/api/v1/households/other-home/today", headers={"X-Demo-Actor": "mem-1"})
     assert cross.status_code == 404
 
-
 def test_encrypted_wellness_sha256_record_book_and_sos():
-    # Wellness diary stores ciphertext in DB, returns decrypted note to authorized member
     secret_note = "Blood pressure normal at 118/76, ate lunch well."
     w_res = client.post(
         "/api/v1/households/home-1/wellness",
@@ -142,7 +127,6 @@ def test_encrypted_wellness_sha256_record_book_and_sos():
         assert secret_note not in row.encrypted_note
         assert len(row.sha256_hash) == 64
 
-    # Trigger SOS alert
     sos_res = client.post(
         "/api/v1/households/home-1/sos",
         headers={"X-Demo-Actor": "mem-3"},
@@ -152,19 +136,16 @@ def test_encrypted_wellness_sha256_record_book_and_sos():
     assert "+919800000099" in sos_res.json()["recipients_summary"]
     assert len(sos_res.json()["sha256_hash"]) == 64
 
-    # Record book chain integrity check
     hist = client.get("/api/v1/households/home-1/history", headers={"X-Demo-Actor": "mem-1"})
     assert hist.status_code == 200
     assert hist.json()["chain_valid"] is True
     assert len(hist.json()["entries"]) >= 3
 
-    # Verify tampering breaks SHA-256 chain
     with SessionLocal() as db:
         entries = list(db.scalars(select(RecordBookEntry)).all())
         assert verify_sha256_chain(entries) is True
         entries[0].entry_hash = "0" * 64
         assert verify_sha256_chain(entries) is False
-
 
 def test_schedule_create_and_family_invite_revoke():
     created = client.post(
@@ -188,13 +169,11 @@ def test_schedule_create_and_family_invite_revoke():
     assert invited.status_code == 201
     invited_id = invited.json()["id"]
 
-    # Invited caregiver can read today while active
     assert (
         client.get("/api/v1/households/home-1/today", headers={"X-Demo-Actor": invited_id}).status_code
         == 200
     )
 
-    # Revoke caregiver access
     revoked = client.post(
         f"/api/v1/households/home-1/members/{invited_id}/revoke",
         headers={"X-Demo-Actor": "mem-1"},
@@ -202,12 +181,10 @@ def test_schedule_create_and_family_invite_revoke():
     assert revoked.status_code == 200
     assert revoked.json()["active"] is False
 
-    # Revoked member can no longer read today
     assert (
         client.get("/api/v1/households/home-1/today", headers={"X-Demo-Actor": invited_id}).status_code
         == 403
     )
-
 
 def test_account_register_login_and_session_access():
     reg = client.post(
@@ -227,21 +204,18 @@ def test_account_register_login_and_session_access():
     assert token.startswith("cs.")
     assert reg.json()["account"]["hash_algorithm"] == "pbkdf2_hmac_sha256"
 
-    # Confirm password is never stored plaintext in user_accounts
     with SessionLocal() as db:
         acct = db.scalar(select(UserAccount).where(UserAccount.email == "prajwalit.coord@caresetu.org"))
         assert acct is not None
         assert acct.password_hash != "StrongPassword123"
         assert len(acct.password_salt) == 32
 
-    # Wrong password rejected with 401
     bad_login = client.post(
         "/api/v1/auth/login",
         json={"email": "prajwalit.coord@caresetu.org", "password": "WrongPassword!"},
     )
     assert bad_login.status_code == 401
 
-    # Valid login works and token unlocks /auth/me and /today without X-Demo-Actor
     login = client.post(
         "/api/v1/auth/login",
         json={"email": "prajwalit.coord@caresetu.org", "password": "StrongPassword123"},
@@ -255,7 +229,6 @@ def test_account_register_login_and_session_access():
     today = client.get("/api/v1/households/home-1/today", headers=bearer)
     assert today.status_code == 200
     assert today.json()["viewer"]["name"] == "Prajwalit"
-
 
 def test_profile_intake_and_firebase_status():
     status = client.get("/api/v1/system/firebase-status")
@@ -289,7 +262,6 @@ def test_profile_intake_and_firebase_status():
     listed = client.get("/api/v1/profiles", headers={"X-Demo-Actor": "mem-1"})
     assert listed.status_code == 200
     assert any(p["email"] == "roshan@caresetu.org" for p in listed.json())
-
 
 def test_health_assistant_chat_grounding_and_triage():
     routine = client.post(
@@ -330,7 +302,6 @@ def test_health_assistant_chat_grounding_and_triage():
     )
     assert unknown.status_code == 404
 
-
 def test_dynamic_household_setup_updates_elder_name_and_assistant():
     setup_res = client.put(
         "/api/v1/households/home-1/setup",
@@ -365,7 +336,6 @@ def test_dynamic_household_setup_updates_elder_name_and_assistant():
     assert "Dadaji" in chat_res.json()["reply"]
     assert any("Dadaji" in p for p in chat_res.json()["suggested_prompts"])
 
-
 def test_mumbai_time_and_consumer_caretaker_password_gate():
     t_res = client.get("/api/v1/system/time")
     assert t_res.status_code == 200
@@ -373,21 +343,18 @@ def test_mumbai_time_and_consumer_caretaker_password_gate():
     assert t_data["time_zone"] == "Asia/Kolkata"
     assert "+05:30" in t_data["iso_timestamp"]
 
-    # Consumer lock blocks household caretaker & elder routes until password unlocked
     blocked = client.get(
         "/api/v1/households/home-1/today",
         headers={"X-Demo-Actor": "mem-1", "X-Consumer-Mode": "locked"},
     )
     assert blocked.status_code == 403
 
-    # Wrong caretaker password returns 401
     bad_pw = client.post(
         "/api/v1/households/home-1/caretaker-unlock",
         json={"passcode": "wrongpass"},
     )
     assert bad_pw.status_code == 401
 
-    # Valid default passcode unlocks caretaker access token
     good_pw = client.post(
         "/api/v1/households/home-1/caretaker-unlock",
         json={"passcode": "care2026"},
@@ -406,9 +373,7 @@ def test_mumbai_time_and_consumer_caretaker_password_gate():
     )
     assert unlocked.status_code == 200
 
-
 def test_elder_self_reminder_and_emergency_lifecycle_and_nvidia_mock(monkeypatch):
-    # Older adult can schedule a personal reminder assigned to self, not caregiver tasks
     self_task = client.post(
         "/api/v1/households/home-1/tasks",
         headers={"X-Demo-Actor": "mem-3"},
@@ -434,7 +399,6 @@ def test_elder_self_reminder_and_emergency_lifecycle_and_nvidia_mock(monkeypatch
     )
     assert forbidden_other.status_code == 403
 
-    # Register push token
     tk = client.post(
         "/api/v1/households/home-1/push-tokens",
         headers={"X-Demo-Actor": "mem-1"},
@@ -443,7 +407,6 @@ def test_elder_self_reminder_and_emergency_lifecycle_and_nvidia_mock(monkeypatch
     assert tk.status_code == 201
     assert tk.json()["household_id"] == "home-1"
 
-    # Simulated emergency trigger -> ACTIVE -> silence keeps ACTIVE -> acknowledge -> resolve
     emg = client.post(
         "/api/v1/households/home-1/emergencies",
         headers={"X-Demo-Actor": "mem-3"},
@@ -462,7 +425,6 @@ def test_elder_self_reminder_and_emergency_lifecycle_and_nvidia_mock(monkeypatch
     assert emg_data["is_simulation"] is True
     assert "maps.google.com" in (emg_data["maps_url"] or "")
 
-    # Silencing does NOT resolve emergency
     sil = client.post(
         f"/api/v1/households/home-1/emergencies/{eid}/silence",
         headers={"X-Demo-Actor": "mem-1"},
@@ -471,7 +433,6 @@ def test_elder_self_reminder_and_emergency_lifecycle_and_nvidia_mock(monkeypatch
     assert sil.json()["status"] == "ACTIVE"
     assert sil.json()["silenced_at"] is not None
 
-    # Acknowledge moves ACTIVE -> ACKNOWLEDGED
     ack = client.post(
         f"/api/v1/households/home-1/emergencies/{eid}/acknowledge",
         headers={"X-Demo-Actor": "mem-1"},
@@ -482,7 +443,6 @@ def test_elder_self_reminder_and_emergency_lifecycle_and_nvidia_mock(monkeypatch
     assert ack.json()["acknowledged_by_name"] == "Prajwalit"
     assert ack.json()["response_time_seconds"] is not None
 
-    # Mark as Safe moves ACKNOWLEDGED -> RESOLVED
     res = client.post(
         f"/api/v1/households/home-1/emergencies/{eid}/resolve",
         headers={"X-Demo-Actor": "mem-2"},
@@ -493,7 +453,6 @@ def test_elder_self_reminder_and_emergency_lifecycle_and_nvidia_mock(monkeypatch
     assert res.json()["resolved_by_name"] == "Roshan"
     assert res.json()["resolution_time_seconds"] is not None
 
-    # NVIDIA live chat path test (mocked reply helper)
     from app.services import assistant_service
 
     monkeypatch.setattr(
@@ -514,9 +473,9 @@ def test_elder_self_reminder_and_emergency_lifecycle_and_nvidia_mock(monkeypatch
     assert chat_nv.json()["provider"] == "nvidia"
     assert chat_nv.json()["model_used"] == "thinkingmachines/inkling-2-mini"
 
-    # WebSocket snapshot & consumer block test
     with client.websocket_connect("/api/v1/ws/households/home-1/emergencies?demo_actor=mem-1") as ws:
         snap = ws.receive_json()
         assert snap["event"] == "snapshot"
         assert len(snap["emergencies"]) == 1
         assert snap["emergencies"][0]["status"] == "RESOLVED"
+

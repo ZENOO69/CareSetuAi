@@ -68,7 +68,6 @@ export async function requestPushPermissionAndRegister(
     }
   }
 
-  // Record a local browser-notification fallback token cleanly without pretending FCM is active if VAPID is missing
   return {
     permission,
     fcmToken: null,
@@ -117,7 +116,6 @@ export function subscribeFirestoreEmergencies(
         if (items.length > 0) onItems(items);
       },
       () => {
-        // Firestore client rules may restrict unauthenticated listeners; WebSocket remains primary live channel.
       },
     );
   } catch {

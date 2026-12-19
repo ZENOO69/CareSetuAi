@@ -1,9 +1,3 @@
-"""Add caretaker access passcode, GPS location, push tokens, and emergency_alerts table.
-
-Revision ID: 0003_emergency_and_access
-Revises: 0002_user_accounts_and_profiles
-Create Date: 2026-12-19
-"""
 from alembic import op
 import sqlalchemy as sa
 
@@ -11,7 +5,6 @@ revision = "0003_emergency_and_access"
 down_revision = "0002_user_accounts_and_profiles"
 branch_labels = None
 depends_on = None
-
 
 def upgrade() -> None:
     op.add_column("households", sa.Column("address_label", sa.String(200), nullable=True))
@@ -64,7 +57,6 @@ def upgrade() -> None:
         sa.Column("created_at", sa.String(40), nullable=False),
     )
 
-
 def downgrade() -> None:
     op.drop_table("emergency_alerts")
     op.drop_table("device_push_tokens")
@@ -73,3 +65,4 @@ def downgrade() -> None:
     op.drop_column("households", "longitude")
     op.drop_column("households", "latitude")
     op.drop_column("households", "address_label")
+

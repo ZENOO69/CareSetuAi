@@ -5,7 +5,6 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 _BACKEND_ENV_FILE = Path(__file__).resolve().parents[2] / ".env"
 
-
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         env_file=str(_BACKEND_ENV_FILE),
@@ -71,10 +70,9 @@ class Settings(BaseSettings):
     def sos_webhook_configured(self) -> bool:
         return bool(self.sos_webhook_url.strip())
 
-
 _DEV_FALLBACK_FERNET_KEY = Fernet.generate_key()
-
 
 @lru_cache
 def get_settings() -> Settings:
     return Settings()
+

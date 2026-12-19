@@ -62,12 +62,10 @@ test.describe('Elder Care AI E2E, Responsive & Accessibility Checks', () => {
     await page.goto('/my-day');
     await page.waitForSelector('h1');
 
-    // Verify 48px primary elder button height
     const updateBtn = page.getByRole('button', { name: /Update schedule/i });
     const box = await updateBtn.boundingBox();
     expect(box?.height ?? 0).toBeGreaterThanOrEqual(48);
 
-    // Simulate 200% zoom (640px CSS viewport width) and check no horizontal overflow
     await page.setViewportSize({ width: 640, height: 800 });
     const overflowAtZoom = await page.evaluate(
       () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
@@ -79,14 +77,12 @@ test.describe('Elder Care AI E2E, Responsive & Accessibility Checks', () => {
     await page.goto('/today');
     await page.getByText('Pick up groceries').first().waitFor();
 
-    // Test keyboard Tab + Enter navigation on Today
     await page.getByRole('button', { name: /Manage task/i }).click();
     await page.getByRole('button', { name: /Offer handover/i }).click();
     await page.getByText(/Handover offered to Roshan/i).waitFor();
 
     await page.getByRole('button', { name: /Close dialog/i }).click();
 
-    // Switch to Roshan using viewer switcher and accept
     await page.getByRole('button', { name: /Roshan/i }).first().click();
     await page.getByRole('link', { name: /Handovers/i }).first().click();
     await page.getByRole('button', { name: /^Accept$/i }).click();
@@ -95,7 +91,6 @@ test.describe('Elder Care AI E2E, Responsive & Accessibility Checks', () => {
     await page.getByRole('button', { name: /Manage task/i }).click();
     await page.getByRole('button', { name: /Mark done/i }).click();
 
-    // Reset demo and verify 409 conflict handling
     await page.getByRole('button', { name: /Reset demo/i }).click();
     await page.getByText('Pick up groceries').first().waitFor();
     await page.getByRole('button', { name: /Simulate stale version \(409\)/i }).click();
@@ -133,7 +128,6 @@ test.describe('Elder Care AI E2E, Responsive & Accessibility Checks', () => {
     await page.getByRole('link', { name: /Open Dashboard/i }).first().click();
     await expect(page.getByRole('heading', { name: /Dashboard/i })).toBeVisible();
 
-    // Open top-right Health Assistant chatbot and inspect top-right box + voice module
     const trigger = page.getByRole('button', { name: /Elder Care AI Health/i });
     const triggerBox = await trigger.boundingBox();
     expect(triggerBox?.x ?? 0).toBeGreaterThan(200);

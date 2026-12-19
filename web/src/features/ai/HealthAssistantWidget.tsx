@@ -233,7 +233,6 @@ export function HealthAssistantWidget({ elderSize = false }: { elderSize?: boole
           aria-label={t.assistant.title}
           className="fixed right-3 top-16 z-50 flex max-h-[calc(100vh-5.5rem)] w-[calc(100vw-1.5rem)] max-w-[430px] flex-col overflow-hidden rounded-[var(--radius-xl)] border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-[var(--shadow-md)] sm:right-6 sm:top-20"
         >
-          {/* Header with Voice Speech-to-Text module anchored in the top-right corner */}
           <div className="flex items-start justify-between gap-2 border-b border-[var(--border-subtle)] bg-[#14534b] px-4 py-3 text-white">
             <div className="min-w-0">
               <div className="flex items-center gap-2">
@@ -279,7 +278,6 @@ export function HealthAssistantWidget({ elderSize = false }: { elderSize?: boole
             </div>
           </div>
 
-          {/* Voice Status & Auto-Send Bar */}
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] px-4 py-2 text-xs">
             <span className="font-semibold text-[var(--text-secondary)]">
               STT: {LANGUAGE_LOCALES[language]}
@@ -305,7 +303,6 @@ export function HealthAssistantWidget({ elderSize = false }: { elderSize?: boole
             </div>
           )}
 
-          {/* Conversation History */}
           <div
             aria-live="polite"
             className="flex-1 space-y-3 overflow-y-auto px-4 py-3 text-sm"
@@ -411,7 +408,6 @@ export function HealthAssistantWidget({ elderSize = false }: { elderSize?: boole
             <div ref={scrollEndRef} />
           </div>
 
-          {/* Quick Prompt Suggestions */}
           <div className="flex gap-1.5 overflow-x-auto border-t border-[var(--border-subtle)] px-3 py-2">
             {quickPrompts.map((prompt) => (
               <button
@@ -425,7 +421,6 @@ export function HealthAssistantWidget({ elderSize = false }: { elderSize?: boole
             ))}
           </div>
 
-          {/* Message Input Form */}
           <form
             onSubmit={(e) => {
               e.preventDefault();

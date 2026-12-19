@@ -3,7 +3,6 @@ import type { AppLanguage } from '@/i18n/translations';
 import { useUIStore } from '@/stores/uiStore';
 import type { EmergencyOut } from '@/types/domain';
 
-// Module-level singletons guarantee zero duplicate sirens across route transitions
 let sharedAudioCtx: AudioContext | null = null;
 let cycleIntervalId: number | null = null;
 let speechRepeatId: number | null = null;
@@ -31,7 +30,7 @@ function stopOscillators() {
       activeSirenNodes.osc2.stop();
       activeSirenNodes.gain.disconnect();
     } catch {
-      // Ignore already-stopped nodes
+      activeSirenNodes = null;
     }
     activeSirenNodes = null;
   }
@@ -216,14 +215,12 @@ export function useEmergencyAudioLoop(activeEmergency: EmergencyOut | undefined)
     stopEmergencySirenAndSpeech();
     runningEmergencyId = activeEmergency.id;
 
-    // Cycle: Siren burst (4.2s) -> Voice announcement -> repeat every 10s
     const runCycle = () => {
       const sirenStarted = startAmbulanceToneBurst(4200);
       window.setTimeout(() => {
         if (runningEmergencyId !== activeEmergency.id) return;
         const spoke = speakAnnouncement(activeEmergency, useUIStore.getState().language);
         if (!spoke && sirenStarted) {
-          // Audio-tone fallback cadence if speech synthesis is unavailable
           startAmbulanceToneBurst(1800);
         }
       }, 4500);

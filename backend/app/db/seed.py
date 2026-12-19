@@ -5,7 +5,6 @@ from sqlalchemy.orm import Session
 from app.core.security import compute_sha256_chain, encrypt_json
 from app.db.models import Household, HouseholdMember, RecordBookEntry, TaskRecord
 
-
 def seed_demo_household(db: Session) -> None:
     if db.get(Household, "home-1"):
         return
@@ -115,3 +114,4 @@ def seed_demo_household(db: Session) -> None:
         )
 
     db.commit()
+
