@@ -9,7 +9,7 @@ import { Label } from '@/components/ui/Label';
 import { Modal } from '@/components/ui/Modal';
 import { StatusBadge } from '@/components/shared/StatusBadge';
 import { ApiError } from '@/api/client';
-import { useTaskMutations } from '@/features/tasks/useTodayPlan';
+import { useMembers, useTaskMutations } from '@/features/tasks/useTodayPlan';
 import { CAREGIVER_MEMBERS } from '@/mocks/state';
 import type { Member, Task } from '@/types/domain';
 import { formatTimeInZone } from '@/utils/date';
@@ -49,10 +49,18 @@ function TaskDetailBody({
   householdId,
   onClose,
 }: TaskDetailBodyProps) {
+  const { data: members } = useMembers(householdId);
   const { requestHandover, respondHandover, completeTask } = useTaskMutations(householdId);
   const [conflictDetail, setConflictDetail] = React.useState<string | null>(null);
 
-  const eligibleRecipients = CAREGIVER_MEMBERS.filter((member) => member.id !== task.owner.id);
+  const activeCaregivers =
+    members && members.length > 0
+      ? members
+          .filter((member) => member.role === 'caregiver' && member.active)
+          .map((member) => ({ id: member.id, name: member.name }))
+      : CAREGIVER_MEMBERS;
+
+  const eligibleRecipients = activeCaregivers.filter((member) => member.id !== task.owner.id);
 
   const {
     register,

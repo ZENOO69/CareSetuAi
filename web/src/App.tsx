@@ -8,16 +8,10 @@ import { ToastViewport } from '@/components/ui/ToastViewport';
 import { AuthProvider } from '@/features/auth/AuthProvider';
 import { useThemeEffect } from '@/hooks/useTheme';
 import { AppLayout } from '@/layouts/AppLayout';
+import { LandingPage } from '@/pages/public/LandingPage';
+import { LoginPage } from '@/pages/public/LoginPage';
+import { RegisterPage } from '@/pages/public/RegisterPage';
 
-const LandingPage = React.lazy(() =>
-  import('@/pages/public/LandingPage').then((m) => ({ default: m.LandingPage })),
-);
-const LoginPage = React.lazy(() =>
-  import('@/pages/public/LoginPage').then((m) => ({ default: m.LoginPage })),
-);
-const RegisterPage = React.lazy(() =>
-  import('@/pages/public/RegisterPage').then((m) => ({ default: m.RegisterPage })),
-);
 const NotFoundPage = React.lazy(() =>
   import('@/pages/public/NotFoundPage').then((m) => ({ default: m.NotFoundPage })),
 );

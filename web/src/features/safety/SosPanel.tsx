@@ -37,11 +37,11 @@ export function SosPanel() {
   }, [countdownSec, phone, sendSos]);
 
   return (
-    <Card className="border-[var(--status-danger)]">
+    <Card className="border-[var(--border-subtle)]">
       <CardHeader>
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <CardTitle className="flex items-center gap-2 text-[var(--status-danger)]">
-            <ShieldAlert className="h-5 w-5" aria-hidden="true" />
+          <CardTitle className="flex items-center gap-2 text-[var(--text-primary)]">
+            <ShieldAlert className="h-5 w-5 text-[var(--status-danger)]" aria-hidden="true" />
             <span>One-Tap SOS &amp; Schedule Escalation</span>
           </CardTitle>
           <Badge variant="danger">Emergency Ready</Badge>

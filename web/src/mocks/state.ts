@@ -19,14 +19,14 @@ export const DEMO_LOCAL_DATE = '2027-01-10';
 export const DEMO_TIME_ZONE = 'Asia/Kolkata';
 
 export const DEMO_ACTORS: Record<DemoActorId, DemoActor> = {
-  'mem-1': { id: 'mem-1', name: 'Asha', role: 'caregiver', label: 'Asha (Caregiver)' },
-  'mem-2': { id: 'mem-2', name: 'Ravi', role: 'caregiver', label: 'Ravi (Caregiver)' },
-  'mem-3': { id: 'mem-3', name: 'Meera', role: 'older_adult', label: 'Meera (Older Adult)' },
+  'mem-1': { id: 'mem-1', name: 'Prajwalit', role: 'caregiver', label: 'Prajwalit (Caregiver)' },
+  'mem-2': { id: 'mem-2', name: 'Roshan', role: 'caregiver', label: 'Roshan (Caregiver)' },
+  'mem-3': { id: 'mem-3', name: 'Family Elder', role: 'older_adult', label: 'Family Elder (Older Adult)' },
 };
 
 export const CAREGIVER_MEMBERS: Member[] = [
-  { id: 'mem-1', name: 'Asha' },
-  { id: 'mem-2', name: 'Ravi' },
+  { id: 'mem-1', name: 'Prajwalit' },
+  { id: 'mem-2', name: 'Roshan' },
 ];
 
 export interface DemoHistoryEntry {
@@ -75,7 +75,7 @@ function createInitialState(): DemoDbState {
         title: 'Prepare breakfast',
         kind: 'routine',
         due_at: '2027-01-10T08:30:00+05:30',
-        owner: { id: 'mem-1', name: 'Asha' },
+        owner: { id: 'mem-1', name: 'Prajwalit' },
         status: 'done',
         version: 2,
         pending_handover: null,
@@ -86,7 +86,7 @@ function createInitialState(): DemoDbState {
         title: 'Pick up groceries',
         kind: 'household',
         due_at: '2027-01-10T17:00:00+05:30',
-        owner: { id: 'mem-1', name: 'Asha' },
+        owner: { id: 'mem-1', name: 'Prajwalit' },
         status: 'open',
         version: 1,
         pending_handover: null,
@@ -94,10 +94,10 @@ function createInitialState(): DemoDbState {
       },
       {
         id: 'task-3',
-        title: 'Accompany Meera to her appointment',
+        title: 'Evening clinic check-up',
         kind: 'appointment',
         due_at: '2027-01-10T18:00:00+05:30',
-        owner: { id: 'mem-2', name: 'Ravi' },
+        owner: { id: 'mem-2', name: 'Roshan' },
         status: 'open',
         version: 1,
         pending_handover: null,
@@ -105,14 +105,14 @@ function createInitialState(): DemoDbState {
       },
     ],
     members: [
-      { id: 'mem-1', name: 'Asha', role: 'caregiver', phone_e164: '+919800000001', active: true },
-      { id: 'mem-2', name: 'Ravi', role: 'caregiver', phone_e164: '+919800000002', active: true },
-      { id: 'mem-3', name: 'Meera', role: 'older_adult', phone_e164: '+919800000003', active: true },
+      { id: 'mem-1', name: 'Prajwalit', role: 'caregiver', phone_e164: '+919800000001', active: true },
+      { id: 'mem-2', name: 'Roshan', role: 'caregiver', phone_e164: '+919800000002', active: true },
+      { id: 'mem-3', name: 'Family Elder', role: 'older_adult', phone_e164: '+919800000003', active: true },
     ],
     wellness: [
       {
         id: 'well-1',
-        author: { id: 'mem-1', name: 'Asha' },
+        author: { id: 'mem-1', name: 'Prajwalit' },
         mood: 'calm',
         note: 'Morning tea and blood pressure check completed calmly.',
         sha256_hash: pseudoSha256('well-1'),
@@ -124,8 +124,8 @@ function createInitialState(): DemoDbState {
         id: 'rec-1',
         seq: 1,
         event_type: 'task.completed',
-        actor_name: 'Asha',
-        summary: "'Prepare breakfast' marked done by Asha",
+        actor_name: 'Prajwalit',
+        summary: "'Prepare breakfast' marked done by Prajwalit",
         prev_hash: 'GENESIS',
         entry_hash: genesisHash,
         created_at: '2027-01-10T08:40:00+05:30',
@@ -140,8 +140,8 @@ function createInitialState(): DemoDbState {
         id: 'hist-1',
         taskId: 'task-1',
         taskTitle: 'Prepare breakfast',
-        summary: 'Marked done by Asha',
-        actorName: 'Asha',
+        summary: 'Marked done by Prajwalit',
+        actorName: 'Prajwalit',
         at: '2027-01-10T08:40:00+05:30',
         version: 2,
       },
@@ -304,7 +304,7 @@ export function registerDemoAccount(body: RegisterRequest) {
     email,
     full_name: body.full_name.trim(),
     role: body.role ?? 'caregiver',
-    organization_name: body.organization_name ?? "Meera's Home",
+    organization_name: body.organization_name ?? 'Prajwalit & Roshan Home',
     household_id: DEMO_HOUSEHOLD_ID,
     member_id: 'mem-1',
     phone_e164: body.phone_e164 ?? null,
@@ -353,7 +353,7 @@ export function saveDemoProfile(body: ProfileIntakeRequest): ProfileRecordOut {
     full_name: body.full_name.trim(),
     email: body.email.trim().toLowerCase(),
     role: body.role ?? 'caregiver',
-    organization_name: body.organization_name ?? "Meera's Home",
+    organization_name: body.organization_name ?? 'Prajwalit & Roshan Home',
     household_id: DEMO_HOUSEHOLD_ID,
     phone_e164: body.phone_e164 ?? null,
     emergency_contact_name: body.emergency_contact_name ?? null,
@@ -386,7 +386,7 @@ export function simulateExternalVersionBump(taskId: string): Task | null {
     pending_handover:
       task.pending_handover ?? {
         id: allocateHandoverId(),
-        recipient: { id: 'mem-2', name: 'Ravi' },
+        recipient: { id: 'mem-2', name: 'Roshan' },
         requested_at: '2027-01-10T15:10:00+05:30',
       },
   };

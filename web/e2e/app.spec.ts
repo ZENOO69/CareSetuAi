@@ -79,12 +79,12 @@ test.describe('CareSetu AI E2E, Responsive & Accessibility Checks', () => {
     // Test keyboard Tab + Enter navigation on Today
     await page.getByRole('button', { name: /Manage task/i }).click();
     await page.getByRole('button', { name: /Offer handover/i }).click();
-    await page.getByText(/Handover offered to Ravi/i).waitFor();
+    await page.getByText(/Handover offered to Roshan/i).waitFor();
 
     await page.getByRole('button', { name: /Close dialog/i }).click();
 
-    // Switch to Ravi using Demo Sandbox bar and accept
-    await page.getByRole('button', { name: /Ravi \(Caregiver\)/i }).click();
+    // Switch to Roshan using viewer switcher and accept
+    await page.getByRole('button', { name: /Roshan/i }).first().click();
     await page.getByRole('link', { name: /Handovers/i }).first().click();
     await page.getByRole('button', { name: /^Accept$/i }).click();
 
@@ -108,13 +108,13 @@ test.describe('CareSetu AI E2E, Responsive & Accessibility Checks', () => {
 
   test('supports English, Hindi, and Marathi switching on My Day', async ({ page }) => {
     await page.goto('/my-day');
-    await expect(page.getByRole('heading', { name: /Hello, Meera/i })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /Hello, Family Elder/i })).toBeVisible();
 
     await page.getByRole('button', { name: 'हिन्दी' }).click();
-    await expect(page.getByRole('heading', { name: /नमस्ते, मीरा जी/i })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /नमस्ते, वरिष्ठ सदस्य/i })).toBeVisible();
 
     await page.getByRole('button', { name: 'मराठी' }).click();
-    await expect(page.getByRole('heading', { name: /नमस्कार, मीराबाई/i })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /नमस्कार, ज्येष्ठ सदस्य/i })).toBeVisible();
   });
 
   test('navigates login paging to dashboard and opens top-right Health AI chatbot with voice module on mobile', async ({
@@ -131,12 +131,12 @@ test.describe('CareSetu AI E2E, Responsive & Accessibility Checks', () => {
     await expect(page.getByRole('heading', { name: /Dashboard/i })).toBeVisible();
 
     // Open top-right Health Assistant chatbot and inspect top-right box + voice module
-    const trigger = page.getByRole('button', { name: /CareSetu AI Health Assistant/i });
+    const trigger = page.getByRole('button', { name: /CareSetu Health AI/i });
     const triggerBox = await trigger.boundingBox();
     expect(triggerBox?.x ?? 0).toBeGreaterThan(200);
     await trigger.click();
 
-    const dialog = page.getByRole('dialog', { name: /CareSetu AI Health Assistant/i });
+    const dialog = page.getByRole('dialog', { name: /CareSetu Health AI/i });
     await expect(dialog).toBeVisible();
 
     const voiceBtn = dialog.getByRole('button', { name: /Voice input/i });

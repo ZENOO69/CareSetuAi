@@ -131,8 +131,8 @@ export function SchedulePage() {
                   {(caregivers.length > 0
                     ? caregivers
                     : [
-                        { id: 'mem-1', name: 'Asha' },
-                        { id: 'mem-2', name: 'Ravi' },
+                        { id: 'mem-1', name: 'Prajwalit' },
+                        { id: 'mem-2', name: 'Roshan' },
                       ]
                   ).map((c) => (
                     <option key={c.id} value={c.id}>

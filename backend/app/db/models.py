@@ -22,7 +22,7 @@ class UserAccount(Base):
     hash_algorithm: Mapped[str] = mapped_column(String(32), nullable=False, default="pbkdf2_hmac_sha256")
     full_name: Mapped[str] = mapped_column(String(120), nullable=False)
     role: Mapped[str] = mapped_column(String(32), nullable=False, default="caregiver")
-    organization_name: Mapped[str] = mapped_column(String(120), nullable=False, default="Meera's Home")
+    organization_name: Mapped[str] = mapped_column(String(120), nullable=False, default="Prajwalit & Roshan Home")
     household_id: Mapped[str] = mapped_column(ForeignKey("households.id"), index=True, nullable=False)
     member_id: Mapped[str | None] = mapped_column(ForeignKey("household_members.id"), nullable=True)
     phone_e164: Mapped[str | None] = mapped_column(String(32), nullable=True)

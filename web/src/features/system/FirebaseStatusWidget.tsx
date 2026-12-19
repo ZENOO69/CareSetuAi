@@ -91,8 +91,8 @@ export function FirebaseStatusWidget() {
         {isLoading && <Skeleton className="h-32 w-full" />}
         {isError && (
           <p className="text-sm text-[var(--status-danger)]">
-            Backend API is unreachable. Start FastAPI (`python main.py`) to inspect live database
-            and Firebase connectivity.
+            Backend API is unreachable. Start FastAPI (python main.py) to inspect live database and
+            Firebase connectivity.
           </p>
         )}
         {data && (

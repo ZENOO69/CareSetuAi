@@ -10,7 +10,7 @@ import {
   UserPlus,
 } from 'lucide-react';
 import { useForm } from 'react-hook-form';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { z } from 'zod';
 import { Button } from '@/components/ui/Button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/Card';
@@ -50,18 +50,26 @@ export function AuthPortalCard({
   initialTab?: 'login' | 'register';
   onPageRouteSync?: boolean;
 }) {
-  const [tab, setTab] = React.useState<'login' | 'register'>(initialTab);
+  const [internalTab, setInternalTab] = React.useState<'login' | 'register'>(initialTab);
   const [loginDest, setLoginDest] = React.useState<'dashboard' | 'my-day'>('dashboard');
   const [authError, setAuthError] = React.useState<string | null>(null);
   const { signIn, register: registerUser, account, logout } = useAuth();
   const addToast = useUIStore((s) => s.addToast);
   const navigate = useNavigate();
+  const location = useLocation();
+
+  const tab: 'login' | 'register' = onPageRouteSync
+    ? location.pathname === '/register'
+      ? 'register'
+      : 'login'
+    : internalTab;
 
   const switchPage = (nextTab: 'login' | 'register') => {
-    setTab(nextTab);
     setAuthError(null);
     if (onPageRouteSync) {
       navigate(nextTab === 'login' ? '/login' : '/register');
+    } else {
+      setInternalTab(nextTab);
     }
   };
 
@@ -73,7 +81,7 @@ export function AuthPortalCard({
     resolver: zodResolver(registerSchema),
     defaultValues: {
       role: 'caregiver',
-      organization_name: "Meera's Home",
+      organization_name: 'Prajwalit & Roshan Home',
       preferred_language: 'en',
     },
   });
@@ -267,7 +275,7 @@ export function AuthPortalCard({
                 <Label htmlFor="auth-reg-name">Full name</Label>
                 <Input
                   id="auth-reg-name"
-                  placeholder="Sunita Joshi"
+                  placeholder="Prajwalit"
                   hasError={Boolean(registerForm.formState.errors.full_name)}
                   {...registerForm.register('full_name')}
                 />
@@ -301,7 +309,7 @@ export function AuthPortalCard({
                   id="auth-reg-email"
                   type="email"
                   autoComplete="email"
-                  placeholder="sunita@caresetu.org"
+                  placeholder="prajwalit@caresetu.org"
                   hasError={Boolean(registerForm.formState.errors.email)}
                   {...registerForm.register('email')}
                 />

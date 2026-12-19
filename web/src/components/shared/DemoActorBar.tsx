@@ -1,10 +1,10 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { RotateCcw, Users, Zap } from 'lucide-react';
+import { RotateCcw, Zap } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
-import { Button } from '@/components/ui/Button';
 import { DEMO_ACTORS, resetDemoDb, simulateExternalVersionBump } from '@/mocks/state';
 import { useUIStore } from '@/stores/uiStore';
 import type { DemoActorId } from '@/types/domain';
+import { cn } from '@/utils/cn';
 
 const ACTOR_IDS: DemoActorId[] = ['mem-1', 'mem-2', 'mem-3'];
 
@@ -26,8 +26,8 @@ export function DemoActorBar() {
       navigate('/my-day');
     }
     addToast({
-      title: `Switched demo actor to ${DEMO_ACTORS[actorId].name}`,
-      description: `Viewing household home-1 as ${DEMO_ACTORS[actorId].role.replace('_', ' ')}.`,
+      title: `Viewing as ${DEMO_ACTORS[actorId].name}`,
+      description: `Role: ${DEMO_ACTORS[actorId].role.replace('_', ' ')}`,
       variant: 'info',
     });
   };
@@ -38,7 +38,7 @@ export function DemoActorBar() {
     await queryClient.invalidateQueries();
     addToast({
       title: 'Demo schedule reset',
-      description: 'Restored initial fixtures (Asha, Ravi, Meera · 10 Jan 2027).',
+      description: 'Restored initial fixtures (Prajwalit, Roshan, Family Elder · 10 Jan 2027).',
       variant: 'info',
     });
   };
@@ -48,7 +48,7 @@ export function DemoActorBar() {
     if (bumped) {
       addToast({
         title: 'Simulated external update on "Pick up groceries"',
-        description: `Server moved to v${bumped.version} without refreshing your screen. Try an action to test HTTP 409 conflict handling.`,
+        description: `Moved to v${bumped.version} in background. Try a task update to inspect HTTP 409 conflict handling.`,
         variant: 'warning',
       });
     } else {
@@ -64,42 +64,56 @@ export function DemoActorBar() {
 
   return (
     <aside
-      aria-label="Development demo controls"
-      className="border-b border-[var(--border-subtle)] bg-[var(--accent-warm-soft)] text-[var(--text-primary)]"
+      aria-label="Household viewer switcher"
+      className="border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)]"
     >
-      <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-4 py-2 sm:px-6 lg:px-8">
-        <div className="flex flex-wrap items-center gap-2 text-xs font-semibold">
-          <Users className="h-4 w-4 text-[var(--accent-warm)]" aria-hidden="true" />
-          <span>{isLiveApi ? 'Dev Actor (Live FastAPI):' : 'Demo Sandbox (MSW):'} Act as</span>
-          <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Demo actor switcher">
+      <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-4 py-1.5 text-xs sm:px-6 lg:px-8">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="font-medium text-[var(--text-muted)]">
+            {isLiveApi ? 'Live viewer:' : 'Preview viewer:'}
+          </span>
+          <div className="flex flex-wrap items-center gap-1" role="group" aria-label="Demo actor switcher">
             {ACTOR_IDS.map((id) => {
               const actor = DEMO_ACTORS[id];
               const isSelected = demoActorId === id;
               return (
-                <Button
+                <button
                   key={id}
-                  size="sm"
-                  variant={isSelected ? 'default' : 'outline'}
+                  type="button"
                   onClick={() => void handleSwitchActor(id)}
                   aria-pressed={isSelected}
+                  className={cn(
+                    'min-h-[30px] cursor-pointer rounded-full px-2.5 py-0.5 text-xs font-medium transition-colors',
+                    isSelected
+                      ? 'bg-[var(--brand-primary)] text-[var(--text-inverse)]'
+                      : 'text-[var(--text-secondary)] hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)]',
+                  )}
                 >
-                  {actor.label}
-                </Button>
+                  {actor.name}
+                </button>
               );
             })}
           </div>
         </div>
 
         {!isLiveApi && (
-          <div className="flex flex-wrap items-center gap-2">
-            <Button size="sm" variant="outline" onClick={handleSimulateConflict}>
-              <Zap className="h-3.5 w-3.5" aria-hidden="true" />
+          <div className="flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              onClick={handleSimulateConflict}
+              className="inline-flex min-h-[28px] cursor-pointer items-center gap-1 rounded-full border border-[var(--border-subtle)] px-2.5 text-[11px] font-medium text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
+            >
+              <Zap className="h-3 w-3" aria-hidden="true" />
               <span>Simulate stale version (409)</span>
-            </Button>
-            <Button size="sm" variant="secondary" onClick={() => void handleReset()}>
-              <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              onClick={() => void handleReset()}
+              className="inline-flex min-h-[28px] cursor-pointer items-center gap-1 rounded-full border border-[var(--border-subtle)] px-2.5 text-[11px] font-medium text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
+            >
+              <RotateCcw className="h-3 w-3" aria-hidden="true" />
               <span>Reset demo</span>
-            </Button>
+            </button>
           </div>
         )}
       </div>

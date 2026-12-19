@@ -9,7 +9,6 @@ import {
   UserCheck,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
 import { Container } from '@/components/ui/Container';
@@ -50,32 +49,32 @@ export function TodayView() {
 
   return (
     <Container size="default" className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
+      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[var(--border-subtle)] pb-5">
         <div>
-          <p className="text-sm font-semibold text-[var(--brand-primary)]">{t.today.eyebrow}</p>
-          <h1 className="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">
+          <p className="text-xs font-semibold uppercase tracking-widest text-[var(--brand-primary)]">
+            {t.today.eyebrow}
+          </p>
+          <h1 className="mt-1 text-2xl font-semibold tracking-tight sm:text-3xl">
             {data ? formatLocalDate(data.local_date, data.time_zone, locale) : t.today.fallbackTitle}
           </h1>
           <p className="mt-1 text-sm text-[var(--text-secondary)]">
             {t.today.signedInAs}{' '}
-            <strong className="text-[var(--text-primary)]">
+            <strong className="font-semibold text-[var(--text-primary)]">
               {data ? `${data.viewer.name} (${data.role.replace('_', ' ')})` : 'Caregiver'}
             </strong>
-            {data ? ` · ${t.today.timeZone}: ${data.time_zone}` : ''}
+            {data ? ` · ${data.time_zone}` : ''}
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <Button asChild variant={incomingCount > 0 ? 'warm' : 'outline'}>
-            <Link to="/handovers">
-              <ArrowRightLeft className="h-4 w-4" aria-hidden="true" />
-              <span>
-                {t.today.handoversBtn}
-                {incomingCount > 0 ? ` (${incomingCount})` : ''}
-              </span>
-            </Link>
-          </Button>
-        </div>
+        <Button asChild variant={incomingCount > 0 ? 'warm' : 'outline'}>
+          <Link to="/handovers">
+            <ArrowRightLeft className="h-4 w-4" aria-hidden="true" />
+            <span>
+              {t.today.handoversBtn}
+              {incomingCount > 0 ? ` (${incomingCount})` : ''}
+            </span>
+          </Link>
+        </Button>
       </div>
 
       <LastUpdatedBar
@@ -88,8 +87,7 @@ export function TodayView() {
       {isLoading && (
         <div className="space-y-3" aria-label="Loading today's care tasks">
           <Skeleton className="h-28 w-full" />
-          <Skeleton className="h-24 w-full" />
-          <Skeleton className="h-24 w-full" />
+          <Skeleton className="h-40 w-full" />
         </div>
       )}
 
@@ -116,31 +114,33 @@ export function TodayView() {
       {data && !isLoading && (
         <>
           {nextOpenTask && (
-            <Card className="border-[var(--brand-primary)] bg-[var(--brand-primary-soft)]/45">
-              <CardHeader className="pb-2">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-xs font-bold uppercase tracking-wider text-[var(--brand-primary)]">
-                    {t.today.nextUp}
-                  </span>
-                  <StatusBadge task={nextOpenTask} nowIso={demoClockIso} />
-                </div>
-                <CardTitle className="text-xl">{nextOpenTask.title}</CardTitle>
-              </CardHeader>
-              <CardContent className="flex flex-wrap items-center justify-between gap-4">
-                <div className="flex flex-wrap items-center gap-4 text-sm text-[var(--text-secondary)]">
-                  <span className="inline-flex items-center gap-1.5 font-medium">
-                    <Clock className="h-4 w-4" aria-hidden="true" />
-                    <span>
-                      {t.today.duePrefix}{' '}
-                      {formatTimeInZone(nextOpenTask.due_at, data.time_zone, locale)}
+            <Card className="border-[var(--brand-primary)]/40 bg-[var(--brand-primary-soft)]/35">
+              <CardContent className="flex flex-wrap items-center justify-between gap-4 p-5 sm:p-6">
+                <div className="space-y-1.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-xs font-semibold uppercase tracking-wider text-[var(--brand-primary)]">
+                      {t.today.nextUp}
                     </span>
-                  </span>
-                  <span className="inline-flex items-center gap-1.5 font-medium">
-                    <UserCheck className="h-4 w-4" aria-hidden="true" />
-                    <span>
-                      {t.today.responsiblePrefix}: {nextOpenTask.owner.name}
+                    <StatusBadge task={nextOpenTask} nowIso={demoClockIso} />
+                  </div>
+                  <h2 className="text-lg font-semibold text-[var(--text-primary)]">
+                    {nextOpenTask.title}
+                  </h2>
+                  <div className="flex flex-wrap items-center gap-4 text-sm text-[var(--text-secondary)]">
+                    <span className="inline-flex items-center gap-1.5">
+                      <Clock className="h-4 w-4" aria-hidden="true" />
+                      <span>
+                        {t.today.duePrefix}{' '}
+                        {formatTimeInZone(nextOpenTask.due_at, data.time_zone, locale)}
+                      </span>
                     </span>
-                  </span>
+                    <span className="inline-flex items-center gap-1.5">
+                      <UserCheck className="h-4 w-4" aria-hidden="true" />
+                      <span>
+                        {t.today.responsiblePrefix}: {nextOpenTask.owner.name}
+                      </span>
+                    </span>
+                  </div>
                 </div>
                 <Button onClick={() => setSelectedTaskId(nextOpenTask.id)}>
                   <span>{t.today.manageTask}</span>
@@ -163,32 +163,26 @@ export function TodayView() {
             </Card>
           ) : (
             <section aria-labelledby="today-tasks-heading" className="space-y-3">
-              <h2 id="today-tasks-heading" className="text-lg font-semibold">
+              <h2 id="today-tasks-heading" className="text-base font-semibold">
                 {t.today.allTasksTitle} ({sortedTasks.length})
               </h2>
-              <ul className="space-y-3">
-                {sortedTasks.map((task) => {
-                  const overdue = isTaskOverdue(task, demoClockIso);
-                  return (
-                    <li key={task.id}>
-                      <Card
-                        className={
-                          overdue
-                            ? 'border-[var(--status-danger)]'
-                            : task.status === 'done'
-                              ? 'bg-[var(--bg-surface-muted)]/60'
-                              : undefined
-                        }
-                      >
-                        <CardContent className="flex flex-col justify-between gap-4 p-4 sm:flex-row sm:items-center">
-                          <div className="space-y-1.5">
+              <Card>
+                <CardContent className="p-0">
+                  <ul className="divide-y divide-[var(--border-subtle)]">
+                    {sortedTasks.map((task) => {
+                      const overdue = isTaskOverdue(task, demoClockIso);
+                      return (
+                        <li
+                          key={task.id}
+                          className={`flex flex-col justify-between gap-4 p-4 sm:flex-row sm:items-center sm:px-6 ${
+                            overdue ? 'bg-[var(--status-danger-soft)]/35' : ''
+                          }`}
+                        >
+                          <div className="space-y-1">
                             <div className="flex flex-wrap items-center gap-2">
                               <StatusBadge task={task} nowIso={demoClockIso} />
-                              <Badge variant="neutral" className="capitalize">
-                                {task.kind}
-                              </Badge>
-                              <span className="text-xs text-[var(--text-muted)]">
-                                v{task.version}
+                              <span className="text-xs capitalize text-[var(--text-muted)]">
+                                {task.kind} · v{task.version}
                               </span>
                             </div>
                             <h3 className="text-base font-semibold text-[var(--text-primary)]">
@@ -197,13 +191,13 @@ export function TodayView() {
                             <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-[var(--text-secondary)]">
                               <span>
                                 {t.today.whenLabel}:{' '}
-                                <strong className="text-[var(--text-primary)]">
+                                <strong className="font-medium text-[var(--text-primary)]">
                                   {formatTimeInZone(task.due_at, data.time_zone, locale)}
                                 </strong>
                               </span>
                               <span>
                                 {t.today.responsiblePrefix}:{' '}
-                                <strong className="text-[var(--text-primary)]">
+                                <strong className="font-medium text-[var(--text-primary)]">
                                   {task.owner.name}
                                 </strong>
                               </span>
@@ -216,22 +210,24 @@ export function TodayView() {
                             </div>
                           </div>
 
-                          <div className="flex shrink-0 items-center gap-2">
-                            <Button variant="outline" onClick={() => setSelectedTaskId(task.id)}>
-                              <span>
-                                {task.status === 'open'
-                                  ? t.today.openAndHandover
-                                  : t.today.viewDetails}
-                              </span>
-                              <ChevronRight className="h-4 w-4" aria-hidden="true" />
-                            </Button>
-                          </div>
-                        </CardContent>
-                      </Card>
-                    </li>
-                  );
-                })}
-              </ul>
+                          <Button
+                            variant="outline"
+                            className="shrink-0"
+                            onClick={() => setSelectedTaskId(task.id)}
+                          >
+                            <span>
+                              {task.status === 'open'
+                                ? t.today.openAndHandover
+                                : t.today.viewDetails}
+                            </span>
+                            <ChevronRight className="h-4 w-4" aria-hidden="true" />
+                          </Button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </CardContent>
+              </Card>
             </section>
           )}
         </>

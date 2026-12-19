@@ -10,7 +10,7 @@ def seed_demo_household(db: Session) -> None:
 
     household = Household(
         id="home-1",
-        name="Meera's Home",
+        name="Prajwalit & Roshan Home",
         time_zone="Asia/Kolkata",
         created_at="2027-01-10T07:00:00+05:30",
     )
@@ -20,8 +20,8 @@ def seed_demo_household(db: Session) -> None:
         HouseholdMember(
             id="mem-1",
             household_id="home-1",
-            firebase_uid="demo-asha",
-            name="Asha",
+            firebase_uid="demo-prajwalit",
+            name="Prajwalit",
             role="caregiver",
             phone_e164="+919800000001",
             active=True,
@@ -30,8 +30,8 @@ def seed_demo_household(db: Session) -> None:
         HouseholdMember(
             id="mem-2",
             household_id="home-1",
-            firebase_uid="demo-ravi",
-            name="Ravi",
+            firebase_uid="demo-roshan",
+            name="Roshan",
             role="caregiver",
             phone_e164="+919800000002",
             active=True,
@@ -40,8 +40,8 @@ def seed_demo_household(db: Session) -> None:
         HouseholdMember(
             id="mem-3",
             household_id="home-1",
-            firebase_uid="demo-meera",
-            name="Meera",
+            firebase_uid="demo-elder",
+            name="Family Elder",
             role="older_adult",
             phone_e164="+919800000003",
             active=True,
@@ -76,7 +76,7 @@ def seed_demo_household(db: Session) -> None:
         TaskRecord(
             id="task-3",
             household_id="home-1",
-            title="Accompany Meera to her appointment",
+            title="Evening clinic check-up",
             kind="appointment",
             due_at="2027-01-10T18:00:00+05:30",
             owner_id="mem-2",
@@ -90,7 +90,9 @@ def seed_demo_household(db: Session) -> None:
     existing_log = db.scalar(select(RecordBookEntry).where(RecordBookEntry.household_id == "home-1"))
     if not existing_log:
         created_at = "2027-01-10T08:40:00+05:30"
-        encrypted = encrypt_json({"task_id": "task-1", "summary": "Marked done by Asha", "version": 2})
+        encrypted = encrypt_json(
+            {"task_id": "task-1", "summary": "Marked done by Prajwalit", "version": 2}
+        )
         entry_hash = compute_sha256_chain("GENESIS", encrypted, created_at, "mem-1", "task.completed")
         db.add(
             RecordBookEntry(
@@ -99,7 +101,7 @@ def seed_demo_household(db: Session) -> None:
                 seq=1,
                 event_type="task.completed",
                 actor_id="mem-1",
-                actor_name="Asha",
+                actor_name="Prajwalit",
                 encrypted_payload=encrypted,
                 prev_hash="GENESIS",
                 entry_hash=entry_hash,

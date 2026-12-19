@@ -127,7 +127,7 @@ export function FamilyHubPage() {
                   <Label htmlFor="inv-name">Name</Label>
                   <Input
                     id="inv-name"
-                    placeholder="e.g. Kiran"
+                    placeholder="e.g. Roshan"
                     hasError={Boolean(errors.name)}
                     {...register('name')}
                   />

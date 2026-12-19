@@ -46,7 +46,7 @@ export function DatabaseConsolePage() {
     resolver: zodResolver(profileSchema),
     defaultValues: {
       role: 'caregiver',
-      organization_name: "Meera's Home",
+      organization_name: 'Prajwalit & Roshan Home',
       care_notes: 'Morning routine & medication reminders.',
     },
   });
@@ -158,7 +158,7 @@ export function DatabaseConsolePage() {
               <span>Store Credentials &amp; Care Information</span>
             </CardTitle>
             <CardDescription>
-              Saves into SQLite/PostgreSQL (`care_profiles` + `user_accounts`) and syncs to
+              Saves into SQLite/PostgreSQL (care_profiles and user_accounts) and syncs to
               Firestore when enabled.
             </CardDescription>
           </CardHeader>
@@ -168,7 +168,7 @@ export function DatabaseConsolePage() {
                 <Label htmlFor="prof-name">Full name</Label>
                 <Input
                   id="prof-name"
-                  placeholder="Dr. Deshmukh"
+                  placeholder="Roshan"
                   hasError={Boolean(errors.full_name)}
                   {...register('full_name')}
                 />
@@ -246,7 +246,7 @@ export function DatabaseConsolePage() {
                 <Label htmlFor="prof-emg-name">Emergency Contact Name</Label>
                 <Input
                   id="prof-emg-name"
-                  placeholder="Asha Sharma"
+                  placeholder="Prajwalit"
                   {...register('emergency_contact_name')}
                 />
               </div>

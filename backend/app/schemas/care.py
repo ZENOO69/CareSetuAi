@@ -141,7 +141,7 @@ class RegisterRequest(BaseModel):
     email: str = Field(min_length=5, max_length=180)
     password: str = Field(min_length=8, max_length=128)
     role: Literal["caregiver", "older_adult", "coordinator"] = "caregiver"
-    organization_name: str = Field(default="Meera's Home", min_length=2, max_length=120)
+    organization_name: str = Field(default="Prajwalit & Roshan Home", min_length=2, max_length=120)
     phone_e164: str | None = Field(default=None, max_length=32)
     preferred_language: Literal["en", "hi", "mr"] = "en"
     fcm_device_token: str | None = Field(default=None, max_length=512)
@@ -182,7 +182,7 @@ class ProfileIntakeRequest(BaseModel):
     email: str = Field(min_length=5, max_length=180)
     password: str | None = Field(default=None, min_length=8, max_length=128)
     role: Literal["caregiver", "older_adult", "coordinator"] = "caregiver"
-    organization_name: str = Field(default="Meera's Home", min_length=2, max_length=120)
+    organization_name: str = Field(default="Prajwalit & Roshan Home", min_length=2, max_length=120)
     phone_e164: str | None = Field(default=None, max_length=32)
     emergency_contact_name: str | None = Field(default=None, max_length=120)
     emergency_contact_phone: str | None = Field(default=None, max_length=32)

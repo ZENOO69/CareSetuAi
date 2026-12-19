@@ -44,26 +44,26 @@ describe('CareSetu ElderCare Handover Workflow & Accessibility Views', () => {
     });
   });
 
-  it('completes the Asha -> Ravi accept handover and completion flow', async () => {
+  it('completes the Prajwalit -> Roshan accept handover and completion flow', async () => {
     const user = userEvent.setup();
     const view1 = renderAtRoute('/today');
 
     await screen.findAllByText('Pick up groceries');
-    expect(screen.getAllByText(/Asha/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Prajwalit/).length).toBeGreaterThan(0);
 
     // Open "Pick up groceries" task modal (Next up "Manage task" or list button)
     const manageButtons = screen.getAllByRole('button', { name: /Manage task|Open & handover/i });
     await user.click(manageButtons[0]!);
 
-    // Offer handover to Ravi
+    // Offer handover to Roshan
     const offerButton = await screen.findByRole('button', { name: /Offer handover/i });
     await user.click(offerButton);
 
-    // Asha remains responsible while handover is pending
-    await screen.findByText(/Handover offered to Ravi/i);
-    expect(screen.getByText(/Asha remains responsible until Ravi accepts/i)).toBeInTheDocument();
+    // Prajwalit remains responsible while handover is pending
+    await screen.findByText(/Handover offered to Roshan/i);
+    expect(screen.getByText(/Prajwalit remains responsible until Roshan accepts/i)).toBeInTheDocument();
 
-    // Close modal and switch to Ravi on /handovers
+    // Close modal and switch to Roshan on /handovers
     await user.click(screen.getByRole('button', { name: /Close dialog/i }));
     view1.unmount();
 
@@ -78,7 +78,7 @@ describe('CareSetu ElderCare Handover Workflow & Accessibility Views', () => {
     });
     view2.unmount();
 
-    // Ravi completes the task on /today
+    // Roshan completes the task on /today
     renderAtRoute('/today');
     await screen.findAllByText('Pick up groceries');
     const openButtons = screen.getAllByRole('button', { name: /Manage task|Open & handover/i });
@@ -92,7 +92,7 @@ describe('CareSetu ElderCare Handover Workflow & Accessibility Views', () => {
     });
   });
 
-  it('keeps Asha as owner when Ravi declines a pending handover', async () => {
+  it('keeps Prajwalit as owner when Roshan declines a pending handover', async () => {
     const user = userEvent.setup();
     const view1 = renderAtRoute('/today');
 
@@ -100,7 +100,7 @@ describe('CareSetu ElderCare Handover Workflow & Accessibility Views', () => {
     const manageButtons = screen.getAllByRole('button', { name: /Manage task|Open & handover/i });
     await user.click(manageButtons[0]!);
     await user.click(await screen.findByRole('button', { name: /Offer handover/i }));
-    await screen.findByText(/Handover offered to Ravi/i);
+    await screen.findByText(/Handover offered to Roshan/i);
     view1.unmount();
 
     useUIStore.getState().setDemoActorId('mem-2');
@@ -115,7 +115,7 @@ describe('CareSetu ElderCare Handover Workflow & Accessibility Views', () => {
 
     const plan = await fetchToday('home-1');
     const groceries = plan.items.find((t) => t.id === 'task-2');
-    expect(groceries?.owner.name).toBe('Asha');
+    expect(groceries?.owner.name).toBe('Prajwalit');
     expect(groceries?.version).toBe(3);
     expect(groceries?.pending_handover).toBeNull();
   });
@@ -128,7 +128,7 @@ describe('CareSetu ElderCare Handover Workflow & Accessibility Views', () => {
     const manageButtons = screen.getAllByRole('button', { name: /Manage task|Open & handover/i });
     await user.click(manageButtons[0]!);
 
-    // Simulate background update while Asha's modal still shows v1
+    // Simulate background update while Prajwalit modal still shows v1
     simulateExternalVersionBump('task-2');
 
     await user.click(await screen.findByRole('button', { name: /Offer handover/i }));
@@ -143,7 +143,7 @@ describe('CareSetu ElderCare Handover Workflow & Accessibility Views', () => {
 
     await screen.findByRole('heading', { name: /Now/i });
     expect(screen.getByRole('heading', { name: /Next/i })).toBeInTheDocument();
-    expect(screen.getByText(/Helping you: Asha/i)).toBeInTheDocument();
+    expect(screen.getByText(/Helping you: Prajwalit/i)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Offer handover/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Mark done/i })).not.toBeInTheDocument();
   });
@@ -186,9 +186,9 @@ describe('CareSetu ElderCare Handover Workflow & Accessibility Views', () => {
     renderAtRoute('/family');
     await screen.findByText(/Household Members/i, {}, { timeout: 4000 });
 
-    await user.type(screen.getByLabelText(/^Name$/i), 'Kiran');
+    await user.type(screen.getByLabelText(/^Name$/i), 'Prajwalit Care');
     await user.click(screen.getByRole('button', { name: /Invite caregiver/i }));
-    await screen.findByText('Kiran');
+    await screen.findByText('Prajwalit Care');
 
     await user.click(screen.getByRole('button', { name: /Send One-Tap SOS/i }));
     await screen.findByText(/One-tap SOS alert from CareSetu web/i);
@@ -199,14 +199,14 @@ describe('CareSetu ElderCare Handover Workflow & Accessibility Views', () => {
     useUIStore.getState().setDemoActorId('mem-3');
     renderAtRoute('/my-day');
 
-    await screen.findByRole('heading', { name: /Hello, Meera/i });
+    await screen.findByRole('heading', { name: /Hello, Family Elder/i });
 
     await user.click(screen.getByRole('button', { name: 'हिन्दी' }));
-    await screen.findByRole('heading', { name: /नमस्ते, मीरा जी/i });
+    await screen.findByRole('heading', { name: /नमस्ते, वरिष्ठ सदस्य/i });
     expect(screen.getByRole('heading', { name: /^अभी$/ })).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'मराठी' }));
-    await screen.findByRole('heading', { name: /नमस्कार, मीराबाई/i });
+    await screen.findByRole('heading', { name: /नमस्कार, ज्येष्ठ सदस्य/i });
     expect(screen.getByRole('heading', { name: /^आता$/ })).toBeInTheDocument();
   });
 
@@ -217,8 +217,8 @@ describe('CareSetu ElderCare Handover Workflow & Accessibility Views', () => {
     const createTab = await screen.findByRole('tab', { name: /Create Account/i });
     await user.click(createTab);
 
-    await user.type(screen.getByLabelText(/Full name/i), 'Sunita Joshi');
-    await user.type(screen.getByLabelText(/Email address/i), 'sunita@caresetu.org');
+    await user.type(screen.getByLabelText(/Full name/i), 'Prajwalit');
+    await user.type(screen.getByLabelText(/Email address/i), 'prajwalit@caresetu.org');
     await user.type(screen.getByLabelText(/^Password$/i), 'StrongPass123');
     await user.type(screen.getByLabelText(/Confirm password/i), 'StrongPass123');
     await user.click(screen.getByRole('button', { name: /Create Account & Store Credentials/i }));
@@ -228,11 +228,11 @@ describe('CareSetu ElderCare Handover Workflow & Accessibility Views', () => {
 
     renderAtRoute('/database');
     await screen.findByText(/Database Intake & Firebase Console/i, {}, { timeout: 4000 });
-    await user.type(screen.getByLabelText(/Full name/i), 'Dr. Deshmukh');
-    await user.type(screen.getByLabelText(/^Email$/i), 'deshmukh@clinic.org');
+    await user.type(screen.getByLabelText(/Full name/i), 'Roshan');
+    await user.type(screen.getByLabelText(/^Email$/i), 'roshan@clinic.org');
     await user.click(screen.getByRole('button', { name: /Save Information to Database/i }));
 
-    await screen.findByText(/Dr\. Deshmukh/i);
+    await screen.findByText(/Roshan/i);
   });
 
   it('supports login paging into Care Dashboard and top-right Health AI chat + voice fallback', async () => {
@@ -264,8 +264,8 @@ describe('CareSetu ElderCare Handover Workflow & Accessibility Views', () => {
     await screen.findAllByText('Pick up groceries');
 
     // Open top-right Health Assistant chatbot
-    await user.click(screen.getByRole('button', { name: /CareSetu AI Health Assistant/i }));
-    await screen.findByRole('dialog', { name: /CareSetu AI Health Assistant/i });
+    await user.click(screen.getByRole('button', { name: /CareSetu Health AI/i }));
+    await screen.findByRole('dialog', { name: /CareSetu Health AI/i });
 
     // Trigger Speech-to-Text voice button (in JSDOM falls back gracefully without crashing)
     await user.click(screen.getByRole('button', { name: /Voice input/i }));

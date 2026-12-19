@@ -9,6 +9,7 @@ import { LastUpdatedBar } from '@/components/shared/LastUpdatedBar';
 import { StatusBadge } from '@/components/shared/StatusBadge';
 import {
   DEFAULT_HOUSEHOLD_ID,
+  useRecordBook,
   useTaskMutations,
   useTodayPlan,
 } from '@/features/tasks/useTodayPlan';
@@ -20,6 +21,7 @@ import { formatTimeInZone } from '@/utils/date';
 export function HandoversView() {
   const { data, isLoading, dataUpdatedAt, isFetching, refetch } =
     useTodayPlan(DEFAULT_HOUSEHOLD_ID);
+  const { data: recordBook } = useRecordBook(DEFAULT_HOUSEHOLD_ID);
   const { respondHandover } = useTaskMutations(DEFAULT_HOUSEHOLD_ID);
   const { t, locale } = useI18n();
   const demoClockIso = useUIStore((s) => s.demoClockIso);
@@ -36,7 +38,9 @@ export function HandoversView() {
     );
   }, [data]);
 
-  const history = import.meta.env.DEV ? getDemoHistory() : [];
+  const isLiveApi = import.meta.env.VITE_USE_LIVE_API === 'true';
+  const liveEntries = recordBook?.entries ?? [];
+  const demoHistory = !isLiveApi && import.meta.env.DEV ? getDemoHistory() : [];
 
   return (
     <Container size="default" className="space-y-6">
@@ -178,7 +182,7 @@ export function HandoversView() {
         </div>
       )}
 
-      {import.meta.env.DEV && history.length > 0 && (
+      {(liveEntries.length > 0 || demoHistory.length > 0) && (
         <section aria-labelledby="demo-audit-trail" className="space-y-3">
           <h2 id="demo-audit-trail" className="flex items-center gap-2 text-lg font-semibold">
             <ArrowRightLeft className="h-5 w-5 text-[var(--brand-primary)]" aria-hidden="true" />
@@ -186,20 +190,36 @@ export function HandoversView() {
           </h2>
           <Card>
             <CardContent className="divide-y divide-[var(--border-subtle)] p-0">
-              {history.map((entry) => (
-                <div
-                  key={entry.id}
-                  className="flex flex-wrap items-center justify-between gap-2 px-5 py-3 text-sm"
-                >
-                  <div>
-                    <p className="font-semibold text-[var(--text-primary)]">{entry.taskTitle}</p>
-                    <p className="text-[var(--text-secondary)]">{entry.summary}</p>
-                  </div>
-                  <span className="text-xs font-medium text-[var(--text-muted)]">
-                    v{entry.version} · {formatTimeInZone(entry.at, data?.time_zone, locale)}
-                  </span>
-                </div>
-              ))}
+              {liveEntries.length > 0
+                ? liveEntries.slice(0, 6).map((entry) => (
+                    <div
+                      key={entry.id}
+                      className="flex flex-wrap items-center justify-between gap-2 px-5 py-3 text-sm"
+                    >
+                      <div>
+                        <p className="font-semibold text-[var(--text-primary)]">{entry.summary}</p>
+                        <p className="text-xs text-[var(--text-secondary)]">{entry.event_type}</p>
+                      </div>
+                      <span className="text-xs font-medium text-[var(--text-muted)]">
+                        #{entry.seq} · {entry.actor_name} ·{' '}
+                        {formatTimeInZone(entry.created_at, data?.time_zone, locale)}
+                      </span>
+                    </div>
+                  ))
+                : demoHistory.map((entry) => (
+                    <div
+                      key={entry.id}
+                      className="flex flex-wrap items-center justify-between gap-2 px-5 py-3 text-sm"
+                    >
+                      <div>
+                        <p className="font-semibold text-[var(--text-primary)]">{entry.taskTitle}</p>
+                        <p className="text-[var(--text-secondary)]">{entry.summary}</p>
+                      </div>
+                      <span className="text-xs font-medium text-[var(--text-muted)]">
+                        v{entry.version} · {formatTimeInZone(entry.at, data?.time_zone, locale)}
+                      </span>
+                    </div>
+                  ))}
             </CardContent>
           </Card>
         </section>

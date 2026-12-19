@@ -217,7 +217,7 @@ export const TRANSLATIONS: Record<AppLanguage, Translations> = {
     },
     elder: {
       eyebrow: 'My Day',
-      greeting: 'Hello, Meera',
+      greeting: 'Hello, Family Elder',
       standardText: 'Standard text (19px)',
       largerText: 'Larger text (20px)',
       updateSchedule: 'Update schedule',
@@ -320,7 +320,7 @@ export const TRANSLATIONS: Record<AppLanguage, Translations> = {
     },
     assistant: {
       triggerLabel: 'Health AI',
-      title: 'CareSetu AI Health Assistant',
+      title: 'CareSetu Health AI',
       subtitle: 'Routine guidance, wellness notes, and voice help',
       voiceLabel: 'Voice input',
       listeningLabel: 'Listening...',
@@ -382,7 +382,7 @@ export const TRANSLATIONS: Record<AppLanguage, Translations> = {
     },
     elder: {
       eyebrow: 'मेरा दिन',
-      greeting: 'नमस्ते, मीरा जी',
+      greeting: 'नमस्ते, वरिष्ठ सदस्य',
       standardText: 'सामान्य अक्षर (19px)',
       largerText: 'बड़े अक्षर (20px)',
       updateSchedule: 'समय-सारणी अपडेट करें',
@@ -482,7 +482,7 @@ export const TRANSLATIONS: Record<AppLanguage, Translations> = {
     },
     assistant: {
       triggerLabel: 'स्वास्थ्य AI',
-      title: 'केयरसेतु AI स्वास्थ्य सहायक',
+      title: 'केयरसेतु स्वास्थ्य AI',
       subtitle: 'दैनिक देखभाल सलाह व आवाज़ (Speech-to-Text) सहायता',
       voiceLabel: 'आवाज़ से लिखें',
       listeningLabel: 'सुन रहा है...',
@@ -544,7 +544,7 @@ export const TRANSLATIONS: Record<AppLanguage, Translations> = {
     },
     elder: {
       eyebrow: 'माझा दिवस',
-      greeting: 'नमस्कार, मीराबाई',
+      greeting: 'नमस्कार, ज्येष्ठ सदस्य',
       standardText: 'सामान्य अक्षरे (19px)',
       largerText: 'मोठी अक्षरे (20px)',
       updateSchedule: 'वेळापत्रक अद्यतनित करा',
@@ -644,7 +644,7 @@ export const TRANSLATIONS: Record<AppLanguage, Translations> = {
     },
     assistant: {
       triggerLabel: 'आरोग्य AI',
-      title: 'केअरसेतू AI आरोग्य सहाय्यक',
+      title: 'केअरसेतू आरोग्य AI',
       subtitle: 'दैनंदिन काळजी माहिती व आवाज (Speech-to-Text) मदत',
       voiceLabel: 'आवाजाने बोला',
       listeningLabel: 'ऐकत आहे...',

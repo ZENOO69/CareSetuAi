@@ -55,9 +55,8 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
 
   const navGroups: NavGroup[] = [
     {
-      heading: 'Care Operations',
+      heading: 'Care',
       items: [
-        { to: '/', label: t.nav.home, icon: Home },
         { to: '/dashboard', label: t.nav.dashboard, icon: LayoutDashboard },
         { to: '/today', label: t.nav.today, icon: CalendarCheck2 },
         { to: '/schedule', label: t.nav.schedule, icon: Calendar },
@@ -66,7 +65,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
       ],
     },
     {
-      heading: 'Family & Safety',
+      heading: 'Family & Records',
       items: [
         { to: '/wellness', label: t.nav.wellness, icon: BookHeart },
         { to: '/family', label: t.nav.family, icon: Users },
@@ -74,10 +73,11 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
       ],
     },
     {
-      heading: 'System & Access',
+      heading: 'System',
       items: [
         { to: '/database', label: 'Database & Firebase', icon: Database },
         { to: '/settings', label: t.nav.settings, icon: Settings },
+        { to: '/', label: t.nav.home, icon: Home },
       ],
     },
   ];
@@ -211,13 +211,13 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
       <div className="flex flex-1">
         {showSidebar && (
           <aside
-            aria-label="Company workspace navigation"
-            className="hidden w-64 shrink-0 border-r border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 lg:block"
+            aria-label="Workspace navigation"
+            className="hidden w-56 shrink-0 border-r border-[var(--border-subtle)] bg-[var(--bg-canvas)]/70 p-4 lg:block"
           >
-            <nav className="space-y-6">
+            <nav className="space-y-5">
               {navGroups.map((group) => (
-                <div key={group.heading} className="space-y-1">
-                  <p className="px-3 text-xs font-bold uppercase tracking-wider text-[var(--text-muted)]">
+                <div key={group.heading} className="space-y-0.5">
+                  <p className="px-3 pb-1 text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
                     {group.heading}
                   </p>
                   {group.items.map((item) => {
@@ -228,9 +228,9 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                         to={item.to}
                         className={({ isActive }) =>
                           cn(
-                            'flex min-h-[42px] items-center gap-2.5 rounded-[var(--radius-md)] px-3 py-2 text-sm font-semibold transition-colors',
+                            'flex min-h-[38px] items-center gap-2.5 rounded-[var(--radius-md)] px-3 py-1.5 text-sm font-medium transition-colors',
                             isActive
-                              ? 'bg-[var(--brand-primary-soft)] text-[var(--brand-primary)]'
+                              ? 'bg-[var(--brand-primary-soft)] font-semibold text-[var(--brand-primary)]'
                               : 'text-[var(--text-secondary)] hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)]',
                           )
                         }

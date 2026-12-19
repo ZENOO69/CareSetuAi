@@ -90,7 +90,7 @@ DISCLAIMERS: dict[LanguageCode, str] = {
 DEFAULT_PROMPTS: dict[LanguageCode, list[str]] = {
     "en": [
         "What tasks or medicines are open today?",
-        "How is Meera's recent wellness diary?",
+        "How is the recent wellness diary?",
         "Share hydration and fall-safety tips",
     ],
     "hi": [

@@ -570,7 +570,7 @@ export interface components {
             role: "caregiver" | "older_adult" | "coordinator";
             /**
              * Organization Name
-             * @default Meera's Home
+             * @default Prajwalit & Roshan Home
              */
             organization_name: string;
             /** Phone E164 */
@@ -668,7 +668,7 @@ export interface components {
             role: "caregiver" | "older_adult" | "coordinator";
             /**
              * Organization Name
-             * @default Meera's Home
+             * @default Prajwalit & Roshan Home
              */
             organization_name: string;
             /** Phone E164 */

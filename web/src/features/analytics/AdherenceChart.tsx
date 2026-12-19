@@ -25,12 +25,12 @@ export function AdherenceChart() {
       <CardHeader>
         <CardTitle>Weekly Care Coordination Snapshot</CardTitle>
         <CardDescription>
-          Sample Recharts visualization for completed routines and verified handovers.
+          Completed daily routines and verified family handovers.
         </CardDescription>
       </CardHeader>
       <CardContent>
-        <div role="img" className="h-64 w-full" aria-label="Weekly care coordination chart">
-          <ResponsiveContainer width="100%" height="100%" minWidth={0}>
+        <div role="img" className="h-60 w-full min-w-[240px]" aria-label="Weekly care coordination chart">
+          <ResponsiveContainer width="100%" height={240}>
             <BarChart data={SAMPLE_WEEKLY_DATA} margin={{ top: 8, right: 12, left: -16, bottom: 0 }}>
               <CartesianGrid strokeDasharray="3 3" stroke="var(--border-subtle)" />
               <XAxis dataKey="day" stroke="var(--text-secondary)" fontSize={12} />

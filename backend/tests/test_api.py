@@ -46,10 +46,10 @@ def test_handover_accept_and_complete_lifecycle():
     today = client.get("/api/v1/households/home-1/today", headers={"X-Demo-Actor": "mem-1"})
     assert today.status_code == 200
     groceries = next(item for item in today.json()["items"] if item["id"] == "task-2")
-    assert groceries["owner"]["name"] == "Asha"
+    assert groceries["owner"]["name"] == "Prajwalit"
     assert groceries["version"] == 1
 
-    # Asha offers handover to Ravi -> Asha remains owner at v2
+    # Prajwalit offers handover to Roshan -> Prajwalit remains owner at v2
     offer = client.post(
         "/api/v1/households/home-1/tasks/task-2/handovers",
         headers={"X-Demo-Actor": "mem-1"},
@@ -57,7 +57,7 @@ def test_handover_accept_and_complete_lifecycle():
     )
     assert offer.status_code == 201
     offered = offer.json()
-    assert offered["owner"]["name"] == "Asha"
+    assert offered["owner"]["name"] == "Prajwalit"
     assert offered["version"] == 2
     req_id = offered["pending_handover"]["id"]
 
@@ -69,18 +69,18 @@ def test_handover_accept_and_complete_lifecycle():
     )
     assert stale.status_code == 409
 
-    # Ravi accepts -> Ravi becomes owner at v3
+    # Roshan accepts -> Roshan becomes owner at v3
     accept = client.post(
         f"/api/v1/households/home-1/handovers/{req_id}/response",
         headers={"X-Demo-Actor": "mem-2"},
         json={"decision": "accept", "expected_version": 2},
     )
     assert accept.status_code == 200
-    assert accept.json()["owner"]["name"] == "Ravi"
+    assert accept.json()["owner"]["name"] == "Roshan"
     assert accept.json()["version"] == 3
     assert accept.json()["pending_handover"] is None
 
-    # Ravi marks done -> v4
+    # Roshan marks done -> v4
     done = client.post(
         "/api/v1/households/home-1/tasks/task-2/complete",
         headers={"X-Demo-Actor": "mem-2"},
@@ -99,7 +99,7 @@ def test_handover_decline_and_permissions():
     )
     req_id = offer.json()["pending_handover"]["id"]
 
-    # Older adult Meera cannot respond or complete
+    # Older adult Family Elder cannot respond or complete
     denied = client.post(
         f"/api/v1/households/home-1/handovers/{req_id}/response",
         headers={"X-Demo-Actor": "mem-3"},
@@ -107,14 +107,14 @@ def test_handover_decline_and_permissions():
     )
     assert denied.status_code == 403
 
-    # Ravi declines -> Asha remains owner at v3
+    # Roshan declines -> Prajwalit remains owner at v3
     decline = client.post(
         f"/api/v1/households/home-1/handovers/{req_id}/response",
         headers={"X-Demo-Actor": "mem-2"},
         json={"decision": "decline", "expected_version": 2},
     )
     assert decline.status_code == 200
-    assert decline.json()["owner"]["name"] == "Asha"
+    assert decline.json()["owner"]["name"] == "Prajwalit"
     assert decline.json()["version"] == 3
     assert decline.json()["pending_handover"] is None
 
@@ -176,25 +176,25 @@ def test_schedule_create_and_family_invite_revoke():
         },
     )
     assert created.status_code == 201
-    assert created.json()["owner"]["name"] == "Ravi"
+    assert created.json()["owner"]["name"] == "Roshan"
 
     invited = client.post(
         "/api/v1/households/home-1/members",
         headers={"X-Demo-Actor": "mem-1"},
-        json={"name": "Kiran", "phone_e164": "+919811112222"},
+        json={"name": "Roshan Care", "phone_e164": "+919811112222"},
     )
     assert invited.status_code == 201
-    kiran_id = invited.json()["id"]
+    invited_id = invited.json()["id"]
 
-    # Kiran can read today while active
+    # Invited caregiver can read today while active
     assert (
-        client.get("/api/v1/households/home-1/today", headers={"X-Demo-Actor": kiran_id}).status_code
+        client.get("/api/v1/households/home-1/today", headers={"X-Demo-Actor": invited_id}).status_code
         == 200
     )
 
-    # Revoke Kiran's access
+    # Revoke caregiver access
     revoked = client.post(
-        f"/api/v1/households/home-1/members/{kiran_id}/revoke",
+        f"/api/v1/households/home-1/members/{invited_id}/revoke",
         headers={"X-Demo-Actor": "mem-1"},
     )
     assert revoked.status_code == 200
@@ -202,7 +202,7 @@ def test_schedule_create_and_family_invite_revoke():
 
     # Revoked member can no longer read today
     assert (
-        client.get("/api/v1/households/home-1/today", headers={"X-Demo-Actor": kiran_id}).status_code
+        client.get("/api/v1/households/home-1/today", headers={"X-Demo-Actor": invited_id}).status_code
         == 403
     )
 
@@ -211,11 +211,11 @@ def test_account_register_login_and_session_access():
     reg = client.post(
         "/api/v1/auth/register",
         json={
-            "full_name": "Sunita Joshi",
-            "email": "sunita@caresetu.org",
+            "full_name": "Prajwalit",
+            "email": "prajwalit.coord@caresetu.org",
             "password": "StrongPassword123",
             "role": "coordinator",
-            "organization_name": "CareSetu Operations",
+            "organization_name": "Prajwalit & Roshan Home",
             "phone_e164": "+919822001122",
             "preferred_language": "mr",
         },
@@ -227,7 +227,7 @@ def test_account_register_login_and_session_access():
 
     # Confirm password is never stored plaintext in user_accounts
     with SessionLocal() as db:
-        acct = db.scalar(select(UserAccount).where(UserAccount.email == "sunita@caresetu.org"))
+        acct = db.scalar(select(UserAccount).where(UserAccount.email == "prajwalit.coord@caresetu.org"))
         assert acct is not None
         assert acct.password_hash != "StrongPassword123"
         assert len(acct.password_salt) == 32
@@ -235,24 +235,24 @@ def test_account_register_login_and_session_access():
     # Wrong password rejected with 401
     bad_login = client.post(
         "/api/v1/auth/login",
-        json={"email": "sunita@caresetu.org", "password": "WrongPassword!"},
+        json={"email": "prajwalit.coord@caresetu.org", "password": "WrongPassword!"},
     )
     assert bad_login.status_code == 401
 
     # Valid login works and token unlocks /auth/me and /today without X-Demo-Actor
     login = client.post(
         "/api/v1/auth/login",
-        json={"email": "sunita@caresetu.org", "password": "StrongPassword123"},
+        json={"email": "prajwalit.coord@caresetu.org", "password": "StrongPassword123"},
     )
     assert login.status_code == 200
     bearer = {"Authorization": f"Bearer {login.json()['access_token']}"}
     me = client.get("/api/v1/auth/me", headers=bearer)
     assert me.status_code == 200
-    assert me.json()["full_name"] == "Sunita Joshi"
+    assert me.json()["full_name"] == "Prajwalit"
 
     today = client.get("/api/v1/households/home-1/today", headers=bearer)
     assert today.status_code == 200
-    assert today.json()["viewer"]["name"] == "Sunita Joshi"
+    assert today.json()["viewer"]["name"] == "Prajwalit"
 
 
 def test_profile_intake_and_firebase_status():
@@ -264,13 +264,13 @@ def test_profile_intake_and_firebase_status():
         "/api/v1/profiles",
         headers={"X-Demo-Actor": "mem-1"},
         json={
-            "full_name": "Dr. Deshmukh",
-            "email": "deshmukh@clinic.org",
+            "full_name": "Roshan",
+            "email": "roshan@caresetu.org",
             "password": "ClinicPass999",
             "role": "caregiver",
-            "organization_name": "CareSetu Care Desk",
+            "organization_name": "Prajwalit & Roshan Home",
             "phone_e164": "+919822009900",
-            "emergency_contact_name": "Asha",
+            "emergency_contact_name": "Prajwalit",
             "emergency_contact_phone": "+919800000001",
             "care_notes": "Diabetes medication at 8 AM before breakfast.",
         },
@@ -280,13 +280,13 @@ def test_profile_intake_and_firebase_status():
     assert saved.json()["hash_algorithm"] == "pbkdf2_hmac_sha256"
 
     with SessionLocal() as db:
-        prof = db.scalar(select(CareProfile).where(CareProfile.email == "deshmukh@clinic.org"))
+        prof = db.scalar(select(CareProfile).where(CareProfile.email == "roshan@caresetu.org"))
         assert prof is not None
         assert "Diabetes medication" not in prof.encrypted_care_notes
 
     listed = client.get("/api/v1/profiles", headers={"X-Demo-Actor": "mem-1"})
     assert listed.status_code == 200
-    assert any(p["email"] == "deshmukh@clinic.org" for p in listed.json())
+    assert any(p["email"] == "roshan@caresetu.org" for p in listed.json())
 
 
 def test_health_assistant_chat_grounding_and_triage():
