@@ -2,6 +2,7 @@ from uuid import uuid4
 from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
+from app.core.config import get_settings
 from app.core.security import (
     compute_sha256_chain,
     create_session_token,
@@ -84,7 +85,9 @@ def _assert_portal_role(account_role: str, expected_portal: str | None) -> None:
         )
 
 def _ensure_household(db: Session, household_id: str | None, org_name: str) -> Household:
-    target_id = (household_id or "").strip() or "home-1"
+    target_id = (household_id or "").strip() or (
+        "home-1" if get_settings().is_development else f"home-{uuid4().hex[:8]}"
+    )
     household = db.get(Household, target_id)
     if household:
         return household

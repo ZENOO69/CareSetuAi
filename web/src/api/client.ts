@@ -45,8 +45,14 @@ import { API_BASE_URL } from '@/api/config';
 import { getFirebaseIdToken } from '@/services/firebase/auth';
 import { useUIStore } from '@/stores/uiStore';
 
-const REQUEST_TIMEOUT_MS = 12_000;
-const CHAT_TIMEOUT_MS = 32_000;
+const REQUEST_TIMEOUT_MS = 28_000;
+const CHAT_TIMEOUT_MS = 45_000;
+const RETRYABLE_COLD_START_STATUSES = new Set([0, 408, 502, 503, 504]);
+
+interface RequestOptions {
+  timeoutMs?: number;
+  retryOnColdStart?: boolean;
+}
 
 export class ApiError extends Error {
   public readonly status: number;
@@ -107,9 +113,9 @@ function extractDetail(errorBody: unknown, fallback: string): string {
   return fallback;
 }
 
-async function withTimeoutSignal<T>(
+async function runWithTimeout<T>(
   runner: (signal?: AbortSignal) => Promise<{ data?: T; error?: unknown; response: Response }>,
-  timeoutMs: number = REQUEST_TIMEOUT_MS,
+  timeoutMs: number,
 ): Promise<T> {
   const controller = new AbortController();
   let canAttachSignal = true;
@@ -126,7 +132,7 @@ async function withTimeoutSignal<T>(
       reject(
         new ApiError({
           status: 408,
-          detail: 'The server took too long to respond (possible cold start). Please retry.',
+          detail: 'Elder Care AI server is waking up from cold start. Please retry in a few seconds.',
           isTimeout: true,
         }),
       );
@@ -150,7 +156,7 @@ async function withTimeoutSignal<T>(
     if (err instanceof DOMException && err.name === 'AbortError') {
       throw new ApiError({
         status: 408,
-        detail: 'The request timed out. Refreshing from the server to reconcile current state.',
+        detail: 'The request timed out while waiting for the server. Reconciling latest state.',
         isTimeout: true,
       });
     }
@@ -162,6 +168,39 @@ async function withTimeoutSignal<T>(
   } finally {
     if (timer !== undefined) window.clearTimeout(timer);
   }
+}
+
+async function withTimeoutSignal<T>(
+  runner: (signal?: AbortSignal) => Promise<{ data?: T; error?: unknown; response: Response }>,
+  optionsOrTimeout: number | RequestOptions = REQUEST_TIMEOUT_MS,
+): Promise<T> {
+  const options: RequestOptions =
+    typeof optionsOrTimeout === 'number' ? { timeoutMs: optionsOrTimeout } : optionsOrTimeout;
+  const timeoutMs = options.timeoutMs ?? REQUEST_TIMEOUT_MS;
+  const retryOnColdStart = options.retryOnColdStart ?? false;
+  const maxAttempts = retryOnColdStart ? 2 : 1;
+
+  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+    try {
+      return await runWithTimeout(runner, timeoutMs);
+    } catch (err) {
+      const canRetry =
+        attempt < maxAttempts &&
+        retryOnColdStart &&
+        err instanceof ApiError &&
+        RETRYABLE_COLD_START_STATUSES.has(err.status);
+      if (!canRetry) throw err;
+      const retryDelayMs = import.meta.env.MODE === 'test' ? 0 : 1200;
+      if (retryDelayMs > 0) {
+        await new Promise((resolve) => window.setTimeout(resolve, retryDelayMs));
+      }
+    }
+  }
+  throw new ApiError({
+    status: 0,
+    detail: 'Unable to reach Elder Care AI server after retry.',
+    isNetworkError: true,
+  });
 }
 
 export function registerAccount(body: RegisterRequest): Promise<AuthResponse> {
@@ -177,8 +216,9 @@ export function loginAccount(body: LoginRequest): Promise<AuthResponse> {
 }
 
 export function fetchCurrentAccount(): Promise<AccountSummaryOut> {
-  return withTimeoutSignal((signal) =>
-    apiClient.GET('/api/v1/auth/me', { signal }),
+  return withTimeoutSignal(
+    (signal) => apiClient.GET('/api/v1/auth/me', { signal }),
+    { retryOnColdStart: true },
   );
 }
 
@@ -191,8 +231,9 @@ export function authenticateFirebaseSession(
 }
 
 export function fetchFirebaseStatus(): Promise<FirebaseStatusOut> {
-  return withTimeoutSignal((signal) =>
-    apiClient.GET('/api/v1/system/firebase-status', { signal }),
+  return withTimeoutSignal(
+    (signal) => apiClient.GET('/api/v1/system/firebase-status', { signal }),
+    { retryOnColdStart: true },
   );
 }
 
@@ -212,11 +253,13 @@ export function syncFirestoreDatabase(householdId = 'home-1'): Promise<Firestore
 }
 
 export function listProfiles(householdId = 'home-1'): Promise<ProfileRecordOut[]> {
-  return withTimeoutSignal((signal) =>
-    apiClient.GET('/api/v1/profiles', {
-      params: { query: { household_id: householdId } },
-      signal,
-    }),
+  return withTimeoutSignal(
+    (signal) =>
+      apiClient.GET('/api/v1/profiles', {
+        params: { query: { household_id: householdId } },
+        signal,
+      }),
+    { retryOnColdStart: true },
   );
 }
 
@@ -227,11 +270,13 @@ export function saveProfileIntake(body: ProfileIntakeRequest): Promise<ProfileRe
 }
 
 export function fetchToday(householdId: string): Promise<DayPlan> {
-  return withTimeoutSignal((signal) =>
-    apiClient.GET('/api/v1/households/{household_id}/today', {
-      params: { path: { household_id: householdId } },
-      signal,
-    }),
+  return withTimeoutSignal(
+    (signal) =>
+      apiClient.GET('/api/v1/households/{household_id}/today', {
+        params: { path: { household_id: householdId } },
+        signal,
+      }),
+    { retryOnColdStart: true },
   );
 }
 
@@ -288,11 +333,13 @@ export function completeTaskById(
 }
 
 export function listMembers(householdId: string): Promise<MemberDetail[]> {
-  return withTimeoutSignal((signal) =>
-    apiClient.GET('/api/v1/households/{household_id}/members', {
-      params: { path: { household_id: householdId } },
-      signal,
-    }),
+  return withTimeoutSignal(
+    (signal) =>
+      apiClient.GET('/api/v1/households/{household_id}/members', {
+        params: { path: { household_id: householdId } },
+        signal,
+      }),
+    { retryOnColdStart: true },
   );
 }
 
@@ -319,11 +366,13 @@ export function revokeMemberAccess(householdId: string, memberId: string): Promi
 }
 
 export function listWellnessEntries(householdId: string): Promise<WellnessEntryOut[]> {
-  return withTimeoutSignal((signal) =>
-    apiClient.GET('/api/v1/households/{household_id}/wellness', {
-      params: { path: { household_id: householdId } },
-      signal,
-    }),
+  return withTimeoutSignal(
+    (signal) =>
+      apiClient.GET('/api/v1/households/{household_id}/wellness', {
+        params: { path: { household_id: householdId } },
+        signal,
+      }),
+    { retryOnColdStart: true },
   );
 }
 
@@ -341,20 +390,24 @@ export function addWellnessEntry(
 }
 
 export function getRecordBook(householdId: string): Promise<RecordBookResponse> {
-  return withTimeoutSignal((signal) =>
-    apiClient.GET('/api/v1/households/{household_id}/history', {
-      params: { path: { household_id: householdId } },
-      signal,
-    }),
+  return withTimeoutSignal(
+    (signal) =>
+      apiClient.GET('/api/v1/households/{household_id}/history', {
+        params: { path: { household_id: householdId } },
+        signal,
+      }),
+    { retryOnColdStart: true },
   );
 }
 
 export function listSosAlerts(householdId: string): Promise<SosAlertOut[]> {
-  return withTimeoutSignal((signal) =>
-    apiClient.GET('/api/v1/households/{household_id}/sos', {
-      params: { path: { household_id: householdId } },
-      signal,
-    }),
+  return withTimeoutSignal(
+    (signal) =>
+      apiClient.GET('/api/v1/households/{household_id}/sos', {
+        params: { path: { household_id: householdId } },
+        signal,
+      }),
+    { retryOnColdStart: true },
   );
 }
 
@@ -375,12 +428,14 @@ export function chatHealthAssistant(
   householdId: string,
   body: AssistantChatRequest,
 ): Promise<AssistantChatResponse> {
-  return withTimeoutSignal((signal) =>
-    apiClient.POST('/api/v1/households/{household_id}/assistant/chat', {
-      params: { path: { household_id: householdId } },
-      body,
-      signal,
-    }),
+  return withTimeoutSignal(
+    (signal) =>
+      apiClient.POST('/api/v1/households/{household_id}/assistant/chat', {
+        params: { path: { household_id: householdId } },
+        body,
+        signal,
+      }),
+    CHAT_TIMEOUT_MS,
   );
 }
 
@@ -398,10 +453,12 @@ export function updateHouseholdSetup(
 }
 
 export function fetchMumbaiTime(): Promise<MumbaiTimeOut> {
-  return withTimeoutSignal((signal) =>
-    apiClient.GET('/api/v1/system/time', {
-      signal,
-    }),
+  return withTimeoutSignal(
+    (signal) =>
+      apiClient.GET('/api/v1/system/time', {
+        signal,
+      }),
+    { retryOnColdStart: true },
   );
 }
 
@@ -432,11 +489,13 @@ export function registerPushToken(
 }
 
 export function listEmergencies(householdId: string): Promise<EmergencyOut[]> {
-  return withTimeoutSignal((signal) =>
-    apiClient.GET('/api/v1/households/{household_id}/emergencies', {
-      params: { path: { household_id: householdId } },
-      signal,
-    }),
+  return withTimeoutSignal(
+    (signal) =>
+      apiClient.GET('/api/v1/households/{household_id}/emergencies', {
+        params: { path: { household_id: householdId } },
+        signal,
+      }),
+    { retryOnColdStart: true },
   );
 }
 
@@ -548,14 +607,16 @@ export function getEmergencyByTracking(
   emergencyId: string,
   trackingToken?: string,
 ): Promise<EmergencyOut> {
-  return withTimeoutSignal((signal) =>
-    apiClient.GET('/api/emergency/{emergency_id}', {
-      params: {
-        path: { emergency_id: emergencyId },
-        query: trackingToken ? { track: trackingToken } : undefined,
-      },
-      signal,
-    }),
+  return withTimeoutSignal(
+    (signal) =>
+      apiClient.GET('/api/emergency/{emergency_id}', {
+        params: {
+          path: { emergency_id: emergencyId },
+          query: trackingToken ? { track: trackingToken } : undefined,
+        },
+        signal,
+      }),
+    { retryOnColdStart: true },
   );
 }
 

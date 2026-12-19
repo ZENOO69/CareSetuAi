@@ -17,6 +17,7 @@ import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import {
   DEFAULT_HOUSEHOLD_ID,
+  useActiveHouseholdId,
   useEmergencyMutations,
   useTaskMutations,
   useTodayPlan,
@@ -57,6 +58,7 @@ const DEFAULT_PROMPTS_BY_LANG = {
 
 export function HealthAssistantWidget({ elderSize = false }: { elderSize?: boolean }) {
   const { t, language } = useI18n();
+  const activeHouseholdId = useActiveHouseholdId();
   const { data: plan } = useTodayPlan(DEFAULT_HOUSEHOLD_ID);
   const { triggerSos } = useTaskMutations(DEFAULT_HOUSEHOLD_ID);
   const { triggerEmergencyMut } = useEmergencyMutations(DEFAULT_HOUSEHOLD_ID);
@@ -125,7 +127,7 @@ export function HealthAssistantWidget({ elderSize = false }: { elderSize?: boole
           const liveRes = await postSimpleChat({
             message: clean,
             language,
-            household_id: DEFAULT_HOUSEHOLD_ID,
+            household_id: activeHouseholdId,
             via_voice: viaVoice,
             history: historyPayload,
           });
@@ -141,7 +143,7 @@ export function HealthAssistantWidget({ elderSize = false }: { elderSize?: boole
           };
         } catch (primaryErr) {
           if (primaryErr instanceof ApiError && primaryErr.status === 503 && import.meta.env.MODE === 'test') {
-            resolvedMeta = await chatHealthAssistant(DEFAULT_HOUSEHOLD_ID, {
+            resolvedMeta = await chatHealthAssistant(activeHouseholdId, {
               message: clean,
               language,
               via_voice: viaVoice,
@@ -185,7 +187,7 @@ export function HealthAssistantWidget({ elderSize = false }: { elderSize?: boole
         setIsSending(false);
       }
     },
-    [isSending, language, t.assistant.disclaimer, turns],
+    [activeHouseholdId, isSending, language, t.assistant.disclaimer, turns],
   );
 
   const handleSpeechTranscript = React.useCallback(

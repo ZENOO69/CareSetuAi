@@ -48,6 +48,22 @@ import type {
 
 export const DEFAULT_HOUSEHOLD_ID = 'home-1';
 
+export function useActiveHouseholdId(householdId: string = DEFAULT_HOUSEHOLD_ID): string {
+  const { account } = useAuth();
+  if (householdId && householdId !== DEFAULT_HOUSEHOLD_ID) {
+    return householdId;
+  }
+  return account?.household_id?.trim() || DEFAULT_HOUSEHOLD_ID;
+}
+
+export function useCanQueryHousehold(): boolean {
+  const { user, account } = useAuth();
+  const sessionToken = useUIStore((s) => s.sessionToken);
+  return Boolean(
+    account || sessionToken || user || import.meta.env.DEV || import.meta.env.MODE === 'test',
+  );
+}
+
 export function todayQueryKey(householdId: string, actorScope: string) {
   return ['household', householdId, 'today', actorScope] as const;
 }
@@ -68,10 +84,13 @@ const DEFAULT_RETRY = (failureCount: number, error: unknown) => {
 };
 
 export function useTodayPlan(householdId: string = DEFAULT_HOUSEHOLD_ID) {
+  const activeHouseholdId = useActiveHouseholdId(householdId);
+  const canQuery = useCanQueryHousehold();
   const actorScope = useActorScope();
   return useQuery({
-    queryKey: todayQueryKey(householdId, actorScope),
-    queryFn: () => fetchToday(householdId),
+    queryKey: todayQueryKey(activeHouseholdId, actorScope),
+    queryFn: () => fetchToday(activeHouseholdId),
+    enabled: canQuery,
     refetchOnWindowFocus: true,
     refetchOnReconnect: true,
     refetchInterval: 30_000,
@@ -81,65 +100,80 @@ export function useTodayPlan(householdId: string = DEFAULT_HOUSEHOLD_ID) {
 }
 
 export function useMembers(householdId: string = DEFAULT_HOUSEHOLD_ID) {
+  const activeHouseholdId = useActiveHouseholdId(householdId);
+  const canQuery = useCanQueryHousehold();
   const actorScope = useActorScope();
   return useQuery({
-    queryKey: ['household', householdId, 'members', actorScope],
-    queryFn: () => listMembers(householdId),
+    queryKey: ['household', activeHouseholdId, 'members', actorScope],
+    queryFn: () => listMembers(activeHouseholdId),
+    enabled: canQuery,
     retry: DEFAULT_RETRY,
   });
 }
 
 export function useWellnessEntries(householdId: string = DEFAULT_HOUSEHOLD_ID) {
+  const activeHouseholdId = useActiveHouseholdId(householdId);
+  const canQuery = useCanQueryHousehold();
   const actorScope = useActorScope();
   return useQuery({
-    queryKey: ['household', householdId, 'wellness', actorScope],
-    queryFn: () => listWellnessEntries(householdId),
+    queryKey: ['household', activeHouseholdId, 'wellness', actorScope],
+    queryFn: () => listWellnessEntries(activeHouseholdId),
+    enabled: canQuery,
     retry: DEFAULT_RETRY,
   });
 }
 
 export function useRecordBook(householdId: string = DEFAULT_HOUSEHOLD_ID) {
+  const activeHouseholdId = useActiveHouseholdId(householdId);
+  const canQuery = useCanQueryHousehold();
   const actorScope = useActorScope();
   return useQuery({
-    queryKey: ['household', householdId, 'history', actorScope],
-    queryFn: () => getRecordBook(householdId),
+    queryKey: ['household', activeHouseholdId, 'history', actorScope],
+    queryFn: () => getRecordBook(activeHouseholdId),
+    enabled: canQuery,
     retry: DEFAULT_RETRY,
   });
 }
 
 export function useSosAlerts(householdId: string = DEFAULT_HOUSEHOLD_ID) {
+  const activeHouseholdId = useActiveHouseholdId(householdId);
+  const canQuery = useCanQueryHousehold();
   const actorScope = useActorScope();
   return useQuery({
-    queryKey: ['household', householdId, 'sos', actorScope],
-    queryFn: () => listSosAlerts(householdId),
+    queryKey: ['household', activeHouseholdId, 'sos', actorScope],
+    queryFn: () => listSosAlerts(activeHouseholdId),
+    enabled: canQuery,
     retry: DEFAULT_RETRY,
   });
 }
 
 export function useEmergencies(householdId: string = DEFAULT_HOUSEHOLD_ID) {
+  const activeHouseholdId = useActiveHouseholdId(householdId);
+  const canQuery = useCanQueryHousehold();
   const actorScope = useActorScope();
   const consumerMode = useUIStore((s) => s.consumerMode);
   const caretakerToken = useUIStore((s) => s.caretakerToken);
   return useQuery({
-    queryKey: ['household', householdId, 'emergencies', actorScope, consumerMode, Boolean(caretakerToken)],
-    queryFn: () => listEmergencies(householdId),
-    enabled: !consumerMode || Boolean(caretakerToken),
+    queryKey: ['household', activeHouseholdId, 'emergencies', actorScope, consumerMode, Boolean(caretakerToken)],
+    queryFn: () => listEmergencies(activeHouseholdId),
+    enabled: canQuery && (!consumerMode || Boolean(caretakerToken)),
     retry: DEFAULT_RETRY,
   });
 }
 
 export function useEmergencyMutations(householdId: string = DEFAULT_HOUSEHOLD_ID) {
+  const activeHouseholdId = useActiveHouseholdId(householdId);
   const queryClient = useQueryClient();
   const addToast = useUIStore((s) => s.addToast);
   const upsertEmergency = useUIStore((s) => s.upsertEmergency);
 
   const syncEmergency = async (item: Awaited<ReturnType<typeof triggerEmergency>>) => {
     upsertEmergency(item);
-    await queryClient.invalidateQueries({ queryKey: ['household', householdId] });
+    await queryClient.invalidateQueries({ queryKey: ['household', activeHouseholdId] });
   };
 
   const triggerEmergencyMut = useMutation({
-    mutationFn: (body: EmergencyTriggerRequest) => triggerEmergency(householdId, body),
+    mutationFn: (body: EmergencyTriggerRequest) => triggerEmergency(activeHouseholdId, body),
     retry: false,
     onSuccess: async (item) => {
       await syncEmergency(item);
@@ -159,7 +193,7 @@ export function useEmergencyMutations(householdId: string = DEFAULT_HOUSEHOLD_ID
   });
 
   const silenceEmergencyMut = useMutation({
-    mutationFn: (emergencyId: string) => silenceEmergency(householdId, emergencyId),
+    mutationFn: (emergencyId: string) => silenceEmergency(activeHouseholdId, emergencyId),
     retry: false,
     onSuccess: async (item) => {
       await syncEmergency(item);
@@ -180,7 +214,7 @@ export function useEmergencyMutations(householdId: string = DEFAULT_HOUSEHOLD_ID
 
   const acknowledgeEmergencyMut = useMutation({
     mutationFn: ({ emergencyId, body }: { emergencyId: string; body?: EmergencyActionRequest }) =>
-      acknowledgeEmergency(householdId, emergencyId, body),
+      acknowledgeEmergency(activeHouseholdId, emergencyId, body),
     retry: false,
     onSuccess: async (item) => {
       await syncEmergency(item);
@@ -201,7 +235,7 @@ export function useEmergencyMutations(householdId: string = DEFAULT_HOUSEHOLD_ID
 
   const resolveEmergencyMut = useMutation({
     mutationFn: ({ emergencyId, body }: { emergencyId: string; body?: EmergencyActionRequest }) =>
-      resolveEmergency(householdId, emergencyId, body),
+      resolveEmergency(activeHouseholdId, emergencyId, body),
     retry: false,
     onSuccess: async (item) => {
       await syncEmergency(item);
@@ -222,7 +256,7 @@ export function useEmergencyMutations(householdId: string = DEFAULT_HOUSEHOLD_ID
 
   const respondEmergencyMut = useMutation({
     mutationFn: ({ emergencyId, body }: { emergencyId: string; body?: EmergencyActionRequest }) =>
-      respondEmergency(householdId, emergencyId, body),
+      respondEmergency(activeHouseholdId, emergencyId, body),
     retry: false,
     onSuccess: async (item) => {
       await syncEmergency(item);
@@ -243,7 +277,7 @@ export function useEmergencyMutations(householdId: string = DEFAULT_HOUSEHOLD_ID
 
   const cancelEmergencyMut = useMutation({
     mutationFn: ({ emergencyId, body }: { emergencyId: string; body?: EmergencyActionRequest }) =>
-      cancelEmergency(householdId, emergencyId, body),
+      cancelEmergency(activeHouseholdId, emergencyId, body),
     retry: false,
     onSuccess: async (item) => {
       await syncEmergency(item);
@@ -263,7 +297,7 @@ export function useEmergencyMutations(householdId: string = DEFAULT_HOUSEHOLD_ID
   });
 
   const stopSharingMut = useMutation({
-    mutationFn: (emergencyId: string) => stopEmergencySharing(householdId, emergencyId),
+    mutationFn: (emergencyId: string) => stopEmergencySharing(activeHouseholdId, emergencyId),
     retry: false,
     onSuccess: async (item) => {
       await syncEmergency(item);
@@ -302,20 +336,24 @@ export function useFirebaseStatus() {
 }
 
 export function useProfiles(householdId: string = DEFAULT_HOUSEHOLD_ID) {
+  const activeHouseholdId = useActiveHouseholdId(householdId);
+  const canQuery = useCanQueryHousehold();
   const actorScope = useActorScope();
   return useQuery({
-    queryKey: ['household', householdId, 'profiles', actorScope],
-    queryFn: () => listProfiles(householdId),
+    queryKey: ['household', activeHouseholdId, 'profiles', actorScope],
+    queryFn: () => listProfiles(activeHouseholdId),
+    enabled: canQuery,
     retry: DEFAULT_RETRY,
   });
 }
 
 export function useTaskMutations(householdId: string = DEFAULT_HOUSEHOLD_ID) {
+  const activeHouseholdId = useActiveHouseholdId(householdId);
   const queryClient = useQueryClient();
   const addToast = useUIStore((s) => s.addToast);
 
   const invalidateHousehold = () =>
-    queryClient.invalidateQueries({ queryKey: ['household', householdId] });
+    queryClient.invalidateQueries({ queryKey: ['household', activeHouseholdId] });
 
   const handleWriteError = async (error: unknown, fallbackTitle: string) => {
     if (error instanceof ApiError && (error.status === 409 || error.isTimeout)) {
@@ -339,7 +377,7 @@ export function useTaskMutations(householdId: string = DEFAULT_HOUSEHOLD_ID) {
   };
 
   const createTaskMutation = useMutation({
-    mutationFn: (body: CreateTaskRequest) => createTask(householdId, body),
+    mutationFn: (body: CreateTaskRequest) => createTask(activeHouseholdId, body),
     retry: false,
     onSuccess: async (task) => {
       await invalidateHousehold();
@@ -354,7 +392,7 @@ export function useTaskMutations(householdId: string = DEFAULT_HOUSEHOLD_ID) {
 
   const requestHandover = useMutation({
     mutationFn: ({ taskId, body }: { taskId: string; body: Offer }) =>
-      requestTaskHandover(householdId, taskId, body),
+      requestTaskHandover(activeHouseholdId, taskId, body),
     retry: false,
     onSuccess: async (updatedTask) => {
       await invalidateHousehold();
@@ -369,7 +407,7 @@ export function useTaskMutations(householdId: string = DEFAULT_HOUSEHOLD_ID) {
 
   const respondHandover = useMutation({
     mutationFn: ({ handoverId, body }: { handoverId: string; body: Reply }) =>
-      respondToHandoverRequest(householdId, handoverId, body),
+      respondToHandoverRequest(activeHouseholdId, handoverId, body),
     retry: false,
     onSuccess: async (updatedTask, variables) => {
       await invalidateHousehold();
@@ -387,7 +425,7 @@ export function useTaskMutations(householdId: string = DEFAULT_HOUSEHOLD_ID) {
 
   const completeTask = useMutation({
     mutationFn: ({ taskId, body }: { taskId: string; body: Change }) =>
-      completeTaskById(householdId, taskId, body),
+      completeTaskById(activeHouseholdId, taskId, body),
     retry: false,
     onSuccess: async (updatedTask) => {
       await invalidateHousehold();
@@ -401,7 +439,7 @@ export function useTaskMutations(householdId: string = DEFAULT_HOUSEHOLD_ID) {
   });
 
   const inviteMember = useMutation({
-    mutationFn: (body: InviteCaregiverRequest) => inviteCaregiver(householdId, body),
+    mutationFn: (body: InviteCaregiverRequest) => inviteCaregiver(activeHouseholdId, body),
     retry: false,
     onSuccess: async (member) => {
       await invalidateHousehold();
@@ -415,7 +453,7 @@ export function useTaskMutations(householdId: string = DEFAULT_HOUSEHOLD_ID) {
   });
 
   const revokeMember = useMutation({
-    mutationFn: (memberId: string) => revokeMemberAccess(householdId, memberId),
+    mutationFn: (memberId: string) => revokeMemberAccess(activeHouseholdId, memberId),
     retry: false,
     onSuccess: async (member) => {
       await invalidateHousehold();
@@ -429,7 +467,7 @@ export function useTaskMutations(householdId: string = DEFAULT_HOUSEHOLD_ID) {
   });
 
   const addWellness = useMutation({
-    mutationFn: (body: WellnessCreateRequest) => addWellnessEntry(householdId, body),
+    mutationFn: (body: WellnessCreateRequest) => addWellnessEntry(activeHouseholdId, body),
     retry: false,
     onSuccess: async () => {
       await invalidateHousehold();
@@ -443,7 +481,7 @@ export function useTaskMutations(householdId: string = DEFAULT_HOUSEHOLD_ID) {
   });
 
   const triggerSos = useMutation({
-    mutationFn: (body: SosTriggerRequest) => triggerSosAlert(householdId, body),
+    mutationFn: (body: SosTriggerRequest) => triggerSosAlert(activeHouseholdId, body),
     retry: false,
     onSuccess: async (alert) => {
       await invalidateHousehold();
@@ -486,7 +524,7 @@ export function useTaskMutations(householdId: string = DEFAULT_HOUSEHOLD_ID) {
   });
 
   const syncFirestore = useMutation({
-    mutationFn: () => syncFirestoreDatabase(householdId),
+    mutationFn: () => syncFirestoreDatabase(activeHouseholdId),
     retry: false,
     onSuccess: async (res) => {
       await queryClient.invalidateQueries({ queryKey: ['system', 'firebase-status'] });
@@ -501,7 +539,7 @@ export function useTaskMutations(householdId: string = DEFAULT_HOUSEHOLD_ID) {
   });
 
   const updateSetup = useMutation({
-    mutationFn: (body: HouseholdSetupRequest) => updateHouseholdSetup(householdId, body),
+    mutationFn: (body: HouseholdSetupRequest) => updateHouseholdSetup(activeHouseholdId, body),
     retry: false,
     onSuccess: async (res) => {
       await invalidateHousehold();

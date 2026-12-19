@@ -7,10 +7,11 @@ import { Container } from '@/components/ui/Container';
 import { Input } from '@/components/ui/Input';
 import { Label } from '@/components/ui/Label';
 import { unlockCaretakerAccess } from '@/api/client';
-import { DEFAULT_HOUSEHOLD_ID } from '@/features/tasks/useTodayPlan';
+import { useActiveHouseholdId } from '@/features/tasks/useTodayPlan';
 import { useUIStore } from '@/stores/uiStore';
 
 export function CaretakerGate({ children }: { children: React.ReactNode }) {
+  const activeHouseholdId = useActiveHouseholdId();
   const consumerMode = useUIStore((s) => s.consumerMode);
   const caretakerToken = useUIStore((s) => s.caretakerToken);
   const unlockCaretakerVault = useUIStore((s) => s.unlockCaretakerVault);
@@ -33,7 +34,7 @@ export function CaretakerGate({ children }: { children: React.ReactNode }) {
     }
     setSubmitting(true);
     try {
-      const res = await unlockCaretakerAccess(DEFAULT_HOUSEHOLD_ID, {
+      const res = await unlockCaretakerAccess(activeHouseholdId, {
         passcode: passcode.trim(),
       });
       unlockCaretakerVault(res.caretaker_token);

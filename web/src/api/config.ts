@@ -1,4 +1,16 @@
-const configuredBaseUrl = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.trim().replace(/\/$/, '') ?? '';
+function normalizeApiBaseUrl(raw?: string): string {
+  const cleaned = (raw ?? '').trim().replace(/\/+$/, '');
+  if (!cleaned) return '';
+  if (/^https?:\/\//i.test(cleaned)) return cleaned;
+  if (/^(localhost|127\.0\.0\.1)(:\d+)?$/i.test(cleaned)) {
+    return `http://${cleaned}`;
+  }
+  return `https://${cleaned}`;
+}
+
+const configuredBaseUrl = normalizeApiBaseUrl(
+  import.meta.env.VITE_API_BASE_URL as string | undefined,
+);
 
 export function resolveApiBaseUrl(): string {
   if (import.meta.env.MODE === 'test') {

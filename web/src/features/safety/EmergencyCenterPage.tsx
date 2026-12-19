@@ -26,6 +26,7 @@ import { Input } from '@/components/ui/Input';
 import { Label } from '@/components/ui/Label';
 import {
   DEFAULT_HOUSEHOLD_ID,
+  useActiveHouseholdId,
   useEmergencies,
   useEmergencyMutations,
   useTodayPlan,
@@ -87,6 +88,7 @@ function statusBadgeVariant(status: EmergencyStatus): 'danger' | 'warning' | 'in
 }
 
 export function EmergencyCenterPage() {
+  const activeHouseholdId = useActiveHouseholdId();
   const [searchParams] = useSearchParams();
   const trackedIncidentId = searchParams.get('incident') ?? undefined;
   const trackingToken = searchParams.get('track') ?? undefined;
@@ -146,7 +148,7 @@ export function EmergencyCenterPage() {
   };
 
   const handleEnablePush = async () => {
-    const res = await requestPushPermissionAndRegister(DEFAULT_HOUSEHOLD_ID, plan?.viewer.id);
+    const res = await requestPushPermissionAndRegister(activeHouseholdId, plan?.viewer.id);
     setPushStatus(res.permission, res.fcmToken);
     setPushNote(res.detail);
     addToast({

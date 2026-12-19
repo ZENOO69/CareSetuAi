@@ -2,8 +2,30 @@ import base64
 import hashlib
 from functools import lru_cache
 from pathlib import Path
+from urllib.parse import urlsplit
 from cryptography.fernet import Fernet
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+def normalize_database_url(raw_url: str) -> str:
+    url = raw_url.strip()
+    if not url:
+        return "sqlite:///./caresetu.db"
+    if url.startswith("postgres://"):
+        return "postgresql+psycopg://" + url[len("postgres://") :]
+    if url.startswith("postgresql://"):
+        return "postgresql+psycopg://" + url[len("postgresql://") :]
+    if url.startswith("postgresql+psycopg2://"):
+        return "postgresql+psycopg://" + url[len("postgresql+psycopg2://") :]
+    return url
+
+
+def is_remote_postgres_url(database_url: str) -> bool:
+    if not database_url.startswith("postgresql"):
+        return False
+    parsed = urlsplit(database_url)
+    host = (parsed.hostname or "").lower()
+    return host not in {"", "localhost", "127.0.0.1", "::1"}
 
 _BACKEND_ENV_FILE = Path(__file__).resolve().parents[2] / ".env"
 
@@ -95,6 +117,27 @@ class Settings(BaseSettings):
         if not self.is_development:
             raise RuntimeError("CARE_ENCRYPTION_KEY must be set outside development.")
         return _DEV_FALLBACK_FERNET_KEY
+
+    @property
+    def allow_demo_auth(self) -> bool:
+        return self.is_development
+
+    @property
+    def resolved_database_url(self) -> str:
+        return normalize_database_url(self.database_url)
+
+    @property
+    def default_caretaker_code_in_use(self) -> bool:
+        return self.caretaker_access_code.strip() in {"", "care2026"}
+
+    def validate_startup(self) -> None:
+        if self.is_development:
+            return
+        _ = self.resolved_encryption_key
+        if not self.cors_origins:
+            raise RuntimeError("ALLOWED_ORIGINS or PUBLIC_FRONTEND_URL must be configured in production.")
+        if self.default_caretaker_code_in_use:
+            raise RuntimeError("CARETAKER_ACCESS_CODE must be changed from default value in production.")
 
     @property
     def sos_webhook_configured(self) -> bool:

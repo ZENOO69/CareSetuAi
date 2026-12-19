@@ -10,6 +10,16 @@ from app.services.auth import resolve_member_from_credentials
 
 chat_router = APIRouter(prefix="/api", tags=["chat"])
 
+@chat_router.get("/chat", include_in_schema=False)
+def get_chat_info() -> dict[str, object]:
+    return {
+        "status": "online",
+        "endpoint": "/api/chat",
+        "method": "POST",
+        "message": "Send a POST JSON payload with {\"message\": \"...\"} to chat with Elder Care AI, or use /docs.",
+        "docs": "/docs",
+    }
+
 @chat_router.post(
     "/chat",
     response_model=SimpleChatResponse,

@@ -15,7 +15,7 @@ import {
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { useAuth } from '@/features/auth/useAuth';
-import { useEmergencyMutations } from '@/features/tasks/useTodayPlan';
+import { useActiveHouseholdId, useEmergencyMutations } from '@/features/tasks/useTodayPlan';
 import { useUIStore } from '@/stores/uiStore';
 import { formatTimeInZone } from '@/utils/date';
 import {
@@ -35,6 +35,7 @@ function formatElapsed(createdAtIso: string, nowMs: number): string {
 }
 
 export function EmergencyOverlay({ householdId = 'home-1' }: { householdId?: string }) {
+  const activeHouseholdId = useActiveHouseholdId(householdId);
   const { account } = useAuth();
   const demoActorId = useUIStore((s) => s.demoActorId);
   const consumerMode = useUIStore((s) => s.consumerMode);
@@ -56,7 +57,7 @@ export function EmergencyOverlay({ householdId = 'home-1' }: { householdId?: str
     resolveEmergencyMut,
     cancelEmergencyMut,
     stopSharingMut,
-  } = useEmergencyMutations(householdId);
+  } = useEmergencyMutations(activeHouseholdId);
 
   const isLockedConsumer = consumerMode && !caretakerToken;
   const unresolved = isLockedConsumer
@@ -79,7 +80,7 @@ export function EmergencyOverlay({ householdId = 'home-1' }: { householdId?: str
   );
   const gpsState = useLiveGpsTracker({
     emergency: unresolved,
-    householdId,
+    householdId: activeHouseholdId,
     isSourceDevice,
     consentGranted: Boolean(unresolved?.location_sharing_active),
   });

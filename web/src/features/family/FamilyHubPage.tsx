@@ -14,6 +14,7 @@ import { HouseholdSetupCard } from '@/features/family/HouseholdSetupCard';
 import { SosPanel } from '@/features/safety/SosPanel';
 import {
   DEFAULT_HOUSEHOLD_ID,
+  useActiveHouseholdId,
   useMembers,
   useTaskMutations,
 } from '@/features/tasks/useTodayPlan';
@@ -26,6 +27,7 @@ const inviteSchema = z.object({
 type InviteValues = z.infer<typeof inviteSchema>;
 
 export function FamilyHubPage() {
+  const activeHouseholdId = useActiveHouseholdId();
   const { data: members } = useMembers(DEFAULT_HOUSEHOLD_ID);
   const { inviteMember, revokeMember } = useTaskMutations(DEFAULT_HOUSEHOLD_ID);
 
@@ -58,6 +60,9 @@ export function FamilyHubPage() {
           <h1 className="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">
             Family Care Circle &amp; SOS
           </h1>
+          <p className="mt-1 text-xs font-medium text-[var(--text-secondary)]">
+            Share Household ID <code className="rounded bg-[var(--bg-surface-muted)] px-1.5 py-0.5 font-mono text-[var(--text-primary)]">{activeHouseholdId}</code> when linking family caregiver or elderly accounts.
+          </p>
           <p className="mt-1 text-sm text-[var(--text-secondary)]">
             Manage who has access to household care schedules and configure SOS escalation.
           </p>

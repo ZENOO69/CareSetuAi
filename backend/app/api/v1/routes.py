@@ -478,6 +478,11 @@ def unlock_caretaker_access(
             household.caretaker_passcode_hash,
             household.caretaker_passcode_salt,
         )
+    elif not settings.is_development and settings.default_caretaker_code_in_use:
+        raise HTTPException(
+            status_code=503,
+            detail="Household caretaker passcode is not configured for production.",
+        )
     else:
         expected = settings.caretaker_access_code.strip() or "care2026"
         ok = hmac.compare_digest(candidate, expected)

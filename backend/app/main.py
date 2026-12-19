@@ -2,7 +2,7 @@ import asyncio
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, Response
 from fastapi.middleware.cors import CORSMiddleware
-from sqlalchemy import text
+from sqlalchemy import inspect as sa_inspect, text
 from app.api.chat_routes import chat_router
 from app.api.emergency_routes import emergency_router
 from app.api.v1.routes import router as v1_router
@@ -15,67 +15,68 @@ from app.services.firebase_service import sync_household_to_firestore
 def _ensure_additive_columns() -> None:
     with engine.begin() as conn:
         dialect = engine.dialect.name
-        if dialect != "sqlite":
+        if dialect not in {"sqlite", "postgresql"}:
             return
-        household_cols = {row[1] for row in conn.execute(text("PRAGMA table_info(households)")).fetchall()}
-        household_additions = {
-            "address_label": "ALTER TABLE households ADD COLUMN address_label VARCHAR(240)",
-            "latitude": "ALTER TABLE households ADD COLUMN latitude FLOAT",
-            "longitude": "ALTER TABLE households ADD COLUMN longitude FLOAT",
-            "caretaker_passcode_hash": "ALTER TABLE households ADD COLUMN caretaker_passcode_hash VARCHAR(128)",
-            "caretaker_passcode_salt": "ALTER TABLE households ADD COLUMN caretaker_passcode_salt VARCHAR(64)",
+        inspector = sa_inspect(conn)
+        bool_false = "false" if dialect == "postgresql" else "0"
+        bool_true = "true" if dialect == "postgresql" else "1"
+        if_not_exists = "IF NOT EXISTS " if dialect == "postgresql" else ""
+        table_additions: dict[str, dict[str, str]] = {
+            "households": {
+                "address_label": "VARCHAR(240)",
+                "latitude": "FLOAT",
+                "longitude": "FLOAT",
+                "caretaker_passcode_hash": "VARCHAR(128)",
+                "caretaker_passcode_salt": "VARCHAR(64)",
+            },
+            "care_profiles": {
+                "age": "INTEGER",
+                "blood_group": "VARCHAR(16)",
+                "allergies": "VARCHAR(300)",
+                "medical_conditions": "VARCHAR(400)",
+                "share_medical_in_sos": f"BOOLEAN NOT NULL DEFAULT {bool_false}",
+            },
+            "emergency_alerts": {
+                "severity": "VARCHAR(24) NOT NULL DEFAULT 'critical'",
+                "accuracy": "FLOAT",
+                "speed": "FLOAT",
+                "heading": "FLOAT",
+                "address": "VARCHAR(300)",
+                "location_status": "VARCHAR(32) NOT NULL DEFAULT 'FETCHING'",
+                "location_timestamp": "VARCHAR(40)",
+                "location_sharing_active": f"BOOLEAN NOT NULL DEFAULT {bool_true}",
+                "assigned_caregivers": "TEXT NOT NULL DEFAULT '[]'",
+                "notification_status": "TEXT NOT NULL DEFAULT '{}'",
+                "responding_by_id": "VARCHAR(64)",
+                "responding_by_name": "VARCHAR(100)",
+                "responding_at": "VARCHAR(40)",
+                "cancelled_by_name": "VARCHAR(100)",
+                "cancelled_at": "VARCHAR(40)",
+                "tracking_token": "VARCHAR(128)",
+                "expires_at": "VARCHAR(40)",
+                "updated_at": "VARCHAR(40) NOT NULL DEFAULT ''",
+            },
         }
-        for col, ddl in household_additions.items():
-            if col not in household_cols:
-                conn.execute(text(ddl))
-
-        profile_cols = {row[1] for row in conn.execute(text("PRAGMA table_info(care_profiles)")).fetchall()}
-        profile_additions = {
-            "age": "ALTER TABLE care_profiles ADD COLUMN age INTEGER",
-            "blood_group": "ALTER TABLE care_profiles ADD COLUMN blood_group VARCHAR(16)",
-            "allergies": "ALTER TABLE care_profiles ADD COLUMN allergies VARCHAR(300)",
-            "medical_conditions": "ALTER TABLE care_profiles ADD COLUMN medical_conditions VARCHAR(400)",
-            "share_medical_in_sos": "ALTER TABLE care_profiles ADD COLUMN share_medical_in_sos BOOLEAN NOT NULL DEFAULT 0",
-        }
-        for col, ddl in profile_additions.items():
-            if col not in profile_cols:
-                conn.execute(text(ddl))
-
-        emg_cols = {row[1] for row in conn.execute(text("PRAGMA table_info(emergency_alerts)")).fetchall()}
-        emg_additions = {
-            "severity": "ALTER TABLE emergency_alerts ADD COLUMN severity VARCHAR(24) NOT NULL DEFAULT 'critical'",
-            "accuracy": "ALTER TABLE emergency_alerts ADD COLUMN accuracy FLOAT",
-            "speed": "ALTER TABLE emergency_alerts ADD COLUMN speed FLOAT",
-            "heading": "ALTER TABLE emergency_alerts ADD COLUMN heading FLOAT",
-            "address": "ALTER TABLE emergency_alerts ADD COLUMN address VARCHAR(300)",
-            "location_status": "ALTER TABLE emergency_alerts ADD COLUMN location_status VARCHAR(32) NOT NULL DEFAULT 'FETCHING'",
-            "location_timestamp": "ALTER TABLE emergency_alerts ADD COLUMN location_timestamp VARCHAR(40)",
-            "location_sharing_active": "ALTER TABLE emergency_alerts ADD COLUMN location_sharing_active BOOLEAN NOT NULL DEFAULT 1",
-            "assigned_caregivers": "ALTER TABLE emergency_alerts ADD COLUMN assigned_caregivers TEXT NOT NULL DEFAULT '[]'",
-            "notification_status": "ALTER TABLE emergency_alerts ADD COLUMN notification_status TEXT NOT NULL DEFAULT '{}'",
-            "responding_by_id": "ALTER TABLE emergency_alerts ADD COLUMN responding_by_id VARCHAR(64)",
-            "responding_by_name": "ALTER TABLE emergency_alerts ADD COLUMN responding_by_name VARCHAR(100)",
-            "responding_at": "ALTER TABLE emergency_alerts ADD COLUMN responding_at VARCHAR(40)",
-            "cancelled_by_name": "ALTER TABLE emergency_alerts ADD COLUMN cancelled_by_name VARCHAR(100)",
-            "cancelled_at": "ALTER TABLE emergency_alerts ADD COLUMN cancelled_at VARCHAR(40)",
-            "tracking_token": "ALTER TABLE emergency_alerts ADD COLUMN tracking_token VARCHAR(128)",
-            "expires_at": "ALTER TABLE emergency_alerts ADD COLUMN expires_at VARCHAR(40)",
-            "updated_at": "ALTER TABLE emergency_alerts ADD COLUMN updated_at VARCHAR(40) NOT NULL DEFAULT ''",
-        }
-        for col, ddl in emg_additions.items():
-            if col not in emg_cols:
-                conn.execute(text(ddl))
+        for table_name, columns in table_additions.items():
+            if not inspector.has_table(table_name):
+                continue
+            existing = {col["name"] for col in inspector.get_columns(table_name)}
+            for col_name, col_def in columns.items():
+                if col_name not in existing:
+                    conn.execute(text(f"ALTER TABLE {table_name} ADD COLUMN {if_not_exists}{col_name} {col_def}"))
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
+    settings = get_settings()
+    settings.validate_startup()
     emergency_service.set_main_event_loop(asyncio.get_running_loop())
     Base.metadata.create_all(bind=engine)
     _ensure_additive_columns()
-    if get_settings().is_development:
+    if settings.is_development:
         with SessionLocal() as db:
             seed_demo_household(db)
             sync_household_to_firestore(db, "home-1")
-        emergency_service.restore_active_escalations()
+    emergency_service.restore_active_escalations()
     try:
         yield
     finally:

@@ -34,6 +34,7 @@ const registerSchema = z
     confirmPassword: z.string(),
     caregiverSubRole: z.enum(['caregiver', 'coordinator']),
     organization_name: z.string().min(2, 'Enter your household or company name.'),
+    household_id: z.string().optional(),
     elder_name: z.string().optional(),
     phone_e164: z.string().optional(),
     preferred_language: z.enum(['en', 'hi', 'mr']),
@@ -119,13 +120,14 @@ export function AuthPortalCard({
         password: values.password,
         role: assignedRole,
         organization_name: values.organization_name.trim(),
+        household_id: values.household_id?.trim() || null,
         elder_name: isElderPortal ? values.full_name.trim() : values.elder_name?.trim() || null,
         phone_e164: values.phone_e164?.trim() || null,
         preferred_language: values.preferred_language,
       });
       addToast({
         title: isElderPortal ? 'Elderly member account ready' : 'Caregiver account created',
-        description: `Verified with ${created.hash_algorithm}.`,
+        description: `Household ID: ${created.household_id} · Verified (${created.hash_algorithm}).`,
         variant: 'success',
       });
       navigate(created.role === 'older_adult' ? '/my-day' : '/dashboard');
@@ -391,6 +393,17 @@ export function AuthPortalCard({
                   <option value="mr">मराठी (Marathi)</option>
                 </select>
               </div>
+            </div>
+
+            <div className="space-y-1">
+              <Label htmlFor={`auth-reg-hh-${portalRole}`}>
+                Family Household ID (optional — paste ID to join existing household)
+              </Label>
+              <Input
+                id={`auth-reg-hh-${portalRole}`}
+                placeholder="Leave blank to create an isolated household"
+                {...registerForm.register('household_id')}
+              />
             </div>
 
             {!isElderPortal && (

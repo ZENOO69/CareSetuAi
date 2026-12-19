@@ -380,149 +380,159 @@ async def _send_twilio_alerts(
                 logs.append(f"Stage 3 (60s): Call error for {phone}: {str(exc)[:80]}")
     return logs, ("sent" if sent_ok > 0 else "failed")
 
+def _is_expired(expires_at: str | None, now_dt: datetime) -> bool:
+    exp_dt = _parse_iso(expires_at)
+    return bool(exp_dt and exp_dt <= now_dt)
+
+def _remaining_delay_seconds(created_at: str | None, target_delay_seconds: float, now_dt: datetime) -> float:
+    created_dt = _parse_iso(created_at)
+    if not created_dt:
+        return target_delay_seconds
+    return max(0.0, target_delay_seconds - (now_dt - created_dt).total_seconds())
+
+async def _commit_and_broadcast_stage(
+    db: Session,
+    row: EmergencyAlert,
+    stage: int,
+    ts_iso: str,
+    notif: dict[str, str],
+    logs: list[str],
+) -> None:
+    row.escalation_stage = stage
+    row.updated_at = ts_iso
+    row.notification_status = json.dumps(notif)
+    row.escalation_log = json.dumps(logs)
+    db.commit()
+    db.refresh(row)
+    out = _serialize_emergency(row, db)
+    _sync_emergency_firestore(out)
+    await emergency_ws_manager.broadcast(
+        row.household_id,
+        {"event": "emergency.escalated", "emergency": out.model_dump()},
+    )
+
+def _load_stage_context(emergency_id: str, target_stage: int) -> tuple[bool, float, str | None]:
+    now_dt, _ = get_india_now(sync_google=False)
+    with SessionLocal() as db:
+        row = db.get(EmergencyAlert, emergency_id)
+        if not row or row.status != "ACTIVE" or _is_expired(row.expires_at, now_dt):
+            return False, 0.0, None
+        if (row.escalation_stage or 1) >= target_stage:
+            return True, 0.0, row.created_at
+        return True, -1.0, row.created_at
+
 async def _run_escalation_loop(emergency_id: str) -> None:
+    stage_schedule = (
+        (2, STAGE_2_DELAY_SECONDS, "stage2_backup"),
+        (3, STAGE_3_DELAY_SECONDS, "stage3_fallback"),
+        (4, STAGE_4_DELAY_SECONDS, "stage4_contacts"),
+    )
     try:
-        await asyncio.sleep(STAGE_2_DELAY_SECONDS)
-        with SessionLocal() as db:
-            row = db.get(EmergencyAlert, emergency_id)
-            if not row or row.status != "ACTIVE":
-                return
-            logs = _parse_log(row.escalation_log)
-            notif = _parse_json_dict(row.notification_status)
-            ts, _ = get_india_now(sync_google=False)
-            ts_iso = ts.isoformat(timespec="seconds")
-            ts_str = ts.strftime("%I:%M:%S %p IST")
-            caregivers = db.scalars(
-                select(HouseholdMember).where(
-                    HouseholdMember.household_id == row.household_id,
-                    HouseholdMember.role == "caregiver",
-                    HouseholdMember.active.is_(True),
-                )
-            ).all()
-            secondary_names = ", ".join(c.name for c in caregivers[1:]) or "all backup caregivers"
-            if row.is_simulation:
-                logs.append(f"[{ts_str}] Stage 2 (30s) [Simulation]: Secondary alert preview for {secondary_names}.")
-                notif["stage2_backup"] = "simulation"
-            else:
-                sent, _, fcm_note = send_fcm_to_household(
-                    db,
-                    row.household_id,
-                    title=f"URGENT ESCALATION: {row.elderly_person_name}",
-                    body=f"Unacknowledged emergency ({row.reason}). Backup caregivers alerted.",
-                    data={"emergency_id": row.id, "type": row.emergency_type, "stage": "2"},
-                )
-                logs.append(f"[{ts_str}] Stage 2 (30s): Backup caregivers alerted ({secondary_names}); {fcm_note}")
-                notif["stage2_backup"] = f"sent:{sent}" if sent > 0 else "realtime_ws"
-            row.escalation_stage = 2
-            row.updated_at = ts_iso
-            row.notification_status = json.dumps(notif)
-            row.escalation_log = json.dumps(logs)
-            db.commit()
-            db.refresh(row)
-            out = _serialize_emergency(row, db)
-            _sync_emergency_firestore(out)
-            await emergency_ws_manager.broadcast(
-                row.household_id, {"event": "emergency.escalated", "emergency": out.model_dump()}
-            )
+        for stage, delay_seconds, notif_key in stage_schedule:
+            now_dt, _ = get_india_now(sync_google=False)
+            with SessionLocal() as db:
+                row = db.get(EmergencyAlert, emergency_id)
+                if not row or row.status != "ACTIVE" or _is_expired(row.expires_at, now_dt):
+                    return
+                notif_existing = _parse_json_dict(row.notification_status)
+                if (row.escalation_stage or 1) >= stage or notif_key in notif_existing:
+                    continue
+                wait_seconds = _remaining_delay_seconds(row.created_at, delay_seconds, now_dt)
 
-        await asyncio.sleep(max(1.0, STAGE_3_DELAY_SECONDS - STAGE_2_DELAY_SECONDS))
-        with SessionLocal() as db:
-            row = db.get(EmergencyAlert, emergency_id)
-            if not row or row.status != "ACTIVE":
-                return
-            logs = _parse_log(row.escalation_log)
-            notif = _parse_json_dict(row.notification_status)
-            ts, _ = get_india_now(sync_google=False)
-            ts_iso = ts.isoformat(timespec="seconds")
-            ts_str = ts.strftime("%I:%M:%S %p IST")
+            if wait_seconds > 0:
+                await asyncio.sleep(wait_seconds)
 
-            caregivers = db.scalars(
-                select(HouseholdMember).where(
-                    HouseholdMember.household_id == row.household_id,
-                    HouseholdMember.active.is_(True),
-                    HouseholdMember.phone_e164.is_not(None),
-                )
-            ).all()
-            targets = [c.phone_e164 for c in caregivers if c.phone_e164]
-            if row.emergency_contact_phone:
-                targets.append(row.emergency_contact_phone)
-            targets = list(dict.fromkeys(targets))
+            with SessionLocal() as db:
+                row = db.get(EmergencyAlert, emergency_id)
+                now_dt, _ = get_india_now(sync_google=False)
+                if not row or row.status != "ACTIVE" or _is_expired(row.expires_at, now_dt):
+                    return
+                notif = _parse_json_dict(row.notification_status)
+                if (row.escalation_stage or 1) >= stage or notif_key in notif:
+                    continue
 
-            if row.is_simulation:
-                logs.append(
-                    f"[{ts_str}] Stage 3 (60s) [Simulation]: Fallback SMS & voice call preview only — no real SMS/calls sent."
-                )
-                notif["stage3_fallback"] = "simulation"
-            else:
-                twilio_logs, tw_status = await _send_twilio_alerts(
-                    targets, row.elderly_person_name, row.reason, row.maps_url
-                )
-                logs.extend(f"[{ts_str}] {entry}" for entry in twilio_logs)
-                notif["stage3_fallback"] = tw_status
+                logs = _parse_log(row.escalation_log)
+                ts_iso = now_dt.isoformat(timespec="seconds")
+                ts_str = now_dt.strftime("%I:%M:%S %p IST")
 
-                settings = get_settings()
-                if settings.sos_webhook_configured:
-                    try:
-                        async with httpx.AsyncClient(timeout=8.0) as client:
-                            wh = await client.post(
-                                settings.sos_webhook_url.strip(),
-                                json={
-                                    "emergency_id": row.id,
-                                    "household_id": row.household_id,
-                                    "elder_name": row.elderly_person_name,
-                                    "reason": row.reason,
-                                    "maps_url": row.maps_url,
-                                    "stage": 3,
-                                },
-                            )
-                            logs.append(f"[{ts_str}] Stage 3 Webhook HTTP {wh.status_code}.")
-                            notif["webhook"] = f"http_{wh.status_code}"
-                    except Exception as exc:
-                        logs.append(f"[{ts_str}] Stage 3 Webhook failed: {str(exc)[:80]}")
-                        notif["webhook"] = "failed"
+                if stage == 2:
+                    caregivers = db.scalars(
+                        select(HouseholdMember).where(
+                            HouseholdMember.household_id == row.household_id,
+                            HouseholdMember.role == "caregiver",
+                            HouseholdMember.active.is_(True),
+                        )
+                    ).all()
+                    secondary_names = ", ".join(c.name for c in caregivers[1:]) or "all backup caregivers"
+                    if row.is_simulation:
+                        logs.append(f"[{ts_str}] Stage 2 (30s) [Simulation]: Secondary alert preview for {secondary_names}.")
+                        notif[notif_key] = "simulation"
+                    else:
+                        sent, _, fcm_note = send_fcm_to_household(
+                            db,
+                            row.household_id,
+                            title=f"URGENT ESCALATION: {row.elderly_person_name}",
+                            body=f"Unacknowledged emergency ({row.reason}). Backup caregivers alerted.",
+                            data={"emergency_id": row.id, "type": row.emergency_type, "stage": "2"},
+                        )
+                        logs.append(f"[{ts_str}] Stage 2 (30s): Backup caregivers alerted ({secondary_names}); {fcm_note}")
+                        notif[notif_key] = f"sent:{sent}" if sent > 0 else "realtime_ws"
+                elif stage == 3:
+                    caregivers = db.scalars(
+                        select(HouseholdMember).where(
+                            HouseholdMember.household_id == row.household_id,
+                            HouseholdMember.active.is_(True),
+                            HouseholdMember.phone_e164.is_not(None),
+                        )
+                    ).all()
+                    targets = [c.phone_e164 for c in caregivers if c.phone_e164]
+                    if row.emergency_contact_phone:
+                        targets.append(row.emergency_contact_phone)
+                    targets = list(dict.fromkeys(targets))
+                    if row.is_simulation:
+                        logs.append(
+                            f"[{ts_str}] Stage 3 (60s) [Simulation]: Fallback SMS & voice call preview only — no real SMS/calls sent."
+                        )
+                        notif[notif_key] = "simulation"
+                    else:
+                        twilio_logs, tw_status = await _send_twilio_alerts(
+                            targets, row.elderly_person_name, row.reason, row.maps_url
+                        )
+                        logs.extend(f"[{ts_str}] {entry}" for entry in twilio_logs)
+                        notif[notif_key] = tw_status
+                        settings = get_settings()
+                        if settings.sos_webhook_configured:
+                            try:
+                                async with httpx.AsyncClient(timeout=8.0) as client:
+                                    wh = await client.post(
+                                        settings.sos_webhook_url.strip(),
+                                        json={
+                                            "emergency_id": row.id,
+                                            "household_id": row.household_id,
+                                            "elder_name": row.elderly_person_name,
+                                            "reason": row.reason,
+                                            "maps_url": row.maps_url,
+                                            "stage": 3,
+                                        },
+                                    )
+                                    logs.append(f"[{ts_str}] Stage 3 Webhook HTTP {wh.status_code}.")
+                                    notif["webhook"] = f"http_{wh.status_code}"
+                            except Exception as exc:
+                                logs.append(f"[{ts_str}] Stage 3 Webhook failed: {str(exc)[:80]}")
+                                notif["webhook"] = "failed"
+                else:
+                    if row.is_simulation:
+                        logs.append(
+                            f"[{ts_str}] Stage 4 (120s) [Simulation]: All authorized contacts escalated; direct 112 calling surfaced."
+                        )
+                        notif[notif_key] = "simulation"
+                    else:
+                        logs.append(
+                            f"[{ts_str}] Stage 4 (120s): Escalated to all remaining authorized emergency contacts; direct Call 112 action prioritized."
+                        )
+                        notif[notif_key] = "escalated"
 
-            row.escalation_stage = 3
-            row.updated_at = ts_iso
-            row.notification_status = json.dumps(notif)
-            row.escalation_log = json.dumps(logs)
-            db.commit()
-            db.refresh(row)
-            out = _serialize_emergency(row, db)
-            _sync_emergency_firestore(out)
-            await emergency_ws_manager.broadcast(
-                row.household_id, {"event": "emergency.escalated", "emergency": out.model_dump()}
-            )
-
-        await asyncio.sleep(max(1.0, STAGE_4_DELAY_SECONDS - STAGE_3_DELAY_SECONDS))
-        with SessionLocal() as db:
-            row = db.get(EmergencyAlert, emergency_id)
-            if not row or row.status != "ACTIVE":
-                return
-            logs = _parse_log(row.escalation_log)
-            notif = _parse_json_dict(row.notification_status)
-            ts, _ = get_india_now(sync_google=False)
-            ts_iso = ts.isoformat(timespec="seconds")
-            ts_str = ts.strftime("%I:%M:%S %p IST")
-            if row.is_simulation:
-                logs.append(
-                    f"[{ts_str}] Stage 4 (120s) [Simulation]: All authorized contacts escalated; direct 112 calling surfaced."
-                )
-            else:
-                logs.append(
-                    f"[{ts_str}] Stage 4 (120s): Escalated to all remaining authorized emergency contacts; direct Call 112 action prioritized."
-                )
-                notif["stage4_contacts"] = "escalated"
-            row.escalation_stage = 4
-            row.updated_at = ts_iso
-            row.notification_status = json.dumps(notif)
-            row.escalation_log = json.dumps(logs)
-            db.commit()
-            db.refresh(row)
-            out = _serialize_emergency(row, db)
-            _sync_emergency_firestore(out)
-            await emergency_ws_manager.broadcast(
-                row.household_id, {"event": "emergency.escalated", "emergency": out.model_dump()}
-            )
+                await _commit_and_broadcast_stage(db, row, stage, ts_iso, notif, logs)
     except asyncio.CancelledError:
         return
     finally:
@@ -547,10 +557,22 @@ def _cancel_escalation(emergency_id: str) -> None:
             task.cancel()
 
 def restore_active_escalations() -> None:
+    now_dt, _ = get_india_now(sync_google=False)
+    expired_updated = False
     with SessionLocal() as db:
         rows = db.scalars(select(EmergencyAlert).where(EmergencyAlert.status == "ACTIVE")).all()
         for row in rows:
-            _start_escalation(row.id)
+            if _is_expired(row.expires_at, now_dt):
+                if row.location_sharing_active or row.location_status != "STOPPED":
+                    row.location_sharing_active = False
+                    row.location_status = "STOPPED"
+                    row.updated_at = now_dt.isoformat(timespec="seconds")
+                    expired_updated = True
+                continue
+            if (row.escalation_stage or 1) < 4:
+                _start_escalation(row.id)
+        if expired_updated:
+            db.commit()
 
 def shutdown_all_escalations() -> None:
     for eid in list(_active_escalation_tasks.keys()):

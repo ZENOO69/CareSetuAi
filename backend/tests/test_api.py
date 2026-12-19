@@ -841,3 +841,161 @@ def test_api_chat_and_live_gps_emergency_endpoints(monkeypatch):
 
     get_settings.cache_clear()
 
+
+def test_chat_get_status_endpoint():
+    res = client.get("/api/chat")
+    assert res.status_code == 200
+    body = res.json()
+    assert body["status"] == "online"
+    assert body["endpoint"] == "/api/chat"
+
+
+def test_database_url_normalization_and_ssl():
+    from app.core.config import is_remote_postgres_url, normalize_database_url
+    from app.db.session import build_engine
+
+    pg_internal = normalize_database_url("postgres://u:p@dpg-demo-a/eldercare")
+    assert pg_internal == "postgresql+psycopg://u:p@dpg-demo-a/eldercare"
+    assert normalize_database_url("postgresql://u:p@localhost:5432/db") == "postgresql+psycopg://u:p@localhost:5432/db"
+    assert normalize_database_url("") == "sqlite:///./caresetu.db"
+
+    assert is_remote_postgres_url(pg_internal) is True
+    assert is_remote_postgres_url("postgresql+psycopg://u:p@localhost:5432/db") is False
+    assert is_remote_postgres_url("sqlite:///./caresetu.db") is False
+
+    pg_engine = build_engine("postgres://u:p@dpg-demo-a.singapore-postgres.render.com/eldercare")
+    try:
+        assert pg_engine.dialect.name == "postgresql"
+        assert pg_engine.dialect.driver == "psycopg"
+    finally:
+        pg_engine.dispose()
+
+
+def test_production_security_guards_and_passcode(monkeypatch):
+    from app.core.config import get_settings
+
+    monkeypatch.setenv("APP_ENV", "production")
+    monkeypatch.setenv("CARE_ENCRYPTION_KEY", os.environ["CARE_ENCRYPTION_KEY"])
+    monkeypatch.setenv("CARETAKER_ACCESS_CODE", "care2026")
+    monkeypatch.setenv("ALLOWED_ORIGINS", "https://elder-care-ai-web.onrender.com")
+    get_settings.cache_clear()
+    try:
+        settings = get_settings()
+        assert settings.is_development is False
+        assert settings.allow_demo_auth is False
+        with pytest.raises(RuntimeError, match="CARETAKER_ACCESS_CODE"):
+            settings.validate_startup()
+
+        demo_blocked = client.get("/api/v1/households/home-1/today", headers={"X-Demo-Actor": "mem-1"})
+        assert demo_blocked.status_code == 401
+
+        unlock_blocked = client.post(
+            "/api/v1/households/home-1/caretaker-unlock",
+            json={"passcode": "care2026"},
+        )
+        assert unlock_blocked.status_code == 503
+
+        monkeypatch.setenv("CARETAKER_ACCESS_CODE", "ProdSecret99!")
+        get_settings.cache_clear()
+        settings_ok = get_settings()
+        settings_ok.validate_startup()
+
+        unlock_ok = client.post(
+            "/api/v1/households/home-1/caretaker-unlock",
+            json={"passcode": "ProdSecret99!"},
+        )
+        assert unlock_ok.status_code == 200
+        assert unlock_ok.json()["unlocked"] is True
+    finally:
+        get_settings.cache_clear()
+
+
+def test_restore_active_escalations_recovery_skips_expired_and_restarts_pending(monkeypatch):
+    from datetime import timedelta
+    from app.db.models import EmergencyAlert
+    from app.services import emergency_service
+    from app.services.time_service import get_india_now
+
+    now_dt, _ = get_india_now(sync_google=False)
+    expired_id = "emg-expired-001"
+    active_id = "emg-active-002"
+
+    with SessionLocal() as db:
+        db.add(
+            EmergencyAlert(
+                id=expired_id,
+                household_id="home-1",
+                elderly_person_id="mem-3",
+                elderly_person_name="Dadaji",
+                triggered_by_id="mem-3",
+                triggered_by_name="Dadaji",
+                emergency_type="manual_sos",
+                severity="critical",
+                is_simulation=False,
+                reason="Old incident",
+                location_label="Mumbai",
+                location_status="LIVE",
+                location_sharing_active=True,
+                status="ACTIVE",
+                escalation_stage=2,
+                escalation_log="[]",
+                notification_status="{}",
+                assigned_caregivers="[]",
+                expires_at=(now_dt - timedelta(minutes=10)).isoformat(timespec="seconds"),
+                updated_at=now_dt.isoformat(timespec="seconds"),
+                sha256_hash="0" * 64,
+                created_at=(now_dt - timedelta(hours=5)).isoformat(timespec="seconds"),
+            )
+        )
+        db.add(
+            EmergencyAlert(
+                id=active_id,
+                household_id="home-1",
+                elderly_person_id="mem-3",
+                elderly_person_name="Dadaji",
+                triggered_by_id="mem-3",
+                triggered_by_name="Dadaji",
+                emergency_type="manual_sos",
+                severity="critical",
+                is_simulation=False,
+                reason="Active incident",
+                location_label="Mumbai",
+                location_status="FETCHING",
+                location_sharing_active=True,
+                status="ACTIVE",
+                escalation_stage=2,
+                escalation_log="[]",
+                notification_status="{}",
+                assigned_caregivers="[]",
+                expires_at=(now_dt + timedelta(hours=3)).isoformat(timespec="seconds"),
+                updated_at=now_dt.isoformat(timespec="seconds"),
+                sha256_hash="1" * 64,
+                created_at=(now_dt - timedelta(seconds=40)).isoformat(timespec="seconds"),
+            )
+        )
+        db.commit()
+
+    spawned: list[str] = []
+    monkeypatch.setattr(emergency_service, "_start_escalation", lambda eid: spawned.append(eid))
+    emergency_service.restore_active_escalations()
+
+    assert spawned == [active_id]
+    with SessionLocal() as db:
+        exp_row = db.get(EmergencyAlert, expired_id)
+        assert exp_row is not None
+        assert exp_row.location_sharing_active is False
+        assert exp_row.location_status == "STOPPED"
+
+    assert emergency_service._remaining_delay_seconds(
+        (now_dt - timedelta(seconds=40)).isoformat(timespec="seconds"),
+        30.0,
+        now_dt,
+    ) == 0.0
+    rem = emergency_service._remaining_delay_seconds(
+        (now_dt - timedelta(seconds=40)).isoformat(timespec="seconds"),
+        60.0,
+        now_dt,
+    )
+    assert 18.0 <= rem <= 22.0
+
+

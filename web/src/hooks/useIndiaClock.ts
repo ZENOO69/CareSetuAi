@@ -1,7 +1,12 @@
 import * as React from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { fetchMumbaiTime, getEmergencyWebSocketUrl, listEmergencies } from '@/api/client';
-import { DEFAULT_HOUSEHOLD_ID, useActorScope } from '@/features/tasks/useTodayPlan';
+import {
+  DEFAULT_HOUSEHOLD_ID,
+  useActiveHouseholdId,
+  useActorScope,
+  useCanQueryHousehold,
+} from '@/features/tasks/useTodayPlan';
 import {
   subscribeFirestoreEmergencies,
   subscribeFirestoreSchedule,
@@ -128,6 +133,8 @@ export function useIndiaClockEffect(): void {
 }
 
 export function useEmergencyRealtimeEffect(householdId: string = DEFAULT_HOUSEHOLD_ID): void {
+  const activeHouseholdId = useActiveHouseholdId(householdId);
+  const canQuery = useCanQueryHousehold();
   const consumerMode = useUIStore((s) => s.consumerMode);
   const caretakerToken = useUIStore((s) => s.caretakerToken);
   const actorScope = useActorScope();
@@ -139,7 +146,7 @@ export function useEmergencyRealtimeEffect(householdId: string = DEFAULT_HOUSEHO
 
   React.useEffect(() => {
     if (import.meta.env.MODE === 'test') return;
-    if (consumerMode && !caretakerToken) {
+    if (!canQuery || (consumerMode && !caretakerToken)) {
       setEmergencies([]);
       setWsConnected(false);
       return;
@@ -152,7 +159,7 @@ export function useEmergencyRealtimeEffect(householdId: string = DEFAULT_HOUSEHO
 
     const hydrate = async () => {
       try {
-        const items = await listEmergencies(householdId);
+        const items = await listEmergencies(activeHouseholdId);
         if (!cancelled) {
           setEmergencies(items);
         }
@@ -165,7 +172,7 @@ export function useEmergencyRealtimeEffect(householdId: string = DEFAULT_HOUSEHO
     const connectWs = () => {
       if (cancelled) return;
       try {
-        const url = getEmergencyWebSocketUrl(householdId);
+        const url = getEmergencyWebSocketUrl(activeHouseholdId);
         const currentSocket = new WebSocket(url);
         socket = currentSocket;
 
@@ -194,10 +201,10 @@ export function useEmergencyRealtimeEffect(householdId: string = DEFAULT_HOUSEHO
             if (msg.event === 'snapshot' && Array.isArray(msg.emergencies)) {
               setEmergencies(msg.emergencies);
             } else if (msg.event === 'schedule.updated') {
-              void queryClient.invalidateQueries({ queryKey: ['household', householdId] });
+              void queryClient.invalidateQueries({ queryKey: ['household', activeHouseholdId] });
             } else if (msg.emergency) {
               upsertEmergency(msg.emergency);
-              void queryClient.invalidateQueries({ queryKey: ['household', householdId, 'emergencies'] });
+              void queryClient.invalidateQueries({ queryKey: ['household', activeHouseholdId, 'emergencies'] });
             }
           } catch {
             return;
@@ -225,15 +232,15 @@ export function useEmergencyRealtimeEffect(householdId: string = DEFAULT_HOUSEHO
 
     const connectTimer = window.setTimeout(connectWs, 60);
 
-    const unsubFirestore = subscribeFirestoreEmergencies(householdId, (items) => {
+    const unsubFirestore = subscribeFirestoreEmergencies(activeHouseholdId, (items) => {
       if (!cancelled) {
         items.forEach(upsertEmergency);
       }
     });
 
-    const unsubSchedule = subscribeFirestoreSchedule(householdId, () => {
+    const unsubSchedule = subscribeFirestoreSchedule(activeHouseholdId, () => {
       if (!cancelled) {
-        void queryClient.invalidateQueries({ queryKey: ['household', householdId] });
+        void queryClient.invalidateQueries({ queryKey: ['household', activeHouseholdId] });
       }
     });
 
@@ -262,11 +269,12 @@ export function useEmergencyRealtimeEffect(householdId: string = DEFAULT_HOUSEHO
       unsubPush?.();
     };
   }, [
+    activeHouseholdId,
     actorScope,
     addToast,
+    canQuery,
     caretakerToken,
     consumerMode,
-    householdId,
     queryClient,
     setEmergencies,
     setWsConnected,
