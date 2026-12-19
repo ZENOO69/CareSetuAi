@@ -11,7 +11,7 @@
     "test": "vitest",
     "test:run": "vitest run",
     "test:e2e": "playwright test",
-    "api:gen": "openapi-typescript ../ElderCare/contract/openapi.draft.json -o src/api/schema.d.ts",
+    "api:gen": "openapi-typescript ../backend/openapi.json -o src/api/schema.d.ts",
     "preview": "vite preview"
   },
   "dependencies": {

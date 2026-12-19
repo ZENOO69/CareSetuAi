@@ -1,6 +1,20 @@
 import createClient from 'openapi-fetch';
 import type { paths } from '@/api/schema';
-import type { Change, DayPlan, Offer, Reply, Task } from '@/types/domain';
+import type {
+  Change,
+  CreateTaskRequest,
+  DayPlan,
+  InviteCaregiverRequest,
+  MemberDetail,
+  Offer,
+  RecordBookResponse,
+  Reply,
+  SosAlertOut,
+  SosTriggerRequest,
+  Task,
+  WellnessCreateRequest,
+  WellnessEntryOut,
+} from '@/types/domain';
 import { getFirebaseIdToken } from '@/services/firebase/auth';
 import { useUIStore } from '@/stores/uiStore';
 
@@ -46,8 +60,7 @@ apiClient.use({
       request.headers.set('Authorization', `Bearer ${token}`);
     }
     if (import.meta.env.DEV) {
-      const actorId = useUIStore.getState().demoActorId;
-      request.headers.set('X-Demo-Actor', actorId);
+      request.headers.set('X-Demo-Actor', useUIStore.getState().demoActorId);
     }
     return request;
   },
@@ -79,9 +92,7 @@ async function withTimeoutSignal<T>(
   let timer: ReturnType<typeof window.setTimeout> | undefined;
   const timeoutPromise = new Promise<never>((_, reject) => {
     timer = window.setTimeout(() => {
-      if (canAttachSignal) {
-        controller.abort('timeout');
-      }
+      if (canAttachSignal) controller.abort('timeout');
       reject(
         new ApiError({
           status: 408,
@@ -105,9 +116,7 @@ async function withTimeoutSignal<T>(
     }
     return data;
   } catch (err) {
-    if (err instanceof ApiError) {
-      throw err;
-    }
+    if (err instanceof ApiError) throw err;
     if (err instanceof DOMException && err.name === 'AbortError') {
       throw new ApiError({
         status: 408,
@@ -121,9 +130,7 @@ async function withTimeoutSignal<T>(
       isNetworkError: true,
     });
   } finally {
-    if (timer !== undefined) {
-      window.clearTimeout(timer);
-    }
+    if (timer !== undefined) window.clearTimeout(timer);
   }
 }
 
@@ -131,6 +138,16 @@ export function fetchToday(householdId: string): Promise<DayPlan> {
   return withTimeoutSignal((signal) =>
     apiClient.GET('/api/v1/households/{household_id}/today', {
       params: { path: { household_id: householdId } },
+      signal,
+    }),
+  );
+}
+
+export function createTask(householdId: string, body: CreateTaskRequest): Promise<Task> {
+  return withTimeoutSignal((signal) =>
+    apiClient.POST('/api/v1/households/{household_id}/tasks', {
+      params: { path: { household_id: householdId } },
+      body,
       signal,
     }),
   );
@@ -172,6 +189,90 @@ export function completeTaskById(
   return withTimeoutSignal((signal) =>
     apiClient.POST('/api/v1/households/{household_id}/tasks/{task_id}/complete', {
       params: { path: { household_id: householdId, task_id: taskId } },
+      body,
+      signal,
+    }),
+  );
+}
+
+export function listMembers(householdId: string): Promise<MemberDetail[]> {
+  return withTimeoutSignal((signal) =>
+    apiClient.GET('/api/v1/households/{household_id}/members', {
+      params: { path: { household_id: householdId } },
+      signal,
+    }),
+  );
+}
+
+export function inviteCaregiver(
+  householdId: string,
+  body: InviteCaregiverRequest,
+): Promise<MemberDetail> {
+  return withTimeoutSignal((signal) =>
+    apiClient.POST('/api/v1/households/{household_id}/members', {
+      params: { path: { household_id: householdId } },
+      body,
+      signal,
+    }),
+  );
+}
+
+export function revokeMemberAccess(householdId: string, memberId: string): Promise<MemberDetail> {
+  return withTimeoutSignal((signal) =>
+    apiClient.POST('/api/v1/households/{household_id}/members/{member_id}/revoke', {
+      params: { path: { household_id: householdId, member_id: memberId } },
+      signal,
+    }),
+  );
+}
+
+export function listWellnessEntries(householdId: string): Promise<WellnessEntryOut[]> {
+  return withTimeoutSignal((signal) =>
+    apiClient.GET('/api/v1/households/{household_id}/wellness', {
+      params: { path: { household_id: householdId } },
+      signal,
+    }),
+  );
+}
+
+export function addWellnessEntry(
+  householdId: string,
+  body: WellnessCreateRequest,
+): Promise<WellnessEntryOut> {
+  return withTimeoutSignal((signal) =>
+    apiClient.POST('/api/v1/households/{household_id}/wellness', {
+      params: { path: { household_id: householdId } },
+      body,
+      signal,
+    }),
+  );
+}
+
+export function getRecordBook(householdId: string): Promise<RecordBookResponse> {
+  return withTimeoutSignal((signal) =>
+    apiClient.GET('/api/v1/households/{household_id}/history', {
+      params: { path: { household_id: householdId } },
+      signal,
+    }),
+  );
+}
+
+export function listSosAlerts(householdId: string): Promise<SosAlertOut[]> {
+  return withTimeoutSignal((signal) =>
+    apiClient.GET('/api/v1/households/{household_id}/sos', {
+      params: { path: { household_id: householdId } },
+      signal,
+    }),
+  );
+}
+
+export function triggerSosAlert(
+  householdId: string,
+  body: SosTriggerRequest,
+): Promise<SosAlertOut> {
+  return withTimeoutSignal((signal) =>
+    apiClient.POST('/api/v1/households/{household_id}/sos', {
+      params: { path: { household_id: householdId } },
       body,
       signal,
     }),

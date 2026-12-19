@@ -1,14 +1,31 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ApiError,
+  addWellnessEntry,
   completeTaskById,
+  createTask,
   fetchToday,
+  getRecordBook,
+  inviteCaregiver,
+  listMembers,
+  listSosAlerts,
+  listWellnessEntries,
   requestTaskHandover,
   respondToHandoverRequest,
+  revokeMemberAccess,
+  triggerSosAlert,
 } from '@/api/client';
 import { useAuth } from '@/features/auth/useAuth';
 import { useUIStore } from '@/stores/uiStore';
-import type { Change, Offer, Reply } from '@/types/domain';
+import type {
+  Change,
+  CreateTaskRequest,
+  InviteCaregiverRequest,
+  Offer,
+  Reply,
+  SosTriggerRequest,
+  WellnessCreateRequest,
+} from '@/types/domain';
 
 export const DEFAULT_HOUSEHOLD_ID = 'home-1';
 
@@ -19,15 +36,19 @@ export function todayQueryKey(householdId: string, actorScope: string) {
 export function useActorScope(): string {
   const { user } = useAuth();
   const demoActorId = useUIStore((s) => s.demoActorId);
-  if (user?.uid) {
-    return user.uid;
-  }
+  if (user?.uid) return user.uid;
   return import.meta.env.DEV ? demoActorId : 'anonymous';
 }
 
+const DEFAULT_RETRY = (failureCount: number, error: unknown) => {
+  if (error instanceof ApiError && [401, 403, 404, 409].includes(error.status)) {
+    return false;
+  }
+  return failureCount < 1;
+};
+
 export function useTodayPlan(householdId: string = DEFAULT_HOUSEHOLD_ID) {
   const actorScope = useActorScope();
-
   return useQuery({
     queryKey: todayQueryKey(householdId, actorScope),
     queryFn: () => fetchToday(householdId),
@@ -35,20 +56,49 @@ export function useTodayPlan(householdId: string = DEFAULT_HOUSEHOLD_ID) {
     refetchOnReconnect: true,
     refetchInterval: 30_000,
     refetchIntervalInBackground: false,
-    retry: (failureCount, error) => {
-      if (error instanceof ApiError && [401, 403, 404, 409].includes(error.status)) {
-        return false;
-      }
-      return failureCount < 1;
-    },
+    retry: DEFAULT_RETRY,
+  });
+}
+
+export function useMembers(householdId: string = DEFAULT_HOUSEHOLD_ID) {
+  const actorScope = useActorScope();
+  return useQuery({
+    queryKey: ['household', householdId, 'members', actorScope],
+    queryFn: () => listMembers(householdId),
+    retry: DEFAULT_RETRY,
+  });
+}
+
+export function useWellnessEntries(householdId: string = DEFAULT_HOUSEHOLD_ID) {
+  const actorScope = useActorScope();
+  return useQuery({
+    queryKey: ['household', householdId, 'wellness', actorScope],
+    queryFn: () => listWellnessEntries(householdId),
+    retry: DEFAULT_RETRY,
+  });
+}
+
+export function useRecordBook(householdId: string = DEFAULT_HOUSEHOLD_ID) {
+  const actorScope = useActorScope();
+  return useQuery({
+    queryKey: ['household', householdId, 'history', actorScope],
+    queryFn: () => getRecordBook(householdId),
+    retry: DEFAULT_RETRY,
+  });
+}
+
+export function useSosAlerts(householdId: string = DEFAULT_HOUSEHOLD_ID) {
+  const actorScope = useActorScope();
+  return useQuery({
+    queryKey: ['household', householdId, 'sos', actorScope],
+    queryFn: () => listSosAlerts(householdId),
+    retry: DEFAULT_RETRY,
   });
 }
 
 export function useTaskMutations(householdId: string = DEFAULT_HOUSEHOLD_ID) {
   const queryClient = useQueryClient();
-  const actorScope = useActorScope();
   const addToast = useUIStore((s) => s.addToast);
-  const queryKey = todayQueryKey(householdId, actorScope);
 
   const invalidateHousehold = () =>
     queryClient.invalidateQueries({ queryKey: ['household', householdId] });
@@ -71,19 +121,29 @@ export function useTaskMutations(householdId: string = DEFAULT_HOUSEHOLD_ID) {
           ? error.message
           : 'Could not save changes.';
 
-    addToast({
-      title: fallbackTitle,
-      description: message,
-      variant: 'error',
-    });
+    addToast({ title: fallbackTitle, description: message, variant: 'error' });
   };
+
+  const createTaskMutation = useMutation({
+    mutationFn: (body: CreateTaskRequest) => createTask(householdId, body),
+    retry: false,
+    onSuccess: async (task) => {
+      await invalidateHousehold();
+      addToast({
+        title: 'Task scheduled',
+        description: `"${task.title}" assigned to ${task.owner.name}.`,
+        variant: 'success',
+      });
+    },
+    onError: (err) => handleWriteError(err, 'Could not schedule task'),
+  });
 
   const requestHandover = useMutation({
     mutationFn: ({ taskId, body }: { taskId: string; body: Offer }) =>
       requestTaskHandover(householdId, taskId, body),
     retry: false,
     onSuccess: async (updatedTask) => {
-      await queryClient.invalidateQueries({ queryKey });
+      await invalidateHousehold();
       addToast({
         title: 'Handover requested',
         description: `${updatedTask.title} offered to ${updatedTask.pending_handover?.recipient.name ?? 'caregiver'}. You remain responsible until they accept.`,
@@ -98,7 +158,7 @@ export function useTaskMutations(householdId: string = DEFAULT_HOUSEHOLD_ID) {
       respondToHandoverRequest(householdId, handoverId, body),
     retry: false,
     onSuccess: async (updatedTask, variables) => {
-      await queryClient.invalidateQueries({ queryKey });
+      await invalidateHousehold();
       const accepted = variables.body.decision === 'accept';
       addToast({
         title: accepted ? 'Handover accepted' : 'Handover declined',
@@ -116,7 +176,7 @@ export function useTaskMutations(householdId: string = DEFAULT_HOUSEHOLD_ID) {
       completeTaskById(householdId, taskId, body),
     retry: false,
     onSuccess: async (updatedTask) => {
-      await queryClient.invalidateQueries({ queryKey });
+      await invalidateHousehold();
       addToast({
         title: 'Task completed',
         description: `"${updatedTask.title}" marked done by ${updatedTask.owner.name}.`,
@@ -126,10 +186,71 @@ export function useTaskMutations(householdId: string = DEFAULT_HOUSEHOLD_ID) {
     onError: (err) => handleWriteError(err, 'Could not complete task'),
   });
 
+  const inviteMember = useMutation({
+    mutationFn: (body: InviteCaregiverRequest) => inviteCaregiver(householdId, body),
+    retry: false,
+    onSuccess: async (member) => {
+      await invalidateHousehold();
+      addToast({
+        title: 'Caregiver invited',
+        description: `${member.name} added to your household care circle.`,
+        variant: 'success',
+      });
+    },
+    onError: (err) => handleWriteError(err, 'Could not invite caregiver'),
+  });
+
+  const revokeMember = useMutation({
+    mutationFn: (memberId: string) => revokeMemberAccess(householdId, memberId),
+    retry: false,
+    onSuccess: async (member) => {
+      await invalidateHousehold();
+      addToast({
+        title: 'Access revoked',
+        description: `${member.name} can no longer view household care records.`,
+        variant: 'info',
+      });
+    },
+    onError: (err) => handleWriteError(err, 'Could not revoke access'),
+  });
+
+  const addWellness = useMutation({
+    mutationFn: (body: WellnessCreateRequest) => addWellnessEntry(householdId, body),
+    retry: false,
+    onSuccess: async () => {
+      await invalidateHousehold();
+      addToast({
+        title: 'Wellness diary updated',
+        description: 'Note encrypted and hashed in the household record book.',
+        variant: 'success',
+      });
+    },
+    onError: (err) => handleWriteError(err, 'Could not save wellness entry'),
+  });
+
+  const triggerSos = useMutation({
+    mutationFn: (body: SosTriggerRequest) => triggerSosAlert(householdId, body),
+    retry: false,
+    onSuccess: async (alert) => {
+      await invalidateHousehold();
+      addToast({
+        title: 'SOS alert logged',
+        description: `Status: ${alert.delivery_status}`,
+        variant: 'warning',
+      });
+    },
+    onError: (err) => handleWriteError(err, 'Could not send SOS alert'),
+  });
+
   return {
+    createTaskMutation,
     requestHandover,
     respondHandover,
     completeTask,
+    inviteMember,
+    revokeMember,
+    addWellness,
+    triggerSos,
     invalidateHousehold,
   };
 }

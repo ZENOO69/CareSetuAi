@@ -116,20 +116,25 @@ export function LandingPage() {
           <CardHeader>
             <CardTitle id="roadmap-heading" className="flex items-center gap-2">
               <ShieldAlert className="h-5 w-5 text-[var(--accent-warm)]" aria-hidden="true" />
-              <span>Phase 2 Platform Roadmap</span>
+              <span>Full Household Care &amp; Safety Suite</span>
             </CardTitle>
             <CardDescription>
-              Phase 1 delivers the web foundation, OpenAPI typed client, MSW handover workflow, and
-              older-adult accessibility. FastAPI backend, encrypted SHA-256 record book, wellness
-              diary, live feed, and SMS SOS escalation follow in Phase 2.
+              Schedule routines and appointments, track encrypted SHA-256 wellness logs, and trigger
+              one-tap SOS escalation backed by the FastAPI service.
             </CardDescription>
           </CardHeader>
           <CardContent className="flex flex-wrap gap-3">
             <Button asChild variant="outline">
-              <Link to="/family">Explore Family &amp; Safety Hub</Link>
+              <Link to="/schedule">Open Schedule</Link>
             </Button>
             <Button asChild variant="outline">
-              <Link to="/showcase">View UI Component Showcase</Link>
+              <Link to="/wellness">Wellness Diary &amp; Live Feed</Link>
+            </Button>
+            <Button asChild variant="outline">
+              <Link to="/family">Family Care Circle &amp; SOS</Link>
+            </Button>
+            <Button asChild variant="outline">
+              <Link to="/history">Encrypted Record Book</Link>
             </Button>
           </CardContent>
         </Card>

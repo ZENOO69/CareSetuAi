@@ -1,10 +1,13 @@
 import * as React from 'react';
 import {
   ArrowRightLeft,
+  BookHeart,
+  Calendar,
   CalendarCheck2,
   HeartHandshake,
   Home,
   LayoutGrid,
+  Lock,
   LogIn,
   Menu,
   Settings,
@@ -30,9 +33,12 @@ interface NavItem {
 const CAREGIVER_NAV: NavItem[] = [
   { to: '/', label: 'Home', icon: Home },
   { to: '/today', label: 'Today', icon: CalendarCheck2 },
+  { to: '/schedule', label: 'Schedule', icon: Calendar },
   { to: '/handovers', label: 'Handovers', icon: ArrowRightLeft },
-  { to: '/my-day', label: 'My Day (Elder)', icon: UserRoundCheck },
+  { to: '/wellness', label: 'Wellness', icon: BookHeart },
+  { to: '/my-day', label: 'My Day', icon: UserRoundCheck },
   { to: '/family', label: 'Family', icon: Users },
+  { to: '/history', label: 'Record Book', icon: Lock },
   { to: '/showcase', label: 'UI Kit', icon: LayoutGrid },
   { to: '/settings', label: 'Settings', icon: Settings },
 ];
@@ -66,7 +72,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
           </Link>
 
           {!isElderRoute && (
-            <nav aria-label="Main navigation" className="hidden items-center gap-1 lg:flex">
+            <nav aria-label="Main navigation" className="hidden items-center gap-0.5 xl:flex">
               {CAREGIVER_NAV.map((item) => {
                 const Icon = item.icon;
                 return (
@@ -122,7 +128,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
             {!isElderRoute && (
               <button
                 type="button"
-                className="inline-flex h-11 w-11 items-center justify-center rounded-[var(--radius-md)] border border-[var(--border-subtle)] text-[var(--text-primary)] lg:hidden cursor-pointer"
+                className="inline-flex h-11 w-11 items-center justify-center rounded-[var(--radius-md)] border border-[var(--border-subtle)] text-[var(--text-primary)] xl:hidden cursor-pointer"
                 aria-label={mobileOpen ? 'Close navigation menu' : 'Open navigation menu'}
                 aria-expanded={mobileOpen}
                 onClick={() => setMobileOpen((prev) => !prev)}
@@ -136,7 +142,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
         {!isElderRoute && mobileOpen && (
           <nav
             aria-label="Mobile navigation"
-            className="border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-3 lg:hidden"
+            className="border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-3 xl:hidden"
           >
             <div className="flex flex-col gap-1">
               {CAREGIVER_NAV.map((item) => {

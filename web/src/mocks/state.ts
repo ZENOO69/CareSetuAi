@@ -1,4 +1,14 @@
-import type { DayPlan, DemoActor, DemoActorId, Member, Task } from '@/types/domain';
+import type {
+  DayPlan,
+  DemoActor,
+  DemoActorId,
+  Member,
+  MemberDetail,
+  RecordBookItemOut,
+  SosAlertOut,
+  Task,
+  WellnessEntryOut,
+} from '@/types/domain';
 
 export const DEMO_HOUSEHOLD_ID = 'home-1';
 export const DEMO_LOCAL_DATE = '2027-01-10';
@@ -27,69 +37,90 @@ export interface DemoHistoryEntry {
 
 interface DemoDbState {
   items: Task[];
+  members: MemberDetail[];
+  wellness: WellnessEntryOut[];
+  recordBook: RecordBookItemOut[];
+  sosAlerts: SosAlertOut[];
   nextRequestNum: number;
   history: DemoHistoryEntry[];
   delayMs: number;
 }
 
-function createInitialTasks(): Task[] {
-  return [
-    {
-      id: 'task-1',
-      title: 'Prepare breakfast',
-      kind: 'routine',
-      due_at: '2027-01-10T08:30:00+05:30',
-      owner: { id: 'mem-1', name: 'Asha' },
-      status: 'done',
-      version: 2,
-      pending_handover: null,
-      completed_at: '2027-01-10T08:40:00+05:30',
-    },
-    {
-      id: 'task-2',
-      title: 'Pick up groceries',
-      kind: 'household',
-      due_at: '2027-01-10T17:00:00+05:30',
-      owner: { id: 'mem-1', name: 'Asha' },
-      status: 'open',
-      version: 1,
-      pending_handover: null,
-      completed_at: null,
-    },
-    {
-      id: 'task-3',
-      title: 'Accompany Meera to her appointment',
-      kind: 'appointment',
-      due_at: '2027-01-10T18:00:00+05:30',
-      owner: { id: 'mem-2', name: 'Ravi' },
-      status: 'open',
-      version: 1,
-      pending_handover: null,
-      completed_at: null,
-    },
-  ];
+function pseudoSha256(seed: string): string {
+  let acc = 2166136261;
+  for (let i = 0; i < seed.length; i += 1) {
+    acc ^= seed.charCodeAt(i);
+    acc = Math.imul(acc, 16777619);
+  }
+  return (Math.abs(acc).toString(16).padStart(8, '0')).repeat(8).slice(0, 64);
 }
 
-let db: DemoDbState = {
-  items: createInitialTasks(),
-  nextRequestNum: 1,
-  history: [
-    {
-      id: 'hist-1',
-      taskId: 'task-1',
-      taskTitle: 'Prepare breakfast',
-      summary: 'Marked done by Asha',
-      actorName: 'Asha',
-      at: '2027-01-10T08:40:00+05:30',
-      version: 2,
-    },
-  ],
-  delayMs: 0,
-};
-
-export function resetDemoDb(): void {
-  db = {
-    items: createInitialTasks(),
+function createInitialState(): DemoDbState {
+  const genesisHash = pseudoSha256('GENESIS|task.completed|mem-1');
+  return {
+    items: [
+      {
+        id: 'task-1',
+        title: 'Prepare breakfast',
+        kind: 'routine',
+        due_at: '2027-01-10T08:30:00+05:30',
+        owner: { id: 'mem-1', name: 'Asha' },
+        status: 'done',
+        version: 2,
+        pending_handover: null,
+        completed_at: '2027-01-10T08:40:00+05:30',
+      },
+      {
+        id: 'task-2',
+        title: 'Pick up groceries',
+        kind: 'household',
+        due_at: '2027-01-10T17:00:00+05:30',
+        owner: { id: 'mem-1', name: 'Asha' },
+        status: 'open',
+        version: 1,
+        pending_handover: null,
+        completed_at: null,
+      },
+      {
+        id: 'task-3',
+        title: 'Accompany Meera to her appointment',
+        kind: 'appointment',
+        due_at: '2027-01-10T18:00:00+05:30',
+        owner: { id: 'mem-2', name: 'Ravi' },
+        status: 'open',
+        version: 1,
+        pending_handover: null,
+        completed_at: null,
+      },
+    ],
+    members: [
+      { id: 'mem-1', name: 'Asha', role: 'caregiver', phone_e164: '+919800000001', active: true },
+      { id: 'mem-2', name: 'Ravi', role: 'caregiver', phone_e164: '+919800000002', active: true },
+      { id: 'mem-3', name: 'Meera', role: 'older_adult', phone_e164: '+919800000003', active: true },
+    ],
+    wellness: [
+      {
+        id: 'well-1',
+        author: { id: 'mem-1', name: 'Asha' },
+        mood: 'calm',
+        note: 'Morning tea and blood pressure check completed calmly.',
+        sha256_hash: pseudoSha256('well-1'),
+        recorded_at: '2027-01-10T09:00:00+05:30',
+      },
+    ],
+    recordBook: [
+      {
+        id: 'rec-1',
+        seq: 1,
+        event_type: 'task.completed',
+        actor_name: 'Asha',
+        summary: "'Prepare breakfast' marked done by Asha",
+        prev_hash: 'GENESIS',
+        entry_hash: genesisHash,
+        created_at: '2027-01-10T08:40:00+05:30',
+      },
+    ],
+    sosAlerts: [],
     nextRequestNum: 1,
     history: [
       {
@@ -106,6 +137,12 @@ export function resetDemoDb(): void {
   };
 }
 
+let db: DemoDbState = createInitialState();
+
+export function resetDemoDb(): void {
+  db = createInitialState();
+}
+
 export function setDemoNetworkDelay(delayMs: number): void {
   db.delayMs = delayMs;
 }
@@ -116,6 +153,23 @@ export function getDemoNetworkDelay(): number {
 
 export function getDemoHistory(): DemoHistoryEntry[] {
   return [...db.history];
+}
+
+export function appendDemoRecordBook(event_type: string, actor_name: string, summary: string, created_at: string): void {
+  const prev = db.recordBook[0];
+  const seq = prev ? prev.seq + 1 : 1;
+  const prev_hash = prev ? prev.entry_hash : 'GENESIS';
+  const entry_hash = pseudoSha256(`${prev_hash}|${event_type}|${summary}|${seq}`);
+  db.recordBook.unshift({
+    id: `rec-${seq}`,
+    seq,
+    event_type,
+    actor_name,
+    summary,
+    prev_hash,
+    entry_hash,
+    created_at,
+  });
 }
 
 export function getDemoDayPlan(actorId: DemoActorId): DayPlan {
@@ -134,6 +188,12 @@ export function getDemoTasks(): Task[] {
   return db.items;
 }
 
+export function addDemoTask(task: Task, actorName: string): Task {
+  db.items.push(structuredClone(task));
+  appendDemoRecordBook('task.created', actorName, `Scheduled '${task.title}' assigned to ${task.owner.name}`, task.due_at);
+  return structuredClone(task);
+}
+
 export function updateDemoTask(updated: Task, historyEntry?: Omit<DemoHistoryEntry, 'id'>): Task {
   const index = db.items.findIndex((t) => t.id === updated.id);
   if (index >= 0) {
@@ -144,8 +204,81 @@ export function updateDemoTask(updated: Task, historyEntry?: Omit<DemoHistoryEnt
       id: `hist-${Date.now()}-${db.history.length + 1}`,
       ...historyEntry,
     });
+    appendDemoRecordBook('task.updated', historyEntry.actorName, historyEntry.summary, historyEntry.at);
   }
   return structuredClone(updated);
+}
+
+export function getDemoMembers(): MemberDetail[] {
+  return structuredClone(db.members);
+}
+
+export function addDemoMember(name: string, phone_e164: string | null, actorName: string): MemberDetail {
+  const member: MemberDetail = {
+    id: `mem-${db.members.length + 1}`,
+    name,
+    role: 'caregiver',
+    phone_e164,
+    active: true,
+  };
+  db.members.push(member);
+  appendDemoRecordBook('family.invited', actorName, `${actorName} invited caregiver ${name}`, '2027-01-10T15:15:00+05:30');
+  return structuredClone(member);
+}
+
+export function revokeDemoMember(memberId: string, actorName: string): MemberDetail | null {
+  const member = db.members.find((m) => m.id === memberId);
+  if (!member) return null;
+  member.active = false;
+  appendDemoRecordBook('family.revoked', actorName, `${actorName} revoked access for ${member.name}`, '2027-01-10T15:16:00+05:30');
+  return structuredClone(member);
+}
+
+export function getDemoWellness(): WellnessEntryOut[] {
+  return structuredClone(db.wellness);
+}
+
+export function addDemoWellness(author: Member, mood: string, note: string): WellnessEntryOut {
+  const entry: WellnessEntryOut = {
+    id: `well-${db.wellness.length + 1}`,
+    author,
+    mood,
+    note,
+    sha256_hash: pseudoSha256(`${author.id}|${mood}|${note}`),
+    recorded_at: '2027-01-10T15:20:00+05:30',
+  };
+  db.wellness.unshift(entry);
+  appendDemoRecordBook('wellness.logged', author.name, `${author.name} logged a '${mood}' wellness diary note`, entry.recorded_at);
+  return structuredClone(entry);
+}
+
+export function getDemoRecordBook() {
+  return {
+    household_id: DEMO_HOUSEHOLD_ID,
+    chain_valid: true,
+    entries: structuredClone(db.recordBook),
+  };
+}
+
+export function getDemoSosAlerts(): SosAlertOut[] {
+  return structuredClone(db.sosAlerts);
+}
+
+export function addDemoSosAlert(actor: Member, reason: string, notifyPhone?: string | null): SosAlertOut {
+  const phones = db.members.filter((m) => m.active && m.phone_e164).map((m) => m.phone_e164!);
+  if (notifyPhone?.trim()) phones.push(notifyPhone.trim());
+  const alert: SosAlertOut = {
+    id: `sos-${db.sosAlerts.length + 1}`,
+    triggered_by: actor,
+    reason,
+    delivery_status: 'demo_simulated_sms_preview',
+    recipients_summary: Array.from(new Set(phones)).join(', '),
+    sha256_hash: pseudoSha256(`${actor.id}|${reason}|${db.sosAlerts.length}`),
+    created_at: '2027-01-10T15:25:00+05:30',
+  };
+  db.sosAlerts.unshift(alert);
+  appendDemoRecordBook('sos.triggered', actor.name, `SOS triggered by ${actor.name}: ${reason}`, alert.created_at);
+  return structuredClone(alert);
 }
 
 export function allocateHandoverId(): string {
@@ -154,15 +287,9 @@ export function allocateHandoverId(): string {
   return id;
 }
 
-/**
- * Simulates another caregiver updating a task in the background so the current tab
- * holds a stale version and receives HTTP 409 on its next write.
- */
 export function simulateExternalVersionBump(taskId: string): Task | null {
   const task = db.items.find((t) => t.id === taskId);
-  if (!task || task.status === 'done') {
-    return null;
-  }
+  if (!task || task.status === 'done') return null;
   const bumped: Task = {
     ...task,
     version: task.version + 1,
