@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 980" width="1440" height="980" role="img" aria-labelledby="title desc">
-<title id="title">Home elder care technology map</title>
-<desc id="desc">React on the web and Kotlin on Android call the same FastAPI backend over HTTPS. FastAPI verifies Firebase identity and household access, keeps the care plan in PostgreSQL and sends generic notifications through Firebase Cloud Messaging. Asha owns a grocery pickup until Ravi accepts the handover.</desc>
+<title id="title">CareSetu AI website technology map</title>
+<desc id="desc">React on the web calls the FastAPI backend over HTTPS. FastAPI verifies Firebase identity and household access, encrypts sensitive wellness and audit records with SHA-256 chaining, and dispatches SOS alerts.</desc>
 <style>
 text{font-family:Inter,Arial,sans-serif;fill:#152E36;font-size:20px}
 .kicker{font-size:16px;letter-spacing:2px;font-weight:700;fill:#10675F}
@@ -21,62 +21,61 @@ text{font-family:Inter,Arial,sans-serif;fill:#152E36;font-size:20px}
 <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10Z" fill="#228178"/></marker>
 </defs>
 <rect width="1440" height="980" fill="#F5F8F6"/>
-<text x="52" y="53" class="kicker">HOME ELDER CARE  /  TASK 01</text>
-<text x="1388" y="53" class="soft" text-anchor="end">ANTIGRAVITY  /  PROJECT PLAN</text>
-<text x="50" y="115" class="head">One care plan across the web and Android</text>
-<text x="52" y="157" class="sub">Both apps ask FastAPI who owns each task, when it is due and whether a handover is pending.</text>
-<text x="52" y="216" class="kicker">01   USER INTERFACES</text>
-<text x="610" y="216" class="kicker">02   SHARED API</text>
+<text x="52" y="53" class="kicker">CARESETU AI  /  WEB ARCHITECTURE</text>
+<text x="1388" y="53" class="soft" text-anchor="end">WEB + FASTAPI</text>
+<text x="50" y="115" class="head">CareSetu AI — Home Elder Care Website</text>
+<text x="52" y="157" class="sub">Caregivers and older adults share one verifiable schedule, handover log, wellness diary, and SOS system.</text>
+<text x="52" y="216" class="kicker">01   WEB FRONTEND</text>
+<text x="610" y="216" class="kicker">02   FASTAPI BACKEND</text>
 <text x="1040" y="216" class="kicker">03   DATA AND SERVICES</text>
-<rect x="52" y="238" width="488" height="332" rx="18" class="box"/>
-<text x="80" y="281" class="section">Website</text>
-<text x="510" y="279" text-anchor="end" class="kicker">BUILD FIRST</text>
+<rect x="52" y="238" width="488" height="508" rx="18" class="box"/>
+<text x="80" y="281" class="section">Website (web/)</text>
+<text x="510" y="279" text-anchor="end" class="kicker">WCAG 2.2 AA</text>
 <text x="80" y="319" class="tech green">React + TypeScript + Vite</text>
 <path d="M80 340H512" class="line"/>
-<text x="80" y="377" class="tech">React Router</text>
-<text x="512" y="377" text-anchor="end" class="job">Screen navigation</text>
-<text x="80" y="418" class="tech">Tailwind CSS + shadcn/ui</text>
-<text x="512" y="418" text-anchor="end" class="job">Responsive UI</text>
-<text x="80" y="459" class="tech">React Hook Form + Zod</text>
-<text x="512" y="459" text-anchor="end" class="job">Input checks</text>
-<text x="80" y="500" class="tech">openapi-fetch</text>
-<text x="512" y="500" text-anchor="end" class="job">Typed requests</text>
-<text x="80" y="541" class="tech">TanStack Query</text>
-<text x="512" y="541" text-anchor="end" class="job">Refresh task data</text>
-<rect x="52" y="590" width="488" height="156" rx="18" class="box"/>
-<text x="80" y="633" class="section">Android</text>
-<text x="510" y="631" text-anchor="end" class="soft">NEXT</text>
-<text x="80" y="675" class="tech">Kotlin + Jetpack Compose</text>
-<text x="80" y="715" class="job">Retrofit calls the same API as the website.</text>
-<path d="M542 403H604" class="arrow"/><path d="M542 668H604" class="arrow"/>
+<text x="80" y="377" class="tech">React Router (Lazy Routes)</text>
+<text x="512" y="377" text-anchor="end" class="job">Today, Handovers, My Day</text>
+<text x="80" y="423" class="tech">Tailwind CSS + Radix UI</text>
+<text x="512" y="423" text-anchor="end" class="job">48px elder controls</text>
+<text x="80" y="469" class="tech">React Hook Form + Zod</text>
+<text x="512" y="469" text-anchor="end" class="job">Validated forms</text>
+<text x="80" y="515" class="tech">openapi-fetch</text>
+<text x="512" y="515" text-anchor="end" class="job">Typed API client</text>
+<text x="80" y="561" class="tech">TanStack Query</text>
+<text x="512" y="561" text-anchor="end" class="job">30s / focus sync</text>
+<text x="80" y="607" class="tech">Schedule &amp; Wellness Diary</text>
+<text x="512" y="607" text-anchor="end" class="job">Live upcoming feed</text>
+<text x="80" y="653" class="tech">One-Tap SOS &amp; Record Book</text>
+<text x="512" y="653" text-anchor="end" class="job">Emergency readiness</text>
+<path d="M542 480H604" class="arrow"/>
 <rect x="610" y="238" width="360" height="508" rx="18" fill="#103F42"/>
 <text x="638" y="283" class="section white">FastAPI + Pydantic</text>
 <text x="638" y="319" class="job pale">HTTPS • JSON • OpenAPI</text>
 <path d="M638 340H942M638 476H942M638 607H942" fill="none" stroke="#447173" stroke-width="1.5"/>
-<text x="638" y="379" class="tech white">Check access</text>
-<text x="638" y="413" class="job pale">Verify the ID token and check</text>
-<text x="638" y="440" class="job pale">household permissions.</text>
-<text x="638" y="513" class="tech white">Manage the schedule</text>
-<text x="638" y="547" class="job pale">Return daily tasks, routines</text>
-<text x="638" y="574" class="job pale">and appointments.</text>
-<text x="638" y="646" class="tech white">Confirm handovers</text>
-<text x="638" y="680" class="job pale">Update the owner and history</text>
-<text x="638" y="707" class="job pale">in one transaction.</text>
+<text x="638" y="379" class="tech white">Verify access</text>
+<text x="638" y="413" class="job pale">Firebase ID tokens and</text>
+<text x="638" y="440" class="job pale">per-household roles.</text>
+<text x="638" y="513" class="tech white">Atomic handovers</text>
+<text x="638" y="547" class="job pale">Optimistic expected_version</text>
+<text x="638" y="574" class="job pale">with 409 conflict checks.</text>
+<text x="638" y="646" class="tech white">Encrypt &amp; escalate</text>
+<text x="638" y="680" class="job pale">Fernet + SHA-256 chain</text>
+<text x="638" y="707" class="job pale">plus Twilio SMS SOS.</text>
 <path d="M972 315H1034" class="arrow"/><path d="M972 492H1034" class="arrow"/><path d="M972 669H1034" class="arrow"/>
 <rect x="1040" y="238" width="348" height="154" rx="18" class="box"/>
 <text x="1065" y="279" class="section">Firebase Auth</text>
-<text x="1065" y="319" class="job">Both apps use the same</text>
-<text x="1065" y="347" class="job">sign-in provider.</text>
+<text x="1065" y="319" class="job">Identity verification</text>
+<text x="1065" y="347" class="job">and token validation.</text>
 <rect x="1040" y="415" width="348" height="154" rx="18" class="box"/>
-<text x="1065" y="457" class="section">PostgreSQL</text>
-<text x="1065" y="497" class="job">Households, members, tasks,</text>
-<text x="1065" y="525" class="job">appointments and history</text>
+<text x="1065" y="457" class="section">SQLAlchemy / Postgres</text>
+<text x="1065" y="497" class="job">Tasks, handovers, wellness</text>
+<text x="1065" y="525" class="job">and SHA-256 record book.</text>
 <rect x="1040" y="592" width="348" height="154" rx="18" class="box"/>
-<text x="1065" y="635" class="section">FCM reminders</text>
-<text x="1065" y="675" class="job">Send a generic alert. Load</text>
-<text x="1065" y="703" class="job">details after sign-in.</text>
+<text x="1065" y="635" class="section">Twilio SMS SOS</text>
+<text x="1065" y="675" class="job">Alerts family phones and</text>
+<text x="1065" y="703" class="job">configured responders.</text>
 <rect x="52" y="788" width="1336" height="148" rx="18" fill="#DDF0E9"/>
-<text x="80" y="830" class="kicker">FIRST TEST   /   GROCERY PICKUP AT 5 PM</text>
+<text x="80" y="830" class="kicker">FIRST WORKFLOW   /   GROCERY PICKUP AT 5 PM</text>
 <text x="80" y="882" class="tech">Asha owns the task</text>
 <path d="M285 875H338" class="arrow"/>
 <text x="362" y="873" class="tech">Asha asks Ravi to take over</text>
@@ -86,5 +85,5 @@ text{font-family:Inter,Arial,sans-serif;fill:#152E36;font-size:20px}
 <text x="728" y="904" class="job">FastAPI confirms the change.</text>
 <path d="M1008 875H1062" class="arrow"/>
 <text x="1086" y="873" class="tech">Ravi owns the task</text>
-<text x="1086" y="904" class="job">Both apps show Ravi.</text>
+<text x="1086" y="904" class="job">Web views stay in sync.</text>
 </svg>

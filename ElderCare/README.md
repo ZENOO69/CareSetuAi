@@ -31,7 +31,7 @@ Generate types from the draft, then call all four operations through one
 typed client. Test both response branches, offline failure and HTTP 409.
 Check keyboard access, 200% zoom, and 360 px and 1440 px layouts.
 Run type checks, tests and a production build. Report the results.
-Leave backend and Android for later. Do not deploy.
+Leave backend deployment for production setup. Do not deploy mock credentials.
 ```
 
 ## Website build order
@@ -66,18 +66,16 @@ The [sample schedule](examples/today.json) uses a fixed date and the Asia/Kolkat
 1. **Browser demo.** From web/ after installing the project dependencies, generate the types with the command below. The file path assumes web/src/api/ exists.
    
    ```sh
-   npx openapi-typescript ../contract/openapi.draft.json -o src/api/schema.d.ts
+   npx openapi-typescript ../backend/openapi.json -o src/api/schema.d.ts
    ```
 
-2. **Backend.** Replace the draft with the exported FastAPI schema when the service exists. Check that the four operation IDs, request bodies, error codes and time zones agree. Add Firebase Auth and per-household access checks before connecting live records. Keep PostgreSQL as the only source of care data.
-3. **Android.** Implement the same requests with Retrofit and use Compose for the UI. Test with two signed-in caregivers. Request on the web, accept on Android, refresh the website and verify exactly one owner.
-4. **Reminders.** Add a scheduled backend worker for due reminders and use Firebase Cloud Messaging for generic alerts. The apps must still refresh from the API when notifications are denied or delayed.
+2. **Backend.** Use `backend/` (FastAPI + Pydantic + SQLAlchemy + Alembic) as the live OpenAPI authority. Add Firebase Auth and per-household access checks before connecting live records.
+3. **Reminders.** Add a scheduled backend worker for due reminders and SMS/Firebase Cloud Messaging alerts. The web app refreshes from the API when notifications are denied or delayed.
 
 ## Reference guides
 
 - [Antigravity workspace rules](https://antigravity.google/docs/rules/) and [planning](https://antigravity.google/docs/plan/)
 - [React with Vite](https://react.dev/learn/build-a-react-app-from-scratch) and [shadcn/ui setup](https://ui.shadcn.com/docs/installation/vite)
 - [FastAPI client generation](https://fastapi.tiangolo.com/advanced/generate-clients/), [openapi-fetch](https://openapi-ts.dev/openapi-fetch/) and [TanStack Query refresh behavior](https://tanstack.com/query/latest/docs/framework/react/guides/important-defaults)
-- [Android Compose](https://developer.android.com/compose) and [Retrofit](https://github.com/square/retrofit)
 - [Firebase ID token verification](https://firebase.google.com/docs/auth/admin/verify-id-tokens), [object access checks](https://owasp.org/API-Security/editions/2023/en/0xa1-broken-object-level-authorization/) and [push message privacy](https://firebase.google.com/docs/cloud-messaging/customize-messages/set-message-type)
 - [W3C accessibility for older users](https://www.w3.org/WAI/older-users/) and [Playwright accessibility tests](https://playwright.dev/docs/accessibility-testing)

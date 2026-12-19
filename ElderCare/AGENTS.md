@@ -8,14 +8,14 @@ Build for one older adult and their invited family caregivers per household in t
 - Use web/ for a React single-page app with Vite, strict TypeScript and React Router. Use npm for a new project or preserve the existing package manager. Use compatible stable releases and commit the lockfile.
 - Use Tailwind CSS with the Vite plugin, shadcn/ui components as needed and Lucide icons with text labels. Use React Hook Form and Zod when a form warrants them. Prefer built-in Intl.DateTimeFormat with the household time zone.
 - Use openapi-typescript to generate web/src/api/schema.d.ts. Use openapi-fetch for requests and TanStack Query for remote data. Keep temporary UI choices in React. Avoid duplicating the task list in a separate state store.
-- Keep backend/ for Python FastAPI, Pydantic, SQLAlchemy, Alembic and PostgreSQL. Keep android/ for Kotlin, Jetpack Compose, ViewModel, StateFlow and Retrofit. Start each only when that stage is requested.
-- The two clients share HTTPS endpoints, identities, status meanings and the OpenAPI contract. Each client has its own UI. All care records go through FastAPI.
+- Keep backend/ for Python FastAPI, Pydantic, SQLAlchemy, Alembic and PostgreSQL/SQLite.
+- All care records go through FastAPI over HTTPS using the exported OpenAPI contract.
 
 ## Demo and data
 
 - Use contract/openapi.draft.json for the initial demo. It covers Today, requesting a handover, responding and completing a task. Use examples/today.json and examples/handover.json as synthetic fixtures. The decline case branches from the pending request.
 - Intercept development requests using Mock Service Worker (MSW) in the browser. Keep the mock state in memory within one tab. A clearly marked demo switch can act as Asha, Ravi or Meera. Keep mock identities, fixtures and bypasses out of real deployments. Tests may use a fixed demo clock.
-- When the backend exists, use its exported OpenAPI as the authority. Regenerate TypeScript types and test the Retrofit response models against the same examples. Never hand-edit generated types.
+- When the backend exists, use its exported OpenAPI as the authority. Regenerate TypeScript types from it. Never hand-edit generated types.
 - Only the current owner can offer a task to another eligible caregiver. Keep the original owner until the recipient accepts. Rejection leaves the owner unchanged. A completed task cannot transfer.
 - Compare expected_version with the stored task version on every change. Apply the owner, pending request, version and history in one transaction. Only the named recipient can accept or decline. Reject stale changes with 409, refetch and explain what changed.
 - Show a saving state until the server confirms. Avoid blind retries on writes. After a timeout, reconcile with the server. On success refresh affected views. For the first real integration, refetch active schedules on focus, reconnect and every 30 seconds while visible. Show the last update time and allow manual refresh.
