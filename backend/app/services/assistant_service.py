@@ -171,6 +171,7 @@ def _try_nvidia_reply(
         "Content-Type": "application/json",
     }
     models_to_try = list(dict.fromkeys([settings.nvidia_model.strip(), "qwen/qwen4-35b-a3b"]))
+    short_fallback: tuple[str, str] | None = None
 
     for model_id in models_to_try:
         if not model_id:
@@ -190,8 +191,10 @@ def _try_nvidia_reply(
                 choices = data.get("choices") or []
                 if choices:
                     content = (choices[0].get("message", {}).get("content") or "").strip()
-                    if content:
+                    if len(content) >= 24:
                         return content, model_id
+                    if content and short_fallback is None:
+                        short_fallback = (content, model_id)
         except httpx.TimeoutException as exc:
             raise HTTPException(
                 status_code=504,
@@ -199,7 +202,7 @@ def _try_nvidia_reply(
             ) from exc
         except Exception:
             continue
-    return None
+    return short_fallback
 
 def _try_gemini_reply(
     *,

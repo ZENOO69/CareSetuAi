@@ -36,6 +36,21 @@ function stopOscillators() {
   }
 }
 
+function safeVibrate(pattern: number | number[]): void {
+  if (typeof navigator === 'undefined' || typeof navigator.vibrate !== 'function') {
+    return;
+  }
+  const activation = (navigator as unknown as { userActivation?: { hasBeenActive?: boolean } }).userActivation;
+  if (!activation?.hasBeenActive) {
+    return;
+  }
+  try {
+    navigator.vibrate(pattern);
+  } catch {
+    return;
+  }
+}
+
 export function stopEmergencySirenAndSpeech() {
   runningEmergencyId = null;
   if (cycleIntervalId !== null) {
@@ -47,13 +62,7 @@ export function stopEmergencySirenAndSpeech() {
     speechRepeatId = null;
   }
   stopOscillators();
-  if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
-    try {
-      navigator.vibrate(0);
-    } catch {
-      return;
-    }
-  }
+  safeVibrate(0);
   if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
     window.speechSynthesis.cancel();
   }
@@ -223,13 +232,7 @@ export function useEmergencyAudioLoop(activeEmergency: EmergencyOut | undefined)
     runningEmergencyId = activeEmergency.id;
 
     const runCycle = () => {
-      if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
-        try {
-          navigator.vibrate([320, 140, 320]);
-        } catch {
-          return;
-        }
-      }
+      safeVibrate([320, 140, 320]);
       const sirenStarted = startAmbulanceToneBurst(4200);
       window.setTimeout(() => {
         if (runningEmergencyId !== activeEmergency.id) return;
