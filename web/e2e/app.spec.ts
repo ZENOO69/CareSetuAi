@@ -102,4 +102,15 @@ test.describe('CareSetu AI E2E, Responsive & Accessibility Checks', () => {
     await page.goto('/nonexistent-route-check');
     await expect(page.getByRole('heading', { name: /404/i })).toBeVisible();
   });
+
+  test('supports English, Hindi, and Marathi switching on My Day', async ({ page }) => {
+    await page.goto('/my-day');
+    await expect(page.getByRole('heading', { name: /Hello, Meera/i })).toBeVisible();
+
+    await page.getByRole('button', { name: 'हिन्दी' }).click();
+    await expect(page.getByRole('heading', { name: /नमस्ते, मीरा जी/i })).toBeVisible();
+
+    await page.getByRole('button', { name: 'मराठी' }).click();
+    await expect(page.getByRole('heading', { name: /नमस्कार, मीराबाई/i })).toBeVisible();
+  });
 });

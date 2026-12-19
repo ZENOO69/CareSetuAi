@@ -18,6 +18,7 @@ import { LastUpdatedBar } from '@/components/shared/LastUpdatedBar';
 import { StatusBadge } from '@/components/shared/StatusBadge';
 import { TaskDetailModal } from '@/features/tasks/TaskDetailModal';
 import { DEFAULT_HOUSEHOLD_ID, useTodayPlan } from '@/features/tasks/useTodayPlan';
+import { useI18n } from '@/i18n/useI18n';
 import { useUIStore } from '@/stores/uiStore';
 import type { Task } from '@/types/domain';
 import { formatLocalDate, formatTimeInZone, isTaskOverdue, sortTasksForToday } from '@/utils/date';
@@ -25,47 +26,42 @@ import { formatLocalDate, formatTimeInZone, isTaskOverdue, sortTasksForToday } f
 export function TodayView() {
   const { data, isLoading, isError, error, dataUpdatedAt, isFetching, refetch } =
     useTodayPlan(DEFAULT_HOUSEHOLD_ID);
+  const { t, locale } = useI18n();
   const demoClockIso = useUIStore((s) => s.demoClockIso);
   const [selectedTaskId, setSelectedTaskId] = React.useState<string | null>(null);
 
   const items = data?.items;
   const sortedTasks = React.useMemo(() => {
-    if (!items) {
-      return [];
-    }
+    if (!items) return [];
     return sortTasksForToday(items, demoClockIso);
   }, [items, demoClockIso]);
 
   const selectedTask: Task | null = React.useMemo(
-    () => items?.find((t) => t.id === selectedTaskId) ?? null,
+    () => items?.find((task) => task.id === selectedTaskId) ?? null,
     [items, selectedTaskId],
   );
 
   const incomingCount = React.useMemo(() => {
-    if (!data) {
-      return 0;
-    }
-    return data.items.filter((t) => t.pending_handover?.recipient.id === data.viewer.id).length;
+    if (!data) return 0;
+    return data.items.filter((task) => task.pending_handover?.recipient.id === data.viewer.id).length;
   }, [data]);
 
-  const nextOpenTask = sortedTasks.find((t) => t.status === 'open') ?? null;
+  const nextOpenTask = sortedTasks.find((task) => task.status === 'open') ?? null;
 
   return (
     <Container size="default" className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <p className="text-sm font-semibold text-[var(--brand-primary)]">
-            Caregiver Workspace · Today
-          </p>
+          <p className="text-sm font-semibold text-[var(--brand-primary)]">{t.today.eyebrow}</p>
           <h1 className="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">
-            {data ? formatLocalDate(data.local_date, data.time_zone) : 'Daily Care Schedule'}
+            {data ? formatLocalDate(data.local_date, data.time_zone, locale) : t.today.fallbackTitle}
           </h1>
           <p className="mt-1 text-sm text-[var(--text-secondary)]">
-            Signed in as{' '}
+            {t.today.signedInAs}{' '}
             <strong className="text-[var(--text-primary)]">
               {data ? `${data.viewer.name} (${data.role.replace('_', ' ')})` : 'Caregiver'}
             </strong>
-            {data ? ` · Time zone: ${data.time_zone}` : ''}
+            {data ? ` · ${t.today.timeZone}: ${data.time_zone}` : ''}
           </p>
         </div>
 
@@ -73,7 +69,10 @@ export function TodayView() {
           <Button asChild variant={incomingCount > 0 ? 'warm' : 'outline'}>
             <Link to="/handovers">
               <ArrowRightLeft className="h-4 w-4" aria-hidden="true" />
-              <span>Handovers{incomingCount > 0 ? ` (${incomingCount})` : ''}</span>
+              <span>
+                {t.today.handoversBtn}
+                {incomingCount > 0 ? ` (${incomingCount})` : ''}
+              </span>
             </Link>
           </Button>
         </div>
@@ -99,7 +98,7 @@ export function TodayView() {
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-[var(--status-danger)]">
               <AlertTriangle className="h-5 w-5" aria-hidden="true" />
-              <span>Unable to load today&apos;s schedule</span>
+              <span>{t.today.loadError}</span>
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-3">
@@ -108,7 +107,7 @@ export function TodayView() {
             </p>
             <Button variant="outline" onClick={() => void refetch()}>
               <RefreshCw className="h-4 w-4" aria-hidden="true" />
-              <span>Retry</span>
+              <span>{t.today.retry}</span>
             </Button>
           </CardContent>
         </Card>
@@ -121,7 +120,7 @@ export function TodayView() {
               <CardHeader className="pb-2">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-xs font-bold uppercase tracking-wider text-[var(--brand-primary)]">
-                    Next up
+                    {t.today.nextUp}
                   </span>
                   <StatusBadge task={nextOpenTask} nowIso={demoClockIso} />
                 </div>
@@ -131,15 +130,20 @@ export function TodayView() {
                 <div className="flex flex-wrap items-center gap-4 text-sm text-[var(--text-secondary)]">
                   <span className="inline-flex items-center gap-1.5 font-medium">
                     <Clock className="h-4 w-4" aria-hidden="true" />
-                    <span>Due {formatTimeInZone(nextOpenTask.due_at, data.time_zone)}</span>
+                    <span>
+                      {t.today.duePrefix}{' '}
+                      {formatTimeInZone(nextOpenTask.due_at, data.time_zone, locale)}
+                    </span>
                   </span>
                   <span className="inline-flex items-center gap-1.5 font-medium">
                     <UserCheck className="h-4 w-4" aria-hidden="true" />
-                    <span>Responsible: {nextOpenTask.owner.name}</span>
+                    <span>
+                      {t.today.responsiblePrefix}: {nextOpenTask.owner.name}
+                    </span>
                   </span>
                 </div>
                 <Button onClick={() => setSelectedTaskId(nextOpenTask.id)}>
-                  <span>Manage task</span>
+                  <span>{t.today.manageTask}</span>
                   <ChevronRight className="h-4 w-4" aria-hidden="true" />
                 </Button>
               </CardContent>
@@ -153,17 +157,14 @@ export function TodayView() {
                   className="mx-auto h-10 w-10 text-[var(--text-muted)]"
                   aria-hidden="true"
                 />
-                <h2 className="mt-3 text-lg font-semibold">No tasks scheduled for today</h2>
-                <p className="mt-1 text-sm text-[var(--text-secondary)]">
-                  When routines, household chores, or appointments are scheduled, they will appear
-                  here with a single responsible caregiver.
-                </p>
+                <h2 className="mt-3 text-lg font-semibold">{t.today.emptyTitle}</h2>
+                <p className="mt-1 text-sm text-[var(--text-secondary)]">{t.today.emptyDesc}</p>
               </CardContent>
             </Card>
           ) : (
             <section aria-labelledby="today-tasks-heading" className="space-y-3">
               <h2 id="today-tasks-heading" className="text-lg font-semibold">
-                All tasks today ({sortedTasks.length})
+                {t.today.allTasksTitle} ({sortedTasks.length})
               </h2>
               <ul className="space-y-3">
                 {sortedTasks.map((task) => {
@@ -195,33 +196,32 @@ export function TodayView() {
                             </h3>
                             <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-[var(--text-secondary)]">
                               <span>
-                                When:{' '}
+                                {t.today.whenLabel}:{' '}
                                 <strong className="text-[var(--text-primary)]">
-                                  {formatTimeInZone(task.due_at, data.time_zone)}
+                                  {formatTimeInZone(task.due_at, data.time_zone, locale)}
                                 </strong>
                               </span>
                               <span>
-                                Responsible:{' '}
+                                {t.today.responsiblePrefix}:{' '}
                                 <strong className="text-[var(--text-primary)]">
                                   {task.owner.name}
                                 </strong>
                               </span>
                               {task.completed_at && (
                                 <span>
-                                  Completed at{' '}
-                                  {formatTimeInZone(task.completed_at, data.time_zone)}
+                                  {t.today.completedAt}{' '}
+                                  {formatTimeInZone(task.completed_at, data.time_zone, locale)}
                                 </span>
                               )}
                             </div>
                           </div>
 
                           <div className="flex shrink-0 items-center gap-2">
-                            <Button
-                              variant="outline"
-                              onClick={() => setSelectedTaskId(task.id)}
-                            >
+                            <Button variant="outline" onClick={() => setSelectedTaskId(task.id)}>
                               <span>
-                                {task.status === 'open' ? 'Open & handover' : 'View details'}
+                                {task.status === 'open'
+                                  ? t.today.openAndHandover
+                                  : t.today.viewDetails}
                               </span>
                               <ChevronRight className="h-4 w-4" aria-hidden="true" />
                             </Button>

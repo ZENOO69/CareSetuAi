@@ -1,20 +1,30 @@
-import { CheckCircle2, Clock, RefreshCw, UserCheck } from 'lucide-react';
+import * as React from 'react';
+import { CheckCircle2, Clock, PhoneCall, RefreshCw, UserCheck } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
 import { Container } from '@/components/ui/Container';
+import { Modal } from '@/components/ui/Modal';
 import { Skeleton } from '@/components/ui/Skeleton';
-import { DEFAULT_HOUSEHOLD_ID, useTodayPlan } from '@/features/tasks/useTodayPlan';
+import { LanguageSwitcher } from '@/components/shared/LanguageSwitcher';
+import {
+  DEFAULT_HOUSEHOLD_ID,
+  useTaskMutations,
+  useTodayPlan,
+} from '@/features/tasks/useTodayPlan';
+import { useI18n } from '@/i18n/useI18n';
 import { useUIStore } from '@/stores/uiStore';
 import type { Task } from '@/types/domain';
 import { formatLocalDate, formatTimeInZone, isTaskOverdue, sortTasksForToday } from '@/utils/date';
 
 function ElderStatusLabel({ task, nowIso }: { task: Task; nowIso: string }) {
+  const { t } = useI18n();
+
   if (task.status === 'done') {
     return (
       <Badge variant="success" className="px-3.5 py-1.5 text-sm">
         <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-        <span>Completed</span>
+        <span>{t.elder.statusCompleted}</span>
       </Badge>
     );
   }
@@ -22,49 +32,61 @@ function ElderStatusLabel({ task, nowIso }: { task: Task; nowIso: string }) {
     return (
       <Badge variant="danger" className="px-3.5 py-1.5 text-sm">
         <Clock className="h-4 w-4" aria-hidden="true" />
-        <span>Due now</span>
+        <span>{t.elder.statusDueNow}</span>
       </Badge>
     );
   }
   return (
     <Badge variant="primary" className="px-3.5 py-1.5 text-sm">
       <Clock className="h-4 w-4" aria-hidden="true" />
-      <span>Upcoming</span>
+      <span>{t.elder.statusUpcoming}</span>
     </Badge>
   );
 }
 
 /**
  * Older-adult friendly My Day view.
- * Intentionally omits all caregiver handover/edit/admin controls,
- * uses 18-20px scalable body text, >=48px primary controls, and clear text status labels.
+ * Keeps caregiver handover/edit controls out, provides 19-20px scalable text,
+ * >=48px controls, English/Hindi/Marathi switcher, and a 2-step SOS family help button.
  */
 export function MyDayView() {
   const { data, isLoading, isError, error, isFetching, refetch } =
     useTodayPlan(DEFAULT_HOUSEHOLD_ID);
+  const { triggerSos } = useTaskMutations(DEFAULT_HOUSEHOLD_ID);
+  const { t, locale } = useI18n();
   const demoClockIso = useUIStore((s) => s.demoClockIso);
   const elderLargeText = useUIStore((s) => s.elderLargeText);
   const setElderLargeText = useUIStore((s) => s.setElderLargeText);
+  const [sosModalOpen, setSosModalOpen] = React.useState(false);
 
   const sortedTasks = data ? sortTasksForToday(data.items, demoClockIso) : [];
-  const openTasks = sortedTasks.filter((t) => t.status === 'open');
+  const openTasks = sortedTasks.filter((task) => task.status === 'open');
   const nowTask = openTasks[0] ?? null;
   const nextTask = openTasks[1] ?? null;
+
+  const handleConfirmSos = async () => {
+    await triggerSos.mutateAsync({ reason: 'Older adult requested urgent family help (My Day)' });
+    setSosModalOpen(false);
+  };
 
   return (
     <Container
       size="narrow"
       className={`space-y-6 ${elderLargeText ? 'elder-view-scale-large' : 'elder-view-scale'}`}
     >
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <p className="text-base font-bold text-[var(--brand-primary)]">My Day</p>
-          <h1 className="mt-1 text-3xl font-bold tracking-tight text-[var(--text-primary)]">
-            {data ? `Hello, ${data.viewer.name === 'Meera' ? 'Meera' : 'Meera'}` : 'Your Daily Schedule'}
-          </h1>
-          <p className="mt-1 text-base text-[var(--text-secondary)]">
-            {data ? formatLocalDate(data.local_date, data.time_zone) : 'Today'}
-          </p>
+      <div className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <p className="text-base font-bold text-[var(--brand-primary)]">{t.elder.eyebrow}</p>
+            <h1 className="mt-1 text-3xl font-bold tracking-tight text-[var(--text-primary)]">
+              {t.elder.greeting}
+            </h1>
+            <p className="mt-1 text-base text-[var(--text-secondary)]">
+              {data ? formatLocalDate(data.local_date, data.time_zone, locale) : ''}
+            </p>
+          </div>
+
+          <LanguageSwitcher elderSize />
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
@@ -74,17 +96,21 @@ export function MyDayView() {
             onClick={() => setElderLargeText(!elderLargeText)}
             aria-pressed={elderLargeText}
           >
-            <span>{elderLargeText ? 'Standard text (19px)' : 'Larger text (20px)'}</span>
+            <span>{elderLargeText ? t.elder.standardText : t.elder.largerText}</span>
           </Button>
           <Button
             variant="default"
             size="elder"
             onClick={() => void refetch()}
             isLoading={isFetching}
-            loadingLabel="Updating..."
+            loadingLabel={t.elder.updating}
           >
             <RefreshCw className="h-5 w-5" aria-hidden="true" />
-            <span>Update schedule</span>
+            <span>{t.elder.updateSchedule}</span>
+          </Button>
+          <Button variant="destructive" size="elder" onClick={() => setSosModalOpen(true)}>
+            <PhoneCall className="h-5 w-5" aria-hidden="true" />
+            <span>{t.elder.needHelpBtn}</span>
           </Button>
         </div>
       </div>
@@ -100,14 +126,14 @@ export function MyDayView() {
         <Card role="alert" className="border-[var(--status-danger)]">
           <CardHeader>
             <CardTitle className="text-xl text-[var(--status-danger)]">
-              Could not load your schedule
+              {t.elder.loadErrorTitle}
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
-            <p>{error instanceof Error ? error.message : 'Please check your internet connection.'}</p>
+            <p>{error instanceof Error ? error.message : ''}</p>
             <Button size="elder" onClick={() => void refetch()}>
               <RefreshCw className="h-5 w-5" aria-hidden="true" />
-              <span>Try again</span>
+              <span>{t.elder.tryAgain}</span>
             </Button>
           </CardContent>
         </Card>
@@ -117,7 +143,7 @@ export function MyDayView() {
         <>
           <section aria-labelledby="now-heading" className="space-y-3">
             <h2 id="now-heading" className="text-xl font-bold text-[var(--text-primary)]">
-              Now
+              {t.elder.now}
             </h2>
             {nowTask ? (
               <Card className="border-2 border-[var(--brand-primary)] bg-[var(--brand-primary-soft)]/50">
@@ -125,7 +151,7 @@ export function MyDayView() {
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <ElderStatusLabel task={nowTask} nowIso={demoClockIso} />
                     <span className="font-semibold text-[var(--text-primary)]">
-                      {formatTimeInZone(nowTask.due_at, data.time_zone)}
+                      {formatTimeInZone(nowTask.due_at, data.time_zone, locale)}
                     </span>
                   </div>
                   <CardTitle className="mt-2 text-2xl font-bold">{nowTask.title}</CardTitle>
@@ -133,14 +159,16 @@ export function MyDayView() {
                 <CardContent>
                   <p className="flex items-center gap-2 font-semibold text-[var(--text-primary)]">
                     <UserCheck className="h-5 w-5 text-[var(--brand-primary)]" aria-hidden="true" />
-                    <span>Helping you: {nowTask.owner.name}</span>
+                    <span>
+                      {t.elder.helpingYou}: {nowTask.owner.name}
+                    </span>
                   </p>
                 </CardContent>
               </Card>
             ) : (
               <Card>
                 <CardContent className="py-6">
-                  <p className="font-semibold">All of today&apos;s care tasks are complete.</p>
+                  <p className="font-semibold">{t.elder.allDone}</p>
                 </CardContent>
               </Card>
             )}
@@ -149,14 +177,14 @@ export function MyDayView() {
           {nextTask && (
             <section aria-labelledby="next-heading" className="space-y-3">
               <h2 id="next-heading" className="text-xl font-bold text-[var(--text-primary)]">
-                Next
+                {t.elder.next}
               </h2>
               <Card>
                 <CardHeader className="pb-2">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <ElderStatusLabel task={nextTask} nowIso={demoClockIso} />
                     <span className="font-semibold text-[var(--text-primary)]">
-                      {formatTimeInZone(nextTask.due_at, data.time_zone)}
+                      {formatTimeInZone(nextTask.due_at, data.time_zone, locale)}
                     </span>
                   </div>
                   <CardTitle className="mt-2 text-xl font-bold">{nextTask.title}</CardTitle>
@@ -164,7 +192,9 @@ export function MyDayView() {
                 <CardContent>
                   <p className="flex items-center gap-2 font-semibold text-[var(--text-primary)]">
                     <UserCheck className="h-5 w-5 text-[var(--brand-primary)]" aria-hidden="true" />
-                    <span>Helping you: {nextTask.owner.name}</span>
+                    <span>
+                      {t.elder.helpingYou}: {nextTask.owner.name}
+                    </span>
                   </p>
                 </CardContent>
               </Card>
@@ -173,7 +203,7 @@ export function MyDayView() {
 
           <section aria-labelledby="day-schedule-heading" className="space-y-3">
             <h2 id="day-schedule-heading" className="text-xl font-bold text-[var(--text-primary)]">
-              Today&apos;s full schedule
+              {t.elder.fullSchedule}
             </h2>
             <ul className="space-y-3">
               {sortedTasks.map((task) => (
@@ -183,8 +213,9 @@ export function MyDayView() {
                       <div className="space-y-1">
                         <p className="font-bold text-[var(--text-primary)]">{task.title}</p>
                         <p className="text-[var(--text-secondary)]">
-                          Time: <strong>{formatTimeInZone(task.due_at, data.time_zone)}</strong> ·
-                          With: <strong>{task.owner.name}</strong>
+                          {t.elder.timeLabel}:{' '}
+                          <strong>{formatTimeInZone(task.due_at, data.time_zone, locale)}</strong> ·{' '}
+                          {t.elder.withLabel}: <strong>{task.owner.name}</strong>
                         </p>
                       </div>
                       <ElderStatusLabel task={task} nowIso={demoClockIso} />
@@ -196,6 +227,29 @@ export function MyDayView() {
           </section>
         </>
       )}
+
+      <Modal
+        open={sosModalOpen}
+        onOpenChange={setSosModalOpen}
+        title={t.elder.helpDialogTitle}
+        description={t.elder.helpDialogDesc}
+      >
+        <div className="flex flex-wrap gap-3 pt-2">
+          <Button
+            variant="destructive"
+            size="elder"
+            isLoading={triggerSos.isPending}
+            loadingLabel={t.elder.updating}
+            onClick={() => void handleConfirmSos()}
+          >
+            <PhoneCall className="h-5 w-5" aria-hidden="true" />
+            <span>{t.elder.confirmHelpBtn}</span>
+          </Button>
+          <Button variant="outline" size="elder" onClick={() => setSosModalOpen(false)}>
+            <span>{t.elder.cancelBtn}</span>
+          </Button>
+        </div>
+      </Modal>
     </Container>
   );
 }

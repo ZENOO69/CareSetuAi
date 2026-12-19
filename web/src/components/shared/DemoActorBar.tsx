@@ -60,6 +60,8 @@ export function DemoActorBar() {
     }
   };
 
+  const isLiveApi = import.meta.env.VITE_USE_LIVE_API === 'true';
+
   return (
     <aside
       aria-label="Development demo controls"
@@ -68,7 +70,7 @@ export function DemoActorBar() {
       <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-4 py-2 sm:px-6 lg:px-8">
         <div className="flex flex-wrap items-center gap-2 text-xs font-semibold">
           <Users className="h-4 w-4 text-[var(--accent-warm)]" aria-hidden="true" />
-          <span>Demo Sandbox (MSW): Act as</span>
+          <span>{isLiveApi ? 'Dev Actor (Live FastAPI):' : 'Demo Sandbox (MSW):'} Act as</span>
           <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Demo actor switcher">
             {ACTOR_IDS.map((id) => {
               const actor = DEMO_ACTORS[id];
@@ -88,16 +90,18 @@ export function DemoActorBar() {
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <Button size="sm" variant="outline" onClick={handleSimulateConflict}>
-            <Zap className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Simulate stale version (409)</span>
-          </Button>
-          <Button size="sm" variant="secondary" onClick={() => void handleReset()}>
-            <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Reset demo</span>
-          </Button>
-        </div>
+        {!isLiveApi && (
+          <div className="flex flex-wrap items-center gap-2">
+            <Button size="sm" variant="outline" onClick={handleSimulateConflict}>
+              <Zap className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Simulate stale version (409)</span>
+            </Button>
+            <Button size="sm" variant="secondary" onClick={() => void handleReset()}>
+              <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Reset demo</span>
+            </Button>
+          </div>
+        )}
       </div>
     </aside>
   );

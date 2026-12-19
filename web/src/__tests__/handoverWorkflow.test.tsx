@@ -33,7 +33,7 @@ function renderAtRoute(initialPath: string) {
 describe('CareSetu ElderCare Handover Workflow & Accessibility Views', () => {
   beforeEach(() => {
     resetDemoDb();
-    useUIStore.setState({ demoActorId: 'mem-1', elderLargeText: false, toasts: [] });
+    useUIStore.setState({ demoActorId: 'mem-1', language: 'en', elderLargeText: false, toasts: [] });
   });
 
   it('completes the Asha -> Ravi accept handover and completion flow', async () => {
@@ -184,5 +184,21 @@ describe('CareSetu ElderCare Handover Workflow & Accessibility Views', () => {
 
     await user.click(screen.getByRole('button', { name: /Send One-Tap SOS/i }));
     await screen.findByText(/One-tap SOS alert from CareSetu web/i);
+  });
+
+  it('switches My Day seamlessly between English, Hindi, and Marathi', async () => {
+    const user = userEvent.setup();
+    useUIStore.getState().setDemoActorId('mem-3');
+    renderAtRoute('/my-day');
+
+    await screen.findByRole('heading', { name: /Hello, Meera/i });
+
+    await user.click(screen.getByRole('button', { name: 'हिन्दी' }));
+    await screen.findByRole('heading', { name: /नमस्ते, मीरा जी/i });
+    expect(screen.getByRole('heading', { name: /^अभी$/ })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'मराठी' }));
+    await screen.findByRole('heading', { name: /नमस्कार, मीराबाई/i });
+    expect(screen.getByRole('heading', { name: /^आता$/ })).toBeInTheDocument();
   });
 });

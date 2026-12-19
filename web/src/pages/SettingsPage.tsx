@@ -1,48 +1,62 @@
-import { Eye, Palette, Shield } from 'lucide-react';
+import { Eye, Languages, Palette, Shield } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/Card';
 import { Container } from '@/components/ui/Container';
+import { LanguageSwitcher } from '@/components/shared/LanguageSwitcher';
+import { useI18n } from '@/i18n/useI18n';
 import { useUIStore } from '@/stores/uiStore';
 import type { ThemeMode } from '@/types/domain';
 
-const THEME_OPTIONS: { value: ThemeMode; label: string }[] = [
-  { value: 'light', label: 'Light (Warm Ivory)' },
-  { value: 'dark', label: 'Dark (Low Glare)' },
-  { value: 'system', label: 'Match System' },
-];
-
 export function SettingsPage() {
+  const { t } = useI18n();
   const theme = useUIStore((s) => s.theme);
   const setTheme = useUIStore((s) => s.setTheme);
   const elderLargeText = useUIStore((s) => s.elderLargeText);
   const setElderLargeText = useUIStore((s) => s.setElderLargeText);
   const addToast = useUIStore((s) => s.addToast);
 
+  const themeOptions: { value: ThemeMode; label: string }[] = [
+    { value: 'light', label: t.settings.themeLight },
+    { value: 'dark', label: t.settings.themeDark },
+    { value: 'system', label: t.settings.themeSystem },
+  ];
+
   return (
     <Container size="narrow" className="space-y-6">
       <div>
-        <p className="text-sm font-semibold text-[var(--brand-primary)]">Preferences</p>
-        <h1 className="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">Settings</h1>
+        <p className="text-sm font-semibold text-[var(--brand-primary)]">{t.settings.eyebrow}</p>
+        <h1 className="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">{t.settings.title}</h1>
       </div>
 
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
-            <Palette className="h-5 w-5 text-[var(--brand-primary)]" aria-hidden="true" />
-            <span>Appearance &amp; Theme</span>
+            <Languages className="h-5 w-5 text-[var(--brand-primary)]" aria-hidden="true" />
+            <span>{t.settings.languageTitle}</span>
           </CardTitle>
-          <CardDescription>
-            High-contrast themes designed to maintain WCAG 2.2 AA readability in both modes.
-          </CardDescription>
+          <CardDescription>{t.settings.languageDesc}</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <LanguageSwitcher elderSize />
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Palette className="h-5 w-5 text-[var(--brand-primary)]" aria-hidden="true" />
+            <span>{t.settings.appearanceTitle}</span>
+          </CardTitle>
+          <CardDescription>{t.settings.appearanceDesc}</CardDescription>
         </CardHeader>
         <CardContent className="flex flex-wrap gap-2">
-          {THEME_OPTIONS.map((option) => (
+          {themeOptions.map((option) => (
             <Button
               key={option.value}
               variant={theme === option.value ? 'default' : 'outline'}
               onClick={() => {
                 setTheme(option.value);
-                addToast({ title: `Theme changed to ${option.label}`, variant: 'info' });
+                addToast({ title: option.label, variant: 'info' });
               }}
               aria-pressed={theme === option.value}
             >
@@ -56,11 +70,9 @@ export function SettingsPage() {
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Eye className="h-5 w-5 text-[var(--brand-primary)]" aria-hidden="true" />
-            <span>Older Adult Accessibility</span>
+            <span>{t.settings.elderAccessTitle}</span>
           </CardTitle>
-          <CardDescription>
-            Adjust base text size on the My Day view between 19 px and 20 px equivalent.
-          </CardDescription>
+          <CardDescription>{t.settings.elderAccessDesc}</CardDescription>
         </CardHeader>
         <CardContent>
           <Button
@@ -69,7 +81,7 @@ export function SettingsPage() {
             onClick={() => setElderLargeText(!elderLargeText)}
             aria-pressed={elderLargeText}
           >
-            {elderLargeText ? 'Large text enabled (20 px)' : 'Enable extra-large text (20 px)'}
+            {elderLargeText ? t.settings.elderLargeOn : t.settings.elderLargeOff}
           </Button>
         </CardContent>
       </Card>
@@ -78,12 +90,9 @@ export function SettingsPage() {
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Shield className="h-5 w-5 text-[var(--brand-primary)]" aria-hidden="true" />
-            <span>Privacy &amp; Caching Policy</span>
+            <span>{t.settings.privacyTitle}</span>
           </CardTitle>
-          <CardDescription>
-            Care schedules are held in memory only during active sessions and cleared automatically
-            on sign-out or account switch.
-          </CardDescription>
+          <CardDescription>{t.settings.privacyDesc}</CardDescription>
         </CardHeader>
       </Card>
     </Container>

@@ -1,5 +1,6 @@
 import { ArrowRightLeft, CheckCircle2, Clock, AlertCircle } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
+import { useI18n } from '@/i18n/useI18n';
 import type { Task } from '@/types/domain';
 import { isTaskOverdue } from '@/utils/date';
 
@@ -9,11 +10,13 @@ interface StatusBadgeProps {
 }
 
 export function StatusBadge({ task, nowIso }: StatusBadgeProps) {
+  const { t } = useI18n();
+
   if (task.status === 'done') {
     return (
       <Badge variant="success">
         <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-        <span>Done</span>
+        <span>{t.status.done}</span>
       </Badge>
     );
   }
@@ -22,7 +25,9 @@ export function StatusBadge({ task, nowIso }: StatusBadgeProps) {
     return (
       <Badge variant="warning">
         <ArrowRightLeft className="h-3.5 w-3.5" aria-hidden="true" />
-        <span>Handover pending ({task.pending_handover.recipient.name})</span>
+        <span>
+          {t.status.pendingHandover} ({task.pending_handover.recipient.name})
+        </span>
       </Badge>
     );
   }
@@ -31,7 +36,7 @@ export function StatusBadge({ task, nowIso }: StatusBadgeProps) {
     return (
       <Badge variant="danger">
         <AlertCircle className="h-3.5 w-3.5" aria-hidden="true" />
-        <span>Overdue</span>
+        <span>{t.status.overdue}</span>
       </Badge>
     );
   }
@@ -39,7 +44,7 @@ export function StatusBadge({ task, nowIso }: StatusBadgeProps) {
   return (
     <Badge variant="primary">
       <Clock className="h-3.5 w-3.5" aria-hidden="true" />
-      <span>Open</span>
+      <span>{t.status.open}</span>
     </Badge>
   );
 }

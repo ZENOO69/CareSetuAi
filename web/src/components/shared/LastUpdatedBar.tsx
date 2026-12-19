@@ -1,6 +1,7 @@
 import { RefreshCw, WifiOff, Wifi } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { useOnlineStatus } from '@/hooks/useOnlineStatus';
+import { useI18n } from '@/i18n/useI18n';
 import { DEFAULT_HOUSEHOLD_TZ, formatTimeInZone } from '@/utils/date';
 
 interface LastUpdatedBarProps {
@@ -17,10 +18,11 @@ export function LastUpdatedBar({
   timeZone = DEFAULT_HOUSEHOLD_TZ,
 }: LastUpdatedBarProps) {
   const isOnline = useOnlineStatus();
+  const { t, locale } = useI18n();
   const formattedTime =
     dataUpdatedAt > 0
-      ? formatTimeInZone(new Date(dataUpdatedAt).toISOString(), timeZone)
-      : 'Not synced yet';
+      ? formatTimeInZone(new Date(dataUpdatedAt).toISOString(), timeZone, locale)
+      : t.status.notSynced;
 
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-2.5 text-sm">
@@ -29,12 +31,12 @@ export function LastUpdatedBar({
           {isOnline ? (
             <>
               <Wifi className="h-4 w-4 text-[var(--status-success)]" aria-hidden="true" />
-              <span>Connected</span>
+              <span>{t.status.connected}</span>
             </>
           ) : (
             <>
               <WifiOff className="h-4 w-4 text-[var(--status-danger)]" aria-hidden="true" />
-              <span className="text-[var(--status-danger)]">Offline — showing last loaded view</span>
+              <span className="text-[var(--status-danger)]">{t.status.offline}</span>
             </>
           )}
         </span>
@@ -42,7 +44,8 @@ export function LastUpdatedBar({
           •
         </span>
         <span className="text-[var(--text-secondary)]">
-          Last updated: <strong className="font-semibold text-[var(--text-primary)]">{formattedTime}</strong>
+          {t.status.lastUpdated}:{' '}
+          <strong className="font-semibold text-[var(--text-primary)]">{formattedTime}</strong>
         </span>
       </div>
 
@@ -51,10 +54,10 @@ export function LastUpdatedBar({
         size="sm"
         onClick={onRefresh}
         isLoading={isFetching}
-        loadingLabel="Refreshing"
+        loadingLabel={t.status.refreshing}
       >
         <RefreshCw className="h-4 w-4" aria-hidden="true" />
-        <span>Refresh</span>
+        <span>{t.status.refresh}</span>
       </Button>
     </div>
   );

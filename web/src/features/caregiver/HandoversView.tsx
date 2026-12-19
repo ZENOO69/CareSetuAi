@@ -12,6 +12,7 @@ import {
   useTaskMutations,
   useTodayPlan,
 } from '@/features/tasks/useTodayPlan';
+import { useI18n } from '@/i18n/useI18n';
 import { getDemoHistory } from '@/mocks/state';
 import { useUIStore } from '@/stores/uiStore';
 import { formatTimeInZone } from '@/utils/date';
@@ -20,13 +21,12 @@ export function HandoversView() {
   const { data, isLoading, dataUpdatedAt, isFetching, refetch } =
     useTodayPlan(DEFAULT_HOUSEHOLD_ID);
   const { respondHandover } = useTaskMutations(DEFAULT_HOUSEHOLD_ID);
+  const { t, locale } = useI18n();
   const demoClockIso = useUIStore((s) => s.demoClockIso);
 
   const incoming = React.useMemo(() => {
     if (!data) return [];
-    return data.items.filter(
-      (task) => task.pending_handover?.recipient.id === data.viewer.id,
-    );
+    return data.items.filter((task) => task.pending_handover?.recipient.id === data.viewer.id);
   }, [data]);
 
   const outgoing = React.useMemo(() => {
@@ -42,18 +42,13 @@ export function HandoversView() {
     <Container size="default" className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <p className="text-sm font-semibold text-[var(--brand-primary)]">
-            Caregiver Coordination
-          </p>
-          <h1 className="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">Handovers</h1>
-          <p className="mt-1 text-sm text-[var(--text-secondary)]">
-            Accept or decline handover requests sent to you. The original owner stays responsible
-            until you accept.
-          </p>
+          <p className="text-sm font-semibold text-[var(--brand-primary)]">{t.handovers.eyebrow}</p>
+          <h1 className="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">{t.handovers.title}</h1>
+          <p className="mt-1 text-sm text-[var(--text-secondary)]">{t.handovers.subtitle}</p>
         </div>
 
         <Button asChild variant="outline">
-          <Link to="/today">Back to Today</Link>
+          <Link to="/today">{t.handovers.backToToday}</Link>
         </Button>
       </div>
 
@@ -79,13 +74,15 @@ export function HandoversView() {
               className="flex items-center gap-2 text-lg font-semibold"
             >
               <Inbox className="h-5 w-5 text-[var(--brand-primary)]" aria-hidden="true" />
-              <span>Incoming for {data.viewer.name} ({incoming.length})</span>
+              <span>
+                {t.handovers.incomingTitle} {data.viewer.name} ({incoming.length})
+              </span>
             </h2>
 
             {incoming.length === 0 ? (
               <Card>
                 <CardContent className="py-8 text-center text-sm text-[var(--text-secondary)]">
-                  No incoming handover requests for {data.viewer.name} right now.
+                  {t.handovers.noIncoming}
                 </CardContent>
               </Card>
             ) : (
@@ -100,15 +97,15 @@ export function HandoversView() {
                       </div>
                       <CardTitle>{task.title}</CardTitle>
                       <CardDescription>
-                        From <strong>{task.owner.name}</strong> · Due{' '}
-                        {formatTimeInZone(task.due_at, data.time_zone)}
+                        {t.handovers.fromPrefix} <strong>{task.owner.name}</strong> ·{' '}
+                        {t.today.duePrefix} {formatTimeInZone(task.due_at, data.time_zone, locale)}
                       </CardDescription>
                     </CardHeader>
                     <CardContent className="flex flex-wrap gap-3">
                       <Button
                         variant="default"
                         isLoading={respondHandover.isPending}
-                        loadingLabel="Saving..."
+                        loadingLabel={t.handovers.saving}
                         onClick={() =>
                           void respondHandover.mutate({
                             handoverId: req.id,
@@ -117,7 +114,7 @@ export function HandoversView() {
                         }
                       >
                         <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-                        <span>Accept</span>
+                        <span>{t.handovers.accept}</span>
                       </Button>
                       <Button
                         variant="outline"
@@ -130,7 +127,7 @@ export function HandoversView() {
                         }
                       >
                         <XCircle className="h-4 w-4" aria-hidden="true" />
-                        <span>Decline</span>
+                        <span>{t.handovers.decline}</span>
                       </Button>
                     </CardContent>
                   </Card>
@@ -145,13 +142,15 @@ export function HandoversView() {
               className="flex items-center gap-2 text-lg font-semibold"
             >
               <Send className="h-5 w-5 text-[var(--accent-warm)]" aria-hidden="true" />
-              <span>Outgoing from {data.viewer.name} ({outgoing.length})</span>
+              <span>
+                {t.handovers.outgoingTitle} {data.viewer.name} ({outgoing.length})
+              </span>
             </h2>
 
             {outgoing.length === 0 ? (
               <Card>
                 <CardContent className="py-8 text-center text-sm text-[var(--text-secondary)]">
-                  No outgoing handover requests pending. Open a task in Today to offer a handover.
+                  {t.handovers.noOutgoing}
                 </CardContent>
               </Card>
             ) : (
@@ -164,13 +163,13 @@ export function HandoversView() {
                     </div>
                     <CardTitle>{task.title}</CardTitle>
                     <CardDescription>
-                      Waiting for <strong>{task.pending_handover?.recipient.name}</strong> to
-                      respond · Due {formatTimeInZone(task.due_at, data.time_zone)}
+                      {t.handovers.waitingForPrefix}{' '}
+                      <strong>{task.pending_handover?.recipient.name}</strong> ·{' '}
+                      {t.today.duePrefix} {formatTimeInZone(task.due_at, data.time_zone, locale)}
                     </CardDescription>
                   </CardHeader>
                   <CardContent className="text-sm text-[var(--text-secondary)]">
-                    You remain the responsible person until {task.pending_handover?.recipient.name}{' '}
-                    accepts.
+                    {t.handovers.ownerStaysNote}
                   </CardContent>
                 </Card>
               ))
@@ -183,7 +182,7 @@ export function HandoversView() {
         <section aria-labelledby="demo-audit-trail" className="space-y-3">
           <h2 id="demo-audit-trail" className="flex items-center gap-2 text-lg font-semibold">
             <ArrowRightLeft className="h-5 w-5 text-[var(--brand-primary)]" aria-hidden="true" />
-            <span>Recent Handover &amp; Task Log (Demo)</span>
+            <span>{t.handovers.recentLogTitle}</span>
           </h2>
           <Card>
             <CardContent className="divide-y divide-[var(--border-subtle)] p-0">
@@ -197,7 +196,7 @@ export function HandoversView() {
                     <p className="text-[var(--text-secondary)]">{entry.summary}</p>
                   </div>
                   <span className="text-xs font-medium text-[var(--text-muted)]">
-                    v{entry.version} · {formatTimeInZone(entry.at, data?.time_zone)}
+                    v{entry.version} · {formatTimeInZone(entry.at, data?.time_zone, locale)}
                   </span>
                 </div>
               ))}
