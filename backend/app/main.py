@@ -1,7 +1,8 @@
 import asyncio
 from contextlib import asynccontextmanager
-from fastapi import FastAPI
+from fastapi import FastAPI, Response
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import RedirectResponse
 from sqlalchemy import text
 from app.api.v1.routes import router as v1_router
 from app.core.config import get_settings
@@ -59,6 +60,14 @@ def create_app() -> FastAPI:
         allow_headers=["*"],
     )
     app.include_router(v1_router)
+
+    @app.get("/", include_in_schema=False)
+    def root() -> RedirectResponse:
+        return RedirectResponse(url="/docs")
+
+    @app.get("/favicon.ico", include_in_schema=False)
+    def favicon() -> Response:
+        return Response(status_code=204)
 
     @app.get("/health", tags=["system"])
     def health() -> dict[str, str]:

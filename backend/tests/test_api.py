@@ -39,6 +39,13 @@ def test_health():
     assert res.status_code == 200
     assert res.json() == {"status": "ok"}
 
+    root_res = client.get("/", follow_redirects=False)
+    assert root_res.status_code in (302, 307)
+    assert root_res.headers["location"] == "/docs"
+
+    fav_res = client.get("/favicon.ico")
+    assert fav_res.status_code == 204
+
 def test_handover_accept_and_complete_lifecycle():
     today = client.get("/api/v1/households/home-1/today", headers={"X-Demo-Actor": "mem-1"})
     assert today.status_code == 200
