@@ -71,7 +71,7 @@ export function SosPanel() {
             loadingLabel="Sending SOS..."
             onClick={() =>
               void triggerSos.mutate({
-                reason: 'One-tap SOS alert from CareSetu web',
+                reason: 'One-tap SOS alert from Elder Care AI web',
                 notify_phone: phone || null,
               })
             }

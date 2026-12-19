@@ -31,7 +31,7 @@ function renderAtRoute(initialPath: string) {
   );
 }
 
-describe('CareSetu ElderCare Handover Workflow & Accessibility Views', () => {
+describe('Elder Care AI Handover Workflow & Accessibility Views', () => {
   beforeEach(() => {
     resetDemoDb();
     useUIStore.setState({
@@ -191,7 +191,7 @@ describe('CareSetu ElderCare Handover Workflow & Accessibility Views', () => {
     await screen.findByText('Prajwalit Care');
 
     await user.click(screen.getByRole('button', { name: /Send One-Tap SOS/i }));
-    await screen.findByText(/One-tap SOS alert from CareSetu web/i);
+    await screen.findByText(/One-tap SOS alert from Elder Care AI web/i);
   });
 
   it('switches My Day seamlessly between English, Hindi, and Marathi', async () => {
@@ -264,8 +264,8 @@ describe('CareSetu ElderCare Handover Workflow & Accessibility Views', () => {
     await screen.findAllByText('Pick up groceries');
 
     // Open top-right Health Assistant chatbot
-    await user.click(screen.getByRole('button', { name: /CareSetu Health AI/i }));
-    await screen.findByRole('dialog', { name: /CareSetu Health AI/i });
+    await user.click(screen.getByRole('button', { name: /Elder Care AI Health/i }));
+    await screen.findByRole('dialog', { name: /Elder Care AI Health/i });
 
     // Trigger Speech-to-Text voice button (in JSDOM falls back gracefully without crashing)
     await user.click(screen.getByRole('button', { name: /Voice input/i }));
@@ -320,7 +320,7 @@ describe('CareSetu ElderCare Handover Workflow & Accessibility Views', () => {
     await screen.findByRole('heading', { name: /नमस्कार, Dadaji/i });
 
     await user.click(screen.getByRole('button', { name: 'English' }));
-    await user.click(screen.getByRole('button', { name: /CareSetu Health AI/i }));
+    await user.click(screen.getByRole('button', { name: /Elder Care AI Health/i }));
     await screen.findByRole('button', { name: /What tasks or medicines are open for Dadaji/i });
   });
 });

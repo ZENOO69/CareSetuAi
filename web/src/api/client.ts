@@ -140,7 +140,7 @@ async function withTimeoutSignal<T>(
     }
     throw new ApiError({
       status: 0,
-      detail: 'Unable to reach CareSetu server. Check your connection and try again.',
+      detail: 'Unable to reach Elder Care AI server. Check your connection and try again.',
       isNetworkError: true,
     });
   } finally {

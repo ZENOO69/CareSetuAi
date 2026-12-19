@@ -220,7 +220,7 @@ def sync_household_to_firestore(db: Session, household_id: str = "home-1") -> di
     return {
         "synced": written > 0,
         "documents_written": written,
-        "detail": f"Synced {written} CareSetu documents to Cloud Firestore.",
+        "detail": f"Synced {written} Elder Care AI documents to Cloud Firestore.",
     }
 
 
@@ -235,7 +235,7 @@ def send_fcm_notification(device_token: str | None, dry_run: bool = True) -> Fcm
         from firebase_admin import messaging
 
         notification = messaging.Notification(
-            title="CareSetu",
+            title="Elder Care AI",
             body="Your care plan has an update.",
         )
         message = (

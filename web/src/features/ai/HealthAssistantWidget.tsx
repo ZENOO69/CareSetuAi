@@ -353,7 +353,7 @@ export function HealthAssistantWidget({ elderSize = false }: { elderSize?: boole
                       isLoading={triggerSos.isPending}
                       onClick={() =>
                         void triggerSos.mutateAsync({
-                          reason: 'Emergency symptom reported via CareSetu AI Health Assistant',
+                          reason: 'Emergency symptom reported via Elder Care AI Health Assistant',
                         })
                       }
                     >

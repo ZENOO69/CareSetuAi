@@ -21,7 +21,7 @@ async def lifespan(_app: FastAPI):
 def create_app() -> FastAPI:
     settings = get_settings()
     app = FastAPI(
-        title="CareSetu AI · Home Elder Care API",
+        title="Elder Care AI · Home Elder Care API",
         version="1.0.0",
         description="Privacy-conscious elder care coordination, verified handovers, encrypted SHA-256 record book, and SOS dispatch.",
         lifespan=lifespan,

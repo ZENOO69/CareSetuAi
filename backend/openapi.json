@@ -1,7 +1,7 @@
 {
   "openapi": "3.1.0",
   "info": {
-    "title": "CareSetu AI \u00b7 Home Elder Care API",
+    "title": "Elder Care AI \u00b7 Home Elder Care API",
     "description": "Privacy-conscious elder care coordination, verified handovers, encrypted SHA-256 record book, and SOS dispatch.",
     "version": "1.0.0"
   },

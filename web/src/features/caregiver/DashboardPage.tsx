@@ -70,7 +70,7 @@ export function DashboardPage() {
     <Container size="wide" className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[var(--border-subtle)] pb-5">
         <div className="space-y-1">
-          <p className="text-xs font-semibold uppercase tracking-widest text-[var(--brand-primary)]">
+          <p className="text-base font-extrabold tracking-tight text-[var(--brand-primary)] sm:text-lg">
             {t.brandName} · {data?.household_name ?? account?.organization_name ?? 'Care Home'}
           </p>
           <h1 className="text-2xl font-semibold tracking-tight text-[var(--text-primary)] sm:text-3xl">
@@ -101,7 +101,7 @@ export function DashboardPage() {
             loadingLabel="Sending SOS..."
             onClick={() =>
               void triggerSos.mutateAsync({
-                reason: 'Urgent SOS alert from CareSetu AI Dashboard',
+                reason: 'Urgent SOS alert from Elder Care AI Dashboard',
               })
             }
           >
@@ -137,7 +137,7 @@ export function DashboardPage() {
           </CardHeader>
           <CardContent className="space-y-3">
             <p className="text-sm text-[var(--text-secondary)]">
-              {error instanceof Error ? error.message : 'Unable to reach CareSetu server.'}
+              {error instanceof Error ? error.message : 'Unable to reach Elder Care AI server.'}
             </p>
             <Button variant="outline" onClick={() => void refetch()}>
               <RefreshCw className="h-4 w-4" aria-hidden="true" />

@@ -140,9 +140,9 @@ def _try_gemini_reply(
 
     lang_name = {"en": "English", "hi": "Hindi (हिन्दी)", "mr": "Marathi (मराठी)"}[language]
     system_prompt = (
-        "You are CareSetu AI Health Assistant for home elder care coordination in India. "
+        "You are Elder Care AI Health Assistant for home elder care coordination in India. "
         f"Reply concisely (max 4 short sentences) in {lang_name} using warm, calm, easy-to-read phrasing suitable for older adults and family caregivers. "
-        "Do NOT prescribe medications or diagnose disease. If symptoms sound urgent (chest pain, breathing trouble, fainting, severe fall), advise triggering CareSetu SOS or calling 108/112 immediately. "
+        "Do NOT prescribe medications or diagnose disease. If symptoms sound urgent (chest pain, breathing trouble, fainting, severe fall), advise triggering Elder Care AI SOS or calling 108/112 immediately. "
         "Use the household facts provided below accurately."
     )
     user_context = (
@@ -285,7 +285,7 @@ def _build_local_reply(
             "तुम्ही मला आजची औषधे, आरोग्य डायरी, बीपी/शुगर काळजी किंवा लक्षणांबद्दल विचारू शकता."
         )
     return (
-        f"CareSetu AI is tracking {household_name} for {elder_name} ({open_summary}). "
+        f"Elder Care AI is tracking {household_name} for {elder_name} ({open_summary}). "
         "Ask about today's medicines, who is helping next, wellness diary notes, hydration tips, or symptom guidance."
     )
 

@@ -10,7 +10,7 @@ export function LoginPage() {
     <Container size="narrow" className="space-y-4 py-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="space-y-1">
-          <Badge variant="primary">CareSetu AI · Sign In</Badge>
+          <Badge variant="primary">Elder Care AI · Sign In</Badge>
           <h1 className="text-2xl font-bold tracking-tight">Account Access</h1>
         </div>
         <div className="flex flex-wrap gap-2">

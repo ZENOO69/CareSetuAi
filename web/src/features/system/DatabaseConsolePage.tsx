@@ -185,7 +185,7 @@ export function DatabaseConsolePage() {
                   <Input
                     id="prof-email"
                     type="email"
-                    placeholder="member@caresetu.org"
+                    placeholder="member@eldercare.org"
                     hasError={Boolean(errors.email)}
                     {...register('email')}
                   />

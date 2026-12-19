@@ -20,7 +20,7 @@ export function LandingPage() {
   return (
     <Container size="wide" className="space-y-8 py-2 sm:py-4">
       <nav
-        aria-label="CareSetu AI flow"
+        aria-label="Elder Care AI flow"
         className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-subtle)] pb-4"
       >
         <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-[var(--text-secondary)]">
@@ -62,20 +62,22 @@ export function LandingPage() {
         </div>
 
         <div className="order-2 space-y-6 lg:order-1 lg:col-span-6">
-          <div className="flex items-center gap-3.5">
-            <CareSetuLogo size="md" />
+          <div className="flex items-center gap-4">
+            <CareSetuLogo size="lg" />
             <div>
-              <p className="text-xs font-semibold uppercase tracking-widest text-[var(--brand-primary)]">
+              <h1 className="text-4xl font-extrabold tracking-tight text-[var(--brand-primary)] sm:text-5xl">
                 {t.brandName}
+              </h1>
+              <p className="mt-1 text-sm font-medium text-[var(--text-secondary)]">
+                {t.landing.eyebrow}
               </p>
-              <p className="text-sm text-[var(--text-secondary)]">{t.landing.eyebrow}</p>
             </div>
           </div>
 
           <div className="space-y-3">
-            <h1 className="text-3xl font-semibold tracking-tight text-[var(--text-primary)] sm:text-4xl">
+            <h2 className="text-2xl font-semibold tracking-tight text-[var(--text-primary)] sm:text-3xl">
               {t.landing.title}
-            </h1>
+            </h2>
             <p className="max-w-xl text-base leading-relaxed text-[var(--text-secondary)]">
               {t.landing.subtitle}
             </p>

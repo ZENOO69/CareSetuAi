@@ -172,7 +172,7 @@ export interface Translations {
 
 export const TRANSLATIONS: Record<AppLanguage, Translations> = {
   en: {
-    brandName: 'CareSetu AI',
+    brandName: 'Elder Care AI',
     brandTagline: 'Home Elder Care',
     skipToContent: 'Skip to main content',
     nav: {
@@ -311,16 +311,16 @@ export const TRANSLATIONS: Record<AppLanguage, Translations> = {
         'Care notes are encrypted on the server and cleared from memory on sign-out.',
     },
     common: {
-      footerLeft: 'CareSetu AI · Simple, privacy-conscious home elder care',
+      footerLeft: 'Elder Care AI · Simple, privacy-conscious home elder care',
       footerRight: 'Accessible in English, हिन्दी, and मराठी',
       notFoundTitle: '404 — Page not found',
-      notFoundDesc: 'The CareSetu AI page you requested does not exist or has moved.',
+      notFoundDesc: 'The Elder Care AI page you requested does not exist or has moved.',
       goHome: 'Go to Home',
       openToday: 'Open Dashboard',
     },
     assistant: {
       triggerLabel: 'Health AI',
-      title: 'CareSetu Health AI',
+      title: 'Elder Care AI Health',
       subtitle: 'Routine guidance, wellness notes, and voice help',
       voiceLabel: 'Voice input',
       listeningLabel: 'Listening...',
@@ -332,14 +332,14 @@ export const TRANSLATIONS: Record<AppLanguage, Translations> = {
       sendingLabel: 'Thinking...',
       closeLabel: 'Close assistant',
       welcomeReply:
-        'Hello! I am the CareSetu AI Health Assistant. Ask about today’s medicines, routines, wellness notes, or tap the top-right microphone to speak.',
+        'Hello! I am Elder Care AI Health Assistant. Ask about today’s medicines, routines, wellness notes, or tap the top-right microphone to speak.',
       urgentActionLabel: 'Trigger One-Tap SOS Now',
       disclaimer:
         'General wellness & care coordination guidance — not a medical diagnosis. In an emergency, use SOS or call 108/112.',
     },
   },
   hi: {
-    brandName: 'केयरसेतु AI',
+    brandName: 'एल्डर केयर AI',
     brandTagline: 'घरेलू वरिष्ठ देखभाल',
     skipToContent: 'मुख्य सामग्री पर जाएँ',
     nav: {
@@ -473,7 +473,7 @@ export const TRANSLATIONS: Record<AppLanguage, Translations> = {
       privacyDesc: 'सभी स्वास्थ्य नोट्स सर्वर पर एन्क्रिप्ट किए जाते हैं।',
     },
     common: {
-      footerLeft: 'केयरसेतु AI · सरल और सुरक्षित घरेलू वरिष्ठ देखभाल',
+      footerLeft: 'एल्डर केयर AI · सरल और सुरक्षित घरेलू वरिष्ठ देखभाल',
       footerRight: 'English, हिन्दी और मराठी में उपलब्ध',
       notFoundTitle: '404 — पृष्ठ नहीं मिला',
       notFoundDesc: 'आप जो पृष्ठ खोज रहे हैं वह उपलब्ध नहीं है।',
@@ -482,7 +482,7 @@ export const TRANSLATIONS: Record<AppLanguage, Translations> = {
     },
     assistant: {
       triggerLabel: 'स्वास्थ्य AI',
-      title: 'केयरसेतु स्वास्थ्य AI',
+      title: 'एल्डर केयर स्वास्थ्य AI',
       subtitle: 'दैनिक देखभाल सलाह व आवाज़ (Speech-to-Text) सहायता',
       voiceLabel: 'आवाज़ से लिखें',
       listeningLabel: 'सुन रहा है...',
@@ -494,14 +494,14 @@ export const TRANSLATIONS: Record<AppLanguage, Translations> = {
       sendingLabel: 'उत्तर तैयार हो रहा है...',
       closeLabel: 'सहायक बंद करें',
       welcomeReply:
-        'नमस्ते! मैं केयरसेतु AI स्वास्थ्य सहायक हूँ। आज की दवाइयों, दिनचर्या या स्वास्थ्य नोट्स के बारे में पूछें, या ऊपर दाईं ओर माइक दबाकर बोलें।',
+        'नमस्ते! मैं एल्डर केयर AI स्वास्थ्य सहायक हूँ। आज की दवाइयों, दिनचर्या या स्वास्थ्य नोट्स के बारे में पूछें, या ऊपर दाईं ओर माइक दबाकर बोलें।',
       urgentActionLabel: 'तुरंत One-Tap SOS भेजें',
       disclaimer:
         'यह केवल सामान्य देखभाल मार्गदर्शन है — चिकित्सकीय निदान नहीं। आपात स्थिति में SOS या 108/112 उपयोग करें।',
     },
   },
   mr: {
-    brandName: 'केअरसेतू AI',
+    brandName: 'एल्डर केअर AI',
     brandTagline: 'घरगुती ज्येष्ठ काळजी',
     skipToContent: 'मुख्य मजकुरावर जा',
     nav: {
@@ -635,7 +635,7 @@ export const TRANSLATIONS: Record<AppLanguage, Translations> = {
       privacyDesc: 'सर्व आरोग्य नोंदी सर्व्हरवर एनक्रिप्टेड ठेवल्या जातात.',
     },
     common: {
-      footerLeft: 'केअरसेतू AI · सोपी, गोपनीय घरगुती ज्येष्ठ काळजी',
+      footerLeft: 'एल्डर केअर AI · सोपी, गोपनीय घरगुती ज्येष्ठ काळजी',
       footerRight: 'English, हिन्दी आणि मराठी भाषेत उपलब्ध',
       notFoundTitle: '404 — पृष्ठ सापडले नाही',
       notFoundDesc: 'तुम्ही शोधत असलेले पृष्ठ उपलब्ध नाही.',
@@ -644,7 +644,7 @@ export const TRANSLATIONS: Record<AppLanguage, Translations> = {
     },
     assistant: {
       triggerLabel: 'आरोग्य AI',
-      title: 'केअरसेतू आरोग्य AI',
+      title: 'एल्डर केअर आरोग्य AI',
       subtitle: 'दैनंदिन काळजी माहिती व आवाज (Speech-to-Text) मदत',
       voiceLabel: 'आवाजाने बोला',
       listeningLabel: 'ऐकत आहे...',
@@ -656,7 +656,7 @@ export const TRANSLATIONS: Record<AppLanguage, Translations> = {
       sendingLabel: 'उत्तर तयार होत आहे...',
       closeLabel: 'सहाय्यक बंद करा',
       welcomeReply:
-        'नमस्कार! मी केअरसेतू AI आरोग्य सहाय्यक आहे. आजची औषधे, दिनचर्या किंवा आरोग्य नोंदींबद्दल विचारा, किंवा वर उजव्या कोपऱ्यातील माइक दाबून बोला.',
+        'नमस्कार! मी एल्डर केअर AI आरोग्य सहाय्यक आहे. आजची औषधे, दिनचर्या किंवा आरोग्य नोंदींबद्दल विचारा, किंवा वर उजव्या कोपऱ्यातील माइक दाबून बोला.',
       urgentActionLabel: 'तातडीचा One-Tap SOS पाठवा',
       disclaimer:
         'ही केवळ सामान्य काळजी माहिती आहे — वैद्यकीय निदान नाही. आणीबाणीत SOS किंवा 108/112 वापरा.',

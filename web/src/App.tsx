@@ -104,7 +104,7 @@ export function AppRoutes() {
 
 export function App() {
   return (
-    <ErrorBoundary fallbackTitle="CareSetu AI encountered an unexpected error">
+    <ErrorBoundary fallbackTitle="Elder Care AI encountered an unexpected error">
       <QueryClientProvider client={queryClient}>
         <AuthProvider>
           <BrowserRouter>

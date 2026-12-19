@@ -168,7 +168,7 @@ export function AuthPortalCard({
           <div>
             <CardTitle className="text-xl">
               {tab === 'login'
-                ? 'Sign in to CareSetu AI'
+                ? 'Sign in to Elder Care AI'
                 : 'Create organization or family account'}
             </CardTitle>
             <CardDescription>
@@ -219,7 +219,7 @@ export function AuthPortalCard({
                 id="auth-login-email"
                 type="email"
                 autoComplete="email"
-                placeholder="coordinator@caresetu.org"
+                placeholder="coordinator@eldercare.org"
                 hasError={Boolean(loginForm.formState.errors.email)}
                 {...loginForm.register('email')}
               />
@@ -254,7 +254,7 @@ export function AuthPortalCard({
                 onChange={(e) => setLoginDest(e.target.value as 'dashboard' | 'my-day')}
                 className="flex h-11 w-full rounded-[var(--radius-md)] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 text-sm"
               >
-                <option value="dashboard">CareSetu AI Dashboard (Caregiver &amp; Family)</option>
+                <option value="dashboard">Elder Care AI Dashboard (Caregiver &amp; Family)</option>
                 <option value="my-day">My Day View (Older Adult)</option>
               </select>
             </div>
@@ -292,7 +292,7 @@ export function AuthPortalCard({
                 <Label htmlFor="auth-reg-org">Organization / Household</Label>
                 <Input
                   id="auth-reg-org"
-                  placeholder="CareSetu Operations"
+                  placeholder="Elder Care Operations"
                   hasError={Boolean(registerForm.formState.errors.organization_name)}
                   {...registerForm.register('organization_name')}
                 />
@@ -311,7 +311,7 @@ export function AuthPortalCard({
                   id="auth-reg-email"
                   type="email"
                   autoComplete="email"
-                  placeholder="prajwalit@caresetu.org"
+                  placeholder="prajwalit@eldercare.org"
                   hasError={Boolean(registerForm.formState.errors.email)}
                   {...registerForm.register('email')}
                 />

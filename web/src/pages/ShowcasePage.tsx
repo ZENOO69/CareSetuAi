@@ -36,7 +36,7 @@ export function ShowcasePage() {
           <Layers className="h-3.5 w-3.5" aria-hidden="true" />
           <span>Phase 1 Temporary Component Showcase</span>
         </Badge>
-        <h1 className="text-3xl font-bold tracking-tight">CareSetu AI Design System &amp; UI Kit</h1>
+        <h1 className="text-3xl font-bold tracking-tight">Elder Care AI Design System &amp; UI Kit</h1>
         <p className="text-sm text-[var(--text-secondary)]">
           Reusable accessible primitives, design tokens, animations, charts, skeletons, modals,
           toasts, and error boundaries.
@@ -157,7 +157,7 @@ export function ShowcasePage() {
       <Modal
         open={modalOpen}
         onOpenChange={setModalOpen}
-        title="Accessible CareSetu Modal"
+        title="Accessible Elder Care AI Modal"
         description="Built on Radix Dialog with focus trapping, Escape support, and high-contrast surfaces."
       >
         <p className="text-sm text-[var(--text-secondary)]">

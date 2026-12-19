@@ -98,7 +98,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
           <div className="flex items-center gap-3">
             <Link
               to="/"
-              className="flex shrink-0 items-center gap-2.5 text-lg font-bold tracking-tight text-[var(--brand-primary)]"
+              className="flex shrink-0 items-center gap-2.5 text-xl font-extrabold tracking-tight text-[var(--brand-primary)] sm:text-2xl md:text-[26px]"
             >
               <CareSetuLogo size="sm" />
               <span>{t.brandName}</span>

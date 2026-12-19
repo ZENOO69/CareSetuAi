@@ -10,8 +10,8 @@ export function RegisterPage() {
     <Container size="narrow" className="space-y-4 py-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="space-y-1">
-          <Badge variant="primary">CareSetu AI · Create Account</Badge>
-          <h1 className="text-2xl font-bold tracking-tight">Create CareSetu AI Account</h1>
+          <Badge variant="primary">Elder Care AI · Create Account</Badge>
+          <h1 className="text-2xl font-bold tracking-tight">Create Elder Care AI Account</h1>
         </div>
         <Button asChild variant="outline" size="sm">
           <Link to="/login">

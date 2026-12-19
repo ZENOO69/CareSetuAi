@@ -17,7 +17,7 @@ const ROUTES_TO_AUDIT = [
   '/showcase',
 ];
 
-test.describe('CareSetu AI E2E, Responsive & Accessibility Checks', () => {
+test.describe('Elder Care AI E2E, Responsive & Accessibility Checks', () => {
   for (const viewport of [
     { name: '360px mobile', width: 360, height: 800 },
     { name: '1440px desktop', width: 1440, height: 900 },
@@ -131,12 +131,12 @@ test.describe('CareSetu AI E2E, Responsive & Accessibility Checks', () => {
     await expect(page.getByRole('heading', { name: /Dashboard/i })).toBeVisible();
 
     // Open top-right Health Assistant chatbot and inspect top-right box + voice module
-    const trigger = page.getByRole('button', { name: /CareSetu Health AI/i });
+    const trigger = page.getByRole('button', { name: /Elder Care AI Health/i });
     const triggerBox = await trigger.boundingBox();
     expect(triggerBox?.x ?? 0).toBeGreaterThan(200);
     await trigger.click();
 
-    const dialog = page.getByRole('dialog', { name: /CareSetu Health AI/i });
+    const dialog = page.getByRole('dialog', { name: /Elder Care AI Health/i });
     await expect(dialog).toBeVisible();
 
     const voiceBtn = dialog.getByRole('button', { name: /Voice input/i });
