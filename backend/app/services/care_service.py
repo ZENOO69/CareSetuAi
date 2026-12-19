@@ -1,0 +1,525 @@
+from datetime import datetime, timezone
+from uuid import uuid4
+from zoneinfo import ZoneInfo
+from fastapi import HTTPException
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+from app.core.security import (
+    compute_sha256_chain,
+    decrypt_json,
+    decrypt_text,
+    encrypt_json,
+    encrypt_text,
+    verify_sha256_chain,
+)
+from app.db.models import (
+    HandoverRecord,
+    Household,
+    HouseholdMember,
+    RecordBookEntry,
+    TaskRecord,
+    WellnessEntry,
+)
+from app.schemas.care import (
+    CreateTaskRequest,
+    DayPlan,
+    Handover,
+    InviteCaregiverRequest,
+    Member,
+    MemberDetail,
+    RecordBookItemOut,
+    RecordBookResponse,
+    Task,
+    WellnessCreateRequest,
+    WellnessEntryOut,
+)
+
+
+def now_in_zone(time_zone: str) -> str:
+    return datetime.now(ZoneInfo(time_zone)).isoformat(timespec="seconds")
+
+
+def append_record_book_entry(
+    db: Session,
+    household_id: str,
+    event_type: str,
+    actor: HouseholdMember,
+    payload: dict,
+    timestamp_iso: str,
+) -> RecordBookEntry:
+    last = db.scalar(
+        select(RecordBookEntry)
+        .where(RecordBookEntry.household_id == household_id)
+        .order_by(RecordBookEntry.seq.desc())
+        .limit(1)
+    )
+    next_seq = (last.seq + 1) if last else 1
+    prev_hash = last.entry_hash if last else "GENESIS"
+    encrypted = encrypt_json(payload)
+    entry_hash = compute_sha256_chain(prev_hash, encrypted, timestamp_iso, actor.id, event_type)
+
+    entry = RecordBookEntry(
+        id=f"rec-{uuid4().hex[:10]}",
+        household_id=household_id,
+        seq=next_seq,
+        event_type=event_type,
+        actor_id=actor.id,
+        actor_name=actor.name,
+        encrypted_payload=encrypted,
+        prev_hash=prev_hash,
+        entry_hash=entry_hash,
+        created_at=timestamp_iso,
+    )
+    db.add(entry)
+    return entry
+
+
+def _serialize_task(db: Session, task: TaskRecord) -> Task:
+    pending = db.scalar(
+        select(HandoverRecord).where(
+            HandoverRecord.task_id == task.id,
+            HandoverRecord.status == "pending",
+        )
+    )
+    pending_schema = (
+        Handover(
+            id=pending.id,
+            recipient=Member(id=pending.recipient.id, name=pending.recipient.name),
+            requested_at=pending.requested_at,
+        )
+        if pending
+        else None
+    )
+    return Task(
+        id=task.id,
+        title=task.title,
+        kind=task.kind,  # type: ignore[arg-type]
+        due_at=task.due_at,
+        owner=Member(id=task.owner.id, name=task.owner.name),
+        status=task.status,  # type: ignore[arg-type]
+        version=task.version,
+        pending_handover=pending_schema,
+        completed_at=task.completed_at,
+    )
+
+
+def get_day_plan(db: Session, household: Household, actor: HouseholdMember) -> DayPlan:
+    tasks = db.scalars(
+        select(TaskRecord)
+        .where(TaskRecord.household_id == household.id)
+        .order_by(TaskRecord.due_at.asc())
+    ).all()
+    local_date = tasks[0].due_at[:10] if tasks else datetime.now(ZoneInfo(household.time_zone)).date().isoformat()
+    return DayPlan(
+        household_id=household.id,
+        local_date=local_date,
+        time_zone=household.time_zone,
+        viewer=Member(id=actor.id, name=actor.name),
+        role=actor.role,  # type: ignore[arg-type]
+        items=[_serialize_task(db, task) for task in tasks],
+    )
+
+
+def create_task(
+    db: Session,
+    household: Household,
+    actor: HouseholdMember,
+    body: CreateTaskRequest,
+) -> Task:
+    owner = db.scalar(
+        select(HouseholdMember).where(
+            HouseholdMember.id == body.owner_id,
+            HouseholdMember.household_id == household.id,
+            HouseholdMember.role == "caregiver",
+            HouseholdMember.active.is_(True),
+        )
+    )
+    if not owner:
+        raise HTTPException(status_code=422, detail="Select an active caregiver in this household.")
+
+    task = TaskRecord(
+        id=f"task-{uuid4().hex[:8]}",
+        household_id=household.id,
+        title=body.title,
+        kind=body.kind,
+        due_at=body.due_at,
+        owner_id=owner.id,
+        status="open",
+        version=1,
+        completed_at=None,
+    )
+    db.add(task)
+    db.flush()
+
+    ts = now_in_zone(household.time_zone)
+    append_record_book_entry(
+        db,
+        household.id,
+        "task.created",
+        actor,
+        {"task_id": task.id, "summary": f"Scheduled '{task.title}' assigned to {owner.name}", "version": 1},
+        ts,
+    )
+    db.commit()
+    db.refresh(task)
+    return _serialize_task(db, task)
+
+
+def request_handover(
+    db: Session,
+    household: Household,
+    actor: HouseholdMember,
+    task_id: str,
+    recipient_id: str,
+    expected_version: int,
+) -> Task:
+    task = db.scalar(
+        select(TaskRecord).where(TaskRecord.id == task_id, TaskRecord.household_id == household.id)
+    )
+    if not task:
+        raise HTTPException(status_code=404, detail="Resource unavailable in this household.")
+    if task.owner_id != actor.id:
+        raise HTTPException(status_code=403, detail="Only the current responsible caregiver can request a handover.")
+    if task.version != expected_version:
+        raise HTTPException(
+            status_code=409,
+            detail=f"This task changed to version {task.version} (currently assigned to {task.owner.name}). Reload today before trying again.",
+        )
+    if task.status != "open":
+        raise HTTPException(status_code=409, detail="A completed task cannot be transferred.")
+
+    existing_pending = db.scalar(
+        select(HandoverRecord).where(
+            HandoverRecord.task_id == task.id, HandoverRecord.status == "pending"
+        )
+    )
+    if existing_pending:
+        raise HTTPException(status_code=409, detail="A handover request is already pending for this task.")
+
+    recipient = db.scalar(
+        select(HouseholdMember).where(
+            HouseholdMember.id == recipient_id,
+            HouseholdMember.household_id == household.id,
+            HouseholdMember.role == "caregiver",
+            HouseholdMember.active.is_(True),
+            HouseholdMember.id != actor.id,
+        )
+    )
+    if not recipient:
+        raise HTTPException(status_code=422, detail="Select another eligible caregiver in this household.")
+
+    ts = now_in_zone(household.time_zone)
+    req_count = db.scalar(select(func.count()).select_from(HandoverRecord)) or 0
+    handover = HandoverRecord(
+        id=f"req-{req_count + 1}",
+        household_id=household.id,
+        task_id=task.id,
+        requester_id=actor.id,
+        recipient_id=recipient.id,
+        status="pending",
+        requested_at=ts,
+        resolved_at=None,
+    )
+    task.version += 1
+    db.add(handover)
+    append_record_book_entry(
+        db,
+        household.id,
+        "handover.requested",
+        actor,
+        {
+            "task_id": task.id,
+            "summary": f"{actor.name} requested handover of '{task.title}' to {recipient.name} (owner remains {actor.name})",
+            "version": task.version,
+        },
+        ts,
+    )
+    db.commit()
+    db.refresh(task)
+    return _serialize_task(db, task)
+
+
+def respond_to_handover(
+    db: Session,
+    household: Household,
+    actor: HouseholdMember,
+    handover_id: str,
+    decision: str,
+    expected_version: int,
+) -> Task:
+    handover = db.scalar(
+        select(HandoverRecord).where(
+            HandoverRecord.id == handover_id,
+            HandoverRecord.household_id == household.id,
+            HandoverRecord.status == "pending",
+        )
+    )
+    if not handover:
+        raise HTTPException(
+            status_code=409,
+            detail="This handover request is no longer pending. Reload today before trying again.",
+        )
+    if handover.recipient_id != actor.id:
+        raise HTTPException(status_code=403, detail="Only the named recipient may accept or decline this handover.")
+
+    task = db.get(TaskRecord, handover.task_id)
+    if not task or task.household_id != household.id:
+        raise HTTPException(status_code=404, detail="Resource unavailable in this household.")
+    if task.version != expected_version:
+        raise HTTPException(
+            status_code=409,
+            detail=f"This task changed to version {task.version} (currently assigned to {task.owner.name}). Reload today before trying again.",
+        )
+
+    ts = now_in_zone(household.time_zone)
+    accepted = decision == "accept"
+    if accepted:
+        task.owner_id = handover.recipient_id
+        handover.status = "accepted"
+    else:
+        handover.status = "declined"
+
+    handover.resolved_at = ts
+    task.version += 1
+    db.flush()
+    db.refresh(task)
+
+    summary = (
+        f"{actor.name} accepted handover of '{task.title}' — {task.owner.name} is now responsible"
+        if accepted
+        else f"{actor.name} declined handover of '{task.title}' — {task.owner.name} remains responsible"
+    )
+    append_record_book_entry(
+        db,
+        household.id,
+        "handover.accepted" if accepted else "handover.declined",
+        actor,
+        {"task_id": task.id, "summary": summary, "version": task.version},
+        ts,
+    )
+    db.commit()
+    db.refresh(task)
+    return _serialize_task(db, task)
+
+
+def complete_task(
+    db: Session,
+    household: Household,
+    actor: HouseholdMember,
+    task_id: str,
+    expected_version: int,
+) -> Task:
+    task = db.scalar(
+        select(TaskRecord).where(TaskRecord.id == task_id, TaskRecord.household_id == household.id)
+    )
+    if not task:
+        raise HTTPException(status_code=404, detail="Resource unavailable in this household.")
+    if task.owner_id != actor.id:
+        raise HTTPException(status_code=403, detail="Only the current responsible caregiver can mark this task done.")
+    if task.version != expected_version:
+        raise HTTPException(
+            status_code=409,
+            detail=f"This task changed to version {task.version} (currently assigned to {task.owner.name}). Reload today before trying again.",
+        )
+    if task.status == "done":
+        raise HTTPException(status_code=409, detail="This task is already completed.")
+
+    ts = now_in_zone(household.time_zone)
+    pending = db.scalar(
+        select(HandoverRecord).where(
+            HandoverRecord.task_id == task.id, HandoverRecord.status == "pending"
+        )
+    )
+    if pending:
+        pending.status = "cancelled"
+        pending.resolved_at = ts
+
+    task.status = "done"
+    task.completed_at = ts
+    task.version += 1
+    append_record_book_entry(
+        db,
+        household.id,
+        "task.completed",
+        actor,
+        {"task_id": task.id, "summary": f"'{task.title}' marked done by {actor.name}", "version": task.version},
+        ts,
+    )
+    db.commit()
+    db.refresh(task)
+    return _serialize_task(db, task)
+
+
+def list_members(db: Session, household_id: str) -> list[MemberDetail]:
+    members = db.scalars(
+        select(HouseholdMember).where(HouseholdMember.household_id == household_id)
+    ).all()
+    return [
+        MemberDetail(
+            id=m.id,
+            name=m.name,
+            role=m.role,  # type: ignore[arg-type]
+            phone_e164=m.phone_e164,
+            active=m.active,
+        )
+        for m in members
+    ]
+
+
+def invite_caregiver(
+    db: Session,
+    household: Household,
+    actor: HouseholdMember,
+    body: InviteCaregiverRequest,
+) -> MemberDetail:
+    ts = now_in_zone(household.time_zone)
+    member = HouseholdMember(
+        id=f"mem-{uuid4().hex[:6]}",
+        household_id=household.id,
+        firebase_uid=None,
+        name=body.name.strip(),
+        role="caregiver",
+        phone_e164=body.phone_e164.strip() if body.phone_e164 else None,
+        active=True,
+        created_at=ts,
+    )
+    db.add(member)
+    append_record_book_entry(
+        db,
+        household.id,
+        "family.invited",
+        actor,
+        {"member_id": member.id, "summary": f"{actor.name} invited caregiver {member.name}"},
+        ts,
+    )
+    db.commit()
+    db.refresh(member)
+    return MemberDetail(
+        id=member.id,
+        name=member.name,
+        role="caregiver",
+        phone_e164=member.phone_e164,
+        active=member.active,
+    )
+
+
+def revoke_member_access(
+    db: Session,
+    household: Household,
+    actor: HouseholdMember,
+    member_id: str,
+) -> MemberDetail:
+    target = db.scalar(
+        select(HouseholdMember).where(
+            HouseholdMember.id == member_id,
+            HouseholdMember.household_id == household.id,
+        )
+    )
+    if not target:
+        raise HTTPException(status_code=404, detail="Resource unavailable in this household.")
+    if target.id == actor.id or target.role == "older_adult":
+        raise HTTPException(status_code=403, detail="Cannot revoke your own or the older adult's access.")
+
+    target.active = False
+    ts = now_in_zone(household.time_zone)
+    append_record_book_entry(
+        db,
+        household.id,
+        "family.revoked",
+        actor,
+        {"member_id": target.id, "summary": f"{actor.name} revoked access for {target.name}"},
+        ts,
+    )
+    db.commit()
+    db.refresh(target)
+    return MemberDetail(
+        id=target.id,
+        name=target.name,
+        role=target.role,  # type: ignore[arg-type]
+        phone_e164=target.phone_e164,
+        active=target.active,
+    )
+
+
+def add_wellness_entry(
+    db: Session,
+    household: Household,
+    actor: HouseholdMember,
+    body: WellnessCreateRequest,
+) -> WellnessEntryOut:
+    ts = now_in_zone(household.time_zone)
+    encrypted_note = encrypt_text(body.note)
+    entry_hash = compute_sha256_chain("WELLNESS", encrypted_note, ts, actor.id, f"wellness.{body.mood}")
+    entry = WellnessEntry(
+        id=f"well-{uuid4().hex[:8]}",
+        household_id=household.id,
+        author_id=actor.id,
+        mood=body.mood,
+        encrypted_note=encrypted_note,
+        sha256_hash=entry_hash,
+        recorded_at=ts,
+    )
+    db.add(entry)
+    append_record_book_entry(
+        db,
+        household.id,
+        "wellness.logged",
+        actor,
+        {"wellness_id": entry.id, "summary": f"{actor.name} logged a '{body.mood}' wellness diary note"},
+        ts,
+    )
+    db.commit()
+    db.refresh(entry)
+    return WellnessEntryOut(
+        id=entry.id,
+        author=Member(id=actor.id, name=actor.name),
+        mood=entry.mood,
+        note=body.note,
+        sha256_hash=entry.sha256_hash,
+        recorded_at=entry.recorded_at,
+    )
+
+
+def list_wellness_entries(db: Session, household_id: str) -> list[WellnessEntryOut]:
+    rows = db.scalars(
+        select(WellnessEntry)
+        .where(WellnessEntry.household_id == household_id)
+        .order_by(WellnessEntry.recorded_at.desc())
+    ).all()
+    return [
+        WellnessEntryOut(
+            id=row.id,
+            author=Member(id=row.author.id, name=row.author.name),
+            mood=row.mood,
+            note=decrypt_text(row.encrypted_note),
+            sha256_hash=row.sha256_hash,
+            recorded_at=row.recorded_at,
+        )
+        for row in rows
+    ]
+
+
+def get_record_book(db: Session, household_id: str) -> RecordBookResponse:
+    rows = db.scalars(
+        select(RecordBookEntry)
+        .where(RecordBookEntry.household_id == household_id)
+        .order_by(RecordBookEntry.seq.desc())
+    ).all()
+    chain_valid = verify_sha256_chain(list(rows))
+    items: list[RecordBookItemOut] = []
+    for row in rows:
+        payload = decrypt_json(row.encrypted_payload)
+        summary = str(payload.get("summary") or row.event_type)
+        items.append(
+            RecordBookItemOut(
+                id=row.id,
+                seq=row.seq,
+                event_type=row.event_type,
+                actor_name=row.actor_name,
+                summary=summary,
+                prev_hash=row.prev_hash,
+                entry_hash=row.entry_hash,
+                created_at=row.created_at,
+            )
+        )
+    return RecordBookResponse(household_id=household_id, chain_valid=chain_valid, entries=items)

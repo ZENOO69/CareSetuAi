@@ -1,0 +1,191 @@
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import select
+from app.core.security import verify_sha256_chain
+from app.db.models import RecordBookEntry, WellnessEntry
+from app.db.seed import seed_demo_household
+from app.db.session import Base, SessionLocal, engine
+from app.main import app
+
+
+@pytest.fixture(autouse=True)
+def clean_db():
+    Base.metadata.drop_all(bind=engine)
+    Base.metadata.create_all(bind=engine)
+    with SessionLocal() as db:
+        seed_demo_household(db)
+    yield
+
+
+client = TestClient(app)
+
+
+def test_health():
+    res = client.get("/health")
+    assert res.status_code == 200
+    assert res.json() == {"status": "ok"}
+
+
+def test_handover_accept_and_complete_lifecycle():
+    today = client.get("/api/v1/households/home-1/today", headers={"X-Demo-Actor": "mem-1"})
+    assert today.status_code == 200
+    groceries = next(item for item in today.json()["items"] if item["id"] == "task-2")
+    assert groceries["owner"]["name"] == "Asha"
+    assert groceries["version"] == 1
+
+    # Asha offers handover to Ravi -> Asha remains owner at v2
+    offer = client.post(
+        "/api/v1/households/home-1/tasks/task-2/handovers",
+        headers={"X-Demo-Actor": "mem-1"},
+        json={"recipient_id": "mem-2", "expected_version": 1},
+    )
+    assert offer.status_code == 201
+    offered = offer.json()
+    assert offered["owner"]["name"] == "Asha"
+    assert offered["version"] == 2
+    req_id = offered["pending_handover"]["id"]
+
+    # Stale expected_version returns 409
+    stale = client.post(
+        f"/api/v1/households/home-1/handovers/{req_id}/response",
+        headers={"X-Demo-Actor": "mem-2"},
+        json={"decision": "accept", "expected_version": 1},
+    )
+    assert stale.status_code == 409
+
+    # Ravi accepts -> Ravi becomes owner at v3
+    accept = client.post(
+        f"/api/v1/households/home-1/handovers/{req_id}/response",
+        headers={"X-Demo-Actor": "mem-2"},
+        json={"decision": "accept", "expected_version": 2},
+    )
+    assert accept.status_code == 200
+    assert accept.json()["owner"]["name"] == "Ravi"
+    assert accept.json()["version"] == 3
+    assert accept.json()["pending_handover"] is None
+
+    # Ravi marks done -> v4
+    done = client.post(
+        "/api/v1/households/home-1/tasks/task-2/complete",
+        headers={"X-Demo-Actor": "mem-2"},
+        json={"expected_version": 3},
+    )
+    assert done.status_code == 200
+    assert done.json()["status"] == "done"
+    assert done.json()["version"] == 4
+
+
+def test_handover_decline_and_permissions():
+    offer = client.post(
+        "/api/v1/households/home-1/tasks/task-2/handovers",
+        headers={"X-Demo-Actor": "mem-1"},
+        json={"recipient_id": "mem-2", "expected_version": 1},
+    )
+    req_id = offer.json()["pending_handover"]["id"]
+
+    # Older adult Meera cannot respond or complete
+    denied = client.post(
+        f"/api/v1/households/home-1/handovers/{req_id}/response",
+        headers={"X-Demo-Actor": "mem-3"},
+        json={"decision": "accept", "expected_version": 2},
+    )
+    assert denied.status_code == 403
+
+    # Ravi declines -> Asha remains owner at v3
+    decline = client.post(
+        f"/api/v1/households/home-1/handovers/{req_id}/response",
+        headers={"X-Demo-Actor": "mem-2"},
+        json={"decision": "decline", "expected_version": 2},
+    )
+    assert decline.status_code == 200
+    assert decline.json()["owner"]["name"] == "Asha"
+    assert decline.json()["version"] == 3
+    assert decline.json()["pending_handover"] is None
+
+    # Cross-household access denied with 404
+    cross = client.get("/api/v1/households/other-home/today", headers={"X-Demo-Actor": "mem-1"})
+    assert cross.status_code == 404
+
+
+def test_encrypted_wellness_sha256_record_book_and_sos():
+    # Wellness diary stores ciphertext in DB, returns decrypted note to authorized member
+    secret_note = "Blood pressure normal at 118/76, ate lunch well."
+    w_res = client.post(
+        "/api/v1/households/home-1/wellness",
+        headers={"X-Demo-Actor": "mem-1"},
+        json={"mood": "calm", "note": secret_note},
+    )
+    assert w_res.status_code == 201
+    assert w_res.json()["note"] == secret_note
+
+    with SessionLocal() as db:
+        row = db.scalar(select(WellnessEntry).where(WellnessEntry.household_id == "home-1"))
+        assert row is not None
+        assert secret_note not in row.encrypted_note
+        assert len(row.sha256_hash) == 64
+
+    # Trigger SOS alert
+    sos_res = client.post(
+        "/api/v1/households/home-1/sos",
+        headers={"X-Demo-Actor": "mem-3"},
+        json={"reason": "Missed evening medicine countdown", "notify_phone": "+919800000099"},
+    )
+    assert sos_res.status_code == 201
+    assert "+919800000099" in sos_res.json()["recipients_summary"]
+    assert len(sos_res.json()["sha256_hash"]) == 64
+
+    # Record book chain integrity check
+    hist = client.get("/api/v1/households/home-1/history", headers={"X-Demo-Actor": "mem-1"})
+    assert hist.status_code == 200
+    assert hist.json()["chain_valid"] is True
+    assert len(hist.json()["entries"]) >= 3
+
+    # Verify tampering breaks SHA-256 chain
+    with SessionLocal() as db:
+        entries = list(db.scalars(select(RecordBookEntry)).all())
+        assert verify_sha256_chain(entries) is True
+        entries[0].entry_hash = "0" * 64
+        assert verify_sha256_chain(entries) is False
+
+
+def test_schedule_create_and_family_invite_revoke():
+    created = client.post(
+        "/api/v1/households/home-1/tasks",
+        headers={"X-Demo-Actor": "mem-1"},
+        json={
+            "title": "Evening walk",
+            "kind": "routine",
+            "due_at": "2027-01-10T19:00:00+05:30",
+            "owner_id": "mem-2",
+        },
+    )
+    assert created.status_code == 201
+    assert created.json()["owner"]["name"] == "Ravi"
+
+    invited = client.post(
+        "/api/v1/households/home-1/members",
+        headers={"X-Demo-Actor": "mem-1"},
+        json={"name": "Kiran", "phone_e164": "+919811112222"},
+    )
+    assert invited.status_code == 201
+    kiran_id = invited.json()["id"]
+
+    # Kiran can read today while active
+    assert (
+        client.get("/api/v1/households/home-1/today", headers={"X-Demo-Actor": kiran_id}).status_code
+        == 200
+    )
+
+    # Revoke Kiran's access
+    revoked = client.post(
+        f"/api/v1/households/home-1/members/{kiran_id}/revoke",
+        headers={"X-Demo-Actor": "mem-1"},
+    )
+    assert revoked.status_code == 200
+    assert revoked.json()["active"] is False
+
+    # Revoked member can no longer read today
+    assert (
+        client.get("/api/v1/households/home-1/today", headers={"X-Demo-Actor": kiran_id}).status_code
+        == 403
+    )
