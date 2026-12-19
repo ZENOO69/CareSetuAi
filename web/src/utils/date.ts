@@ -2,6 +2,40 @@ import type { Task } from '@/types/domain';
 
 export const DEFAULT_HOUSEHOLD_TZ = 'Asia/Kolkata';
 
+const timeFormatters = new Map<string, Intl.DateTimeFormat>();
+const dateFormatters = new Map<string, Intl.DateTimeFormat>();
+
+function getTimeFormatter(locale: string, timeZone: string): Intl.DateTimeFormat {
+  const key = `${locale}|${timeZone}`;
+  let formatter = timeFormatters.get(key);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat(locale, {
+      hour: 'numeric',
+      minute: '2-digit',
+      hour12: true,
+      timeZone,
+    });
+    timeFormatters.set(key, formatter);
+  }
+  return formatter;
+}
+
+function getDateFormatter(locale: string, timeZone: string): Intl.DateTimeFormat {
+  const key = `${locale}|${timeZone}`;
+  let formatter = dateFormatters.get(key);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat(locale, {
+      weekday: 'long',
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+      timeZone,
+    });
+    dateFormatters.set(key, formatter);
+  }
+  return formatter;
+}
+
 export function formatTimeInZone(
   isoString: string,
   timeZone: string = DEFAULT_HOUSEHOLD_TZ,
@@ -11,12 +45,7 @@ export function formatTimeInZone(
   if (Number.isNaN(date.getTime())) {
     return isoString;
   }
-  return new Intl.DateTimeFormat(locale, {
-    hour: 'numeric',
-    minute: '2-digit',
-    hour12: true,
-    timeZone,
-  }).format(date);
+  return getTimeFormatter(locale, timeZone).format(date);
 }
 
 export function formatLocalDate(
@@ -28,13 +57,7 @@ export function formatLocalDate(
   if (Number.isNaN(date.getTime())) {
     return isoDate;
   }
-  return new Intl.DateTimeFormat(locale, {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-    timeZone,
-  }).format(date);
+  return getDateFormatter(locale, timeZone).format(date);
 }
 
 export function isTaskOverdue(task: Task, nowIso: string): boolean {

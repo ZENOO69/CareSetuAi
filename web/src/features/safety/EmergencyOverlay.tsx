@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
+import { useAuth } from '@/features/auth/useAuth';
 import { useEmergencyMutations } from '@/features/tasks/useTodayPlan';
 import { useUIStore } from '@/stores/uiStore';
 import { formatTimeInZone } from '@/utils/date';
@@ -29,6 +30,8 @@ function formatElapsed(createdAtIso: string, nowMs: number): string {
 }
 
 export function EmergencyOverlay({ householdId = 'home-1' }: { householdId?: string }) {
+  const { account } = useAuth();
+  const demoActorId = useUIStore((s) => s.demoActorId);
   const consumerMode = useUIStore((s) => s.consumerMode);
   const caretakerToken = useUIStore((s) => s.caretakerToken);
   const emergencies = useUIStore((s) => s.emergencies);
@@ -36,6 +39,9 @@ export function EmergencyOverlay({ householdId = 'home-1' }: { householdId?: str
   const soundBlockedReason = useUIStore((s) => s.soundBlockedReason);
   const localSilencedIds = useUIStore((s) => s.localSilencedIds);
   const silenceEmergencyLocally = useUIStore((s) => s.silenceEmergencyLocally);
+
+  const effectiveRole = account ? account.role : demoActorId === 'mem-3' ? 'older_adult' : 'caregiver';
+  const isElderRole = effectiveRole === 'older_adult';
 
   const { silenceEmergencyMut, acknowledgeEmergencyMut, resolveEmergencyMut } =
     useEmergencyMutations(householdId);
@@ -246,20 +252,31 @@ export function EmergencyOverlay({ householdId = 'home-1' }: { householdId?: str
             <span>{isLocallySilenced ? 'ALARM SILENCED' : 'SILENCE ALARM'}</span>
           </Button>
 
-          <Button
-            variant="default"
-            size="elder"
-            className="min-h-[54px] bg-sky-600 font-bold text-white hover:bg-sky-500"
-            disabled={!isActive || acknowledgeEmergencyMut.isPending}
-            onClick={() => acknowledgeEmergencyMut.mutate({ emergencyId: unresolved.id })}
-          >
-            <ShieldAlert className="h-5 w-5" aria-hidden="true" />
-            <span>
-              {unresolved.status === 'ACKNOWLEDGED'
-                ? `ACKNOWLEDGED (${unresolved.acknowledged_by_name ?? 'Caregiver'})`
-                : 'ACKNOWLEDGE ALERT'}
-            </span>
-          </Button>
+          {!isElderRole ? (
+            <Button
+              variant="default"
+              size="elder"
+              className="min-h-[54px] bg-sky-600 font-bold text-white hover:bg-sky-500"
+              disabled={!isActive || acknowledgeEmergencyMut.isPending}
+              onClick={() => acknowledgeEmergencyMut.mutate({ emergencyId: unresolved.id })}
+            >
+              <ShieldAlert className="h-5 w-5" aria-hidden="true" />
+              <span>
+                {unresolved.status === 'ACKNOWLEDGED'
+                  ? `ACKNOWLEDGED (${unresolved.acknowledged_by_name ?? 'Caregiver'})`
+                  : 'ACKNOWLEDGE ALERT'}
+              </span>
+            </Button>
+          ) : (
+            <div className="flex min-h-[54px] items-center justify-center gap-2 rounded-[var(--radius-md)] border border-sky-300/40 bg-sky-950/60 px-4 text-center text-sm font-semibold text-sky-100">
+              <ShieldAlert className="h-5 w-5 shrink-0 text-sky-300" aria-hidden="true" />
+              <span>
+                {unresolved.status === 'ACKNOWLEDGED'
+                  ? `Caregiver responding: ${unresolved.acknowledged_by_name ?? 'Caregiver'}`
+                  : 'Caregivers alerted · Waiting for response'}
+              </span>
+            </div>
+          )}
 
           <Button
             variant="default"

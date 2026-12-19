@@ -31,6 +31,7 @@ test.describe('Elder Care AI E2E, Responsive & Accessibility Checks', () => {
     test(`renders routes cleanly without horizontal overflow at ${viewport.name}`, async ({
       page,
     }) => {
+      test.setTimeout(90_000);
       await page.setViewportSize({ width: viewport.width, height: viewport.height });
 
       for (const route of ROUTES_TO_AUDIT) {

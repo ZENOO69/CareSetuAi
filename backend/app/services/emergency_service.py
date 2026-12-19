@@ -563,8 +563,11 @@ def resolve_emergency(
     emergency_id: str,
     body: EmergencyActionRequest | None = None,
 ) -> EmergencyOut:
-    if actor.role != "caregiver":
-        raise HTTPException(status_code=403, detail="Only a caregiver may mark an emergency as safe/resolved.")
+    if actor.role not in {"caregiver", "older_adult"}:
+        raise HTTPException(
+            status_code=403,
+            detail="Only an active household caregiver or older adult may mark this alert safe.",
+        )
     row = _get_household_emergency(db, household.id, emergency_id)
     if row.status == "RESOLVED":
         return _serialize_emergency(row)

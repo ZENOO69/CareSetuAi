@@ -590,7 +590,7 @@ def resolve_emergency(
     household_id: str,
     emergency_id: str,
     body: EmergencyActionRequest | None = None,
-    actor: HouseholdMember = Depends(require_caregiver),
+    actor: HouseholdMember = Depends(get_verified_actor),
     db: Session = Depends(get_db),
 ) -> EmergencyOut:
     household = _require_household(db, household_id)

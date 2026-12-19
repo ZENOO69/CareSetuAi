@@ -608,6 +608,37 @@ def test_dual_auth_roles_firebase_uid_rbac_and_cross_household_isolation(monkeyp
     outside_headers = {"Authorization": f"Bearer {other_household_care.json()['access_token']}"}
     assert client.get("/api/v1/households/home-1/today", headers=outside_headers).status_code == 403
 
+    elder_emg = client.post(
+        "/api/v1/households/home-1/emergencies",
+        headers=elder_headers,
+        json={"emergency_type": "manual_sos", "reason": "Elder pressed SOS"},
+    )
+    assert elder_emg.status_code == 201
+    elder_eid = elder_emg.json()["id"]
+    assert (
+        client.post(
+            f"/api/v1/households/home-1/emergencies/{elder_eid}/acknowledge",
+            headers=elder_headers,
+            json={},
+        ).status_code
+        == 403
+    )
+    assert (
+        client.post(
+            f"/api/v1/households/home-1/emergencies/{elder_eid}/resolve",
+            headers=outside_headers,
+            json={},
+        ).status_code
+        == 403
+    )
+    elder_resolve = client.post(
+        f"/api/v1/households/home-1/emergencies/{elder_eid}/resolve",
+        headers=elder_headers,
+        json={"note": "Elder confirmed safe"},
+    )
+    assert elder_resolve.status_code == 200
+    assert elder_resolve.json()["status"] == "RESOLVED"
+
     created_task = client.post(
         "/api/v1/households/home-1/tasks",
         headers=care_headers,

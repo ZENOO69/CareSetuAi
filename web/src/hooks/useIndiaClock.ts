@@ -10,19 +10,44 @@ import {
 import { useUIStore } from '@/stores/uiStore';
 import type { EmergencyOut } from '@/types/domain';
 
+const IST_ISO_FORMATTER = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'Asia/Kolkata',
+  hourCycle: 'h23',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+  second: '2-digit',
+});
+
 function formatIstIso(epochMs: number): string {
-  const parts = new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Asia/Kolkata',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-    hour12: false,
-  }).formatToParts(new Date(epochMs));
+  const parts = IST_ISO_FORMATTER.formatToParts(new Date(epochMs));
   const map = Object.fromEntries(parts.map((p) => [p.type, p.value]));
   return `${map.year}-${map.month}-${map.day}T${map.hour}:${map.minute}:${map.second}+05:30`;
+}
+
+function closeSocketSafely(ws: WebSocket | null): void {
+  if (!ws) return;
+  if (ws.readyState === WebSocket.OPEN) {
+    ws.onclose = null;
+    ws.onerror = null;
+    ws.onmessage = null;
+    ws.close(1000, 'cleanup');
+    return;
+  }
+  if (ws.readyState === WebSocket.CONNECTING) {
+    ws.onmessage = null;
+    ws.onerror = null;
+    ws.onclose = null;
+    ws.onopen = () => {
+      try {
+        ws.close(1000, 'cancelled');
+      } catch {
+        return;
+      }
+    };
+  }
 }
 
 export function useIndiaClockEffect(): void {
@@ -34,31 +59,70 @@ export function useIndiaClockEffect(): void {
 
     let offsetMs = 0;
     let cancelled = false;
+    let minuteTimer: number | undefined;
+    let resyncTimer: number | undefined;
+    let lastMinuteKey = '';
+
+    const publishClock = () => {
+      if (cancelled) return;
+      const nowIst = formatIstIso(Date.now() + offsetMs);
+      const minuteKey = nowIst.slice(0, 16);
+      if (minuteKey === lastMinuteKey) return;
+      lastMinuteKey = minuteKey;
+      React.startTransition(() => {
+        if (!cancelled) {
+          setDemoClockIso(nowIst);
+        }
+      });
+    };
+
+    const scheduleNextMinuteTick = () => {
+      if (cancelled) return;
+      if (minuteTimer) window.clearTimeout(minuteTimer);
+      const syncedNow = Date.now() + offsetMs;
+      const msToNextMinute = 60_000 - (syncedNow % 60_000) + 60;
+      minuteTimer = window.setTimeout(() => {
+        if (cancelled) return;
+        publishClock();
+        scheduleNextMinuteTick();
+      }, msToNextMinute);
+    };
 
     const syncServerTime = async () => {
       try {
         const res = await fetchMumbaiTime();
         if (cancelled) return;
         offsetMs = res.epoch_ms - Date.now();
-        setIndiaTimeSync(offsetMs, res.source);
-        setDemoClockIso(formatIstIso(Date.now() + offsetMs));
+        React.startTransition(() => {
+          if (cancelled) return;
+          setIndiaTimeSync(offsetMs, res.source);
+          const syncedIso = formatIstIso(Date.now() + offsetMs);
+          lastMinuteKey = syncedIso.slice(0, 16);
+          setDemoClockIso(syncedIso);
+        });
+        scheduleNextMinuteTick();
       } catch {
         return;
       }
     };
 
+    const scheduleResync = () => {
+      if (cancelled) return;
+      resyncTimer = window.setTimeout(async () => {
+        await syncServerTime();
+        scheduleResync();
+      }, 60_000);
+    };
+
+    publishClock();
+    scheduleNextMinuteTick();
     void syncServerTime();
-    const tickTimer = window.setInterval(() => {
-      setDemoClockIso(formatIstIso(Date.now() + offsetMs));
-    }, 1000);
-    const resyncTimer = window.setInterval(() => {
-      void syncServerTime();
-    }, 60_000);
+    scheduleResync();
 
     return () => {
       cancelled = true;
-      window.clearInterval(tickTimer);
-      window.clearInterval(resyncTimer);
+      if (minuteTimer) window.clearTimeout(minuteTimer);
+      if (resyncTimer) window.clearTimeout(resyncTimer);
     };
   }, [setDemoClockIso, setIndiaTimeSync]);
 }
@@ -102,19 +166,25 @@ export function useEmergencyRealtimeEffect(householdId: string = DEFAULT_HOUSEHO
       if (cancelled) return;
       try {
         const url = getEmergencyWebSocketUrl(householdId);
-        socket = new WebSocket(url);
+        const currentSocket = new WebSocket(url);
+        socket = currentSocket;
 
-        socket.onopen = () => {
-          if (cancelled) return;
+        currentSocket.onopen = () => {
+          if (cancelled || socket !== currentSocket) {
+            currentSocket.close(1000, 'cancelled');
+            return;
+          }
           setWsConnected(true);
+          if (pingTimer) window.clearInterval(pingTimer);
           pingTimer = window.setInterval(() => {
-            if (socket?.readyState === WebSocket.OPEN) {
-              socket.send('ping');
+            if (socket === currentSocket && currentSocket.readyState === WebSocket.OPEN) {
+              currentSocket.send('ping');
             }
           }, 25_000);
         };
 
-        socket.onmessage = (event) => {
+        currentSocket.onmessage = (event) => {
+          if (cancelled || socket !== currentSocket) return;
           try {
             const msg = JSON.parse(event.data) as {
               event?: string;
@@ -134,23 +204,26 @@ export function useEmergencyRealtimeEffect(householdId: string = DEFAULT_HOUSEHO
           }
         };
 
-        socket.onclose = () => {
-          setWsConnected(false);
+        currentSocket.onclose = () => {
           if (pingTimer) window.clearInterval(pingTimer);
+          if (socket !== currentSocket) return;
+          setWsConnected(false);
           if (!cancelled) {
             reconnectTimer = window.setTimeout(connectWs, 3500);
           }
         };
 
-        socket.onerror = () => {
-          setWsConnected(false);
+        currentSocket.onerror = () => {
+          if (socket === currentSocket && !cancelled) {
+            setWsConnected(false);
+          }
         };
       } catch {
         setWsConnected(false);
       }
     };
 
-    connectWs();
+    const connectTimer = window.setTimeout(connectWs, 60);
 
     const unsubFirestore = subscribeFirestoreEmergencies(householdId, (items) => {
       if (!cancelled) {
@@ -168,15 +241,22 @@ export function useEmergencyRealtimeEffect(householdId: string = DEFAULT_HOUSEHO
     void subscribeForegroundPush((title, body) => {
       addToast({ title, description: body, variant: 'warning' });
     }).then((unsub) => {
-      unsubPush = unsub;
+      if (cancelled) {
+        unsub?.();
+      } else {
+        unsubPush = unsub;
+      }
     });
 
     return () => {
       cancelled = true;
       setWsConnected(false);
+      if (connectTimer) window.clearTimeout(connectTimer);
       if (pingTimer) window.clearInterval(pingTimer);
       if (reconnectTimer) window.clearTimeout(reconnectTimer);
-      socket?.close();
+      const activeSocket = socket;
+      socket = null;
+      closeSocketSafely(activeSocket);
       unsubFirestore();
       unsubSchedule();
       unsubPush?.();

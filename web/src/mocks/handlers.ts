@@ -661,7 +661,9 @@ export const handlers = [
   http.post('http://*/api/v1/households/:householdId/emergencies/:emergencyId/resolve', async ({ params, request }) => {
     const actorId = resolveActorId(request) ?? 'mem-1';
     const actor = DEMO_ACTORS[actorId];
-    if (actor.role !== 'caregiver') return problem(403, 'Only a caregiver may mark safe.');
+    if (!actor || (actor.role !== 'caregiver' && actor.role !== 'older_adult')) {
+      return problem(403, 'Only a verified household member may mark safe.');
+    }
     const body = (await request.json()) as EmergencyActionRequest;
     const out = resolveDemoEmergency({ id: actor.id, name: actor.name }, String(params.emergencyId), body);
     return out ? HttpResponse.json(out, { status: 200 }) : problem(404, 'Emergency not found');

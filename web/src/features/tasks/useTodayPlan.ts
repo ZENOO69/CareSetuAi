@@ -166,6 +166,13 @@ export function useEmergencyMutations(householdId: string = DEFAULT_HOUSEHOLD_ID
         variant: 'info',
       });
     },
+    onError: (err) => {
+      addToast({
+        title: 'Could not silence alarm',
+        description: err instanceof Error ? err.message : 'Unable to silence emergency alert.',
+        variant: 'error',
+      });
+    },
   });
 
   const acknowledgeEmergencyMut = useMutation({
