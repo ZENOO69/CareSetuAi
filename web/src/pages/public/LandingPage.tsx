@@ -1,7 +1,7 @@
 import {
   ArrowRight,
-  ArrowRightLeft,
   CalendarCheck2,
+  Database,
   HeartHandshake,
   Lock,
   UserRoundCheck,
@@ -12,6 +12,8 @@ import { Button } from '@/components/ui/Button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/Card';
 import { Container } from '@/components/ui/Container';
 import { LanguageSwitcher } from '@/components/shared/LanguageSwitcher';
+import { AuthPortalCard } from '@/features/auth/AuthPortalCard';
+import { FirebaseStatusWidget } from '@/features/system/FirebaseStatusWidget';
 import { useI18n } from '@/i18n/useI18n';
 
 export function LandingPage() {
@@ -19,8 +21,8 @@ export function LandingPage() {
 
   return (
     <Container size="wide" className="space-y-8">
-      <section className="rounded-[var(--radius-xl)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6 shadow-[var(--shadow-sm)] sm:p-10">
-        <div className="max-w-3xl space-y-5">
+      <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-12">
+        <div className="space-y-6 lg:col-span-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <Badge variant="primary">
               <HeartHandshake className="h-3.5 w-3.5" aria-hidden="true" />
@@ -29,107 +31,82 @@ export function LandingPage() {
             <LanguageSwitcher />
           </div>
 
-          <h1 className="text-3xl font-bold tracking-tight text-[var(--text-primary)] sm:text-4xl lg:text-5xl">
-            {t.landing.title}
-          </h1>
-          <p className="text-lg leading-relaxed text-[var(--text-secondary)]">
-            {t.landing.subtitle}
-          </p>
-
-          <div className="flex flex-wrap gap-3 pt-2">
-            <Button asChild size="elder">
-              <Link to="/my-day">
-                <UserRoundCheck className="h-5 w-5" aria-hidden="true" />
-                <span>{t.landing.openElderBtn}</span>
-                <ArrowRight className="h-5 w-5" aria-hidden="true" />
-              </Link>
-            </Button>
-            <Button asChild size="elder" variant="outline">
-              <Link to="/today">
-                <CalendarCheck2 className="h-5 w-5" aria-hidden="true" />
-                <span>{t.landing.openTodayBtn}</span>
-              </Link>
-            </Button>
-            <Button asChild size="elder" variant="secondary">
-              <Link to="/handovers">
-                <ArrowRightLeft className="h-5 w-5" aria-hidden="true" />
-                <span>{t.landing.openHandoversBtn}</span>
-              </Link>
-            </Button>
+          <div className="space-y-3">
+            <h1 className="text-3xl font-bold tracking-tight text-[var(--text-primary)] sm:text-4xl">
+              {t.landing.title}
+            </h1>
+            <p className="text-base leading-relaxed text-[var(--text-secondary)] sm:text-lg">
+              {t.landing.subtitle}
+            </p>
           </div>
+
+          <Card className="border-[var(--brand-primary)] bg-[var(--brand-primary-soft)]/45">
+            <CardHeader className="pb-3">
+              <CardTitle className="text-lg">{t.landing.elderFirstTitle}</CardTitle>
+              <CardDescription className="text-sm text-[var(--text-primary)]">
+                {t.landing.elderFirstDesc}
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="flex flex-wrap gap-3">
+              <Button asChild size="elder">
+                <Link to="/my-day">
+                  <UserRoundCheck className="h-5 w-5" aria-hidden="true" />
+                  <span>{t.landing.openElderBtn}</span>
+                  <ArrowRight className="h-5 w-5" aria-hidden="true" />
+                </Link>
+              </Button>
+              <Button asChild size="elder" variant="outline">
+                <Link to="/today">
+                  <CalendarCheck2 className="h-5 w-5" aria-hidden="true" />
+                  <span>{t.landing.openTodayBtn}</span>
+                </Link>
+              </Button>
+            </CardContent>
+          </Card>
+
+          <FirebaseStatusWidget />
         </div>
-      </section>
 
-      <Card className="border-[var(--brand-primary)] bg-[var(--brand-primary-soft)]/50">
-        <CardHeader>
-          <CardTitle className="text-xl">{t.landing.elderFirstTitle}</CardTitle>
-          <CardDescription className="text-base text-[var(--text-primary)]">
-            {t.landing.elderFirstDesc}
-          </CardDescription>
-        </CardHeader>
-      </Card>
+        <div className="space-y-5 lg:col-span-6">
+          <AuthPortalCard initialTab="login" />
 
-      <section aria-labelledby="pillars-heading" className="space-y-4">
-        <h2 id="pillars-heading" className="text-xl font-bold">
-          {t.landing.pillarsHeading}
-        </h2>
-        <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-4">
-          <Card>
-            <CardHeader>
-              <CalendarCheck2 className="h-6 w-6 text-[var(--brand-primary)]" aria-hidden="true" />
-              <CardTitle className="mt-2">{t.landing.pillar1Title}</CardTitle>
-              <CardDescription>{t.landing.pillar1Desc}</CardDescription>
+          <Card className="bg-[var(--bg-surface-muted)]">
+            <CardHeader className="pb-2">
+              <CardTitle className="flex items-center gap-2 text-base">
+                <Database className="h-4 w-4 text-[var(--brand-primary)]" aria-hidden="true" />
+                <span>Care Operations &amp; Database Intake</span>
+              </CardTitle>
+              <CardDescription>
+                Open company coordination tools, encrypted record book, or store profile intake
+                records directly.
+              </CardDescription>
             </CardHeader>
-          </Card>
-
-          <Card>
-            <CardHeader>
-              <ArrowRightLeft className="h-6 w-6 text-[var(--accent-warm)]" aria-hidden="true" />
-              <CardTitle className="mt-2">{t.landing.pillar2Title}</CardTitle>
-              <CardDescription>{t.landing.pillar2Desc}</CardDescription>
-            </CardHeader>
-          </Card>
-
-          <Card>
-            <CardHeader>
-              <UserRoundCheck className="h-6 w-6 text-[var(--status-success)]" aria-hidden="true" />
-              <CardTitle className="mt-2">{t.landing.pillar3Title}</CardTitle>
-              <CardDescription>{t.landing.pillar3Desc}</CardDescription>
-            </CardHeader>
-          </Card>
-
-          <Card>
-            <CardHeader>
-              <Lock className="h-6 w-6 text-[var(--status-info)]" aria-hidden="true" />
-              <CardTitle className="mt-2">{t.landing.pillar4Title}</CardTitle>
-              <CardDescription>{t.landing.pillar4Desc}</CardDescription>
-            </CardHeader>
+            <CardContent className="flex flex-wrap gap-2">
+              <Button asChild size="sm" variant="outline">
+                <Link to="/database">Database &amp; Firebase</Link>
+              </Button>
+              <Button asChild size="sm" variant="outline">
+                <Link to="/schedule">{t.nav.schedule}</Link>
+              </Button>
+              <Button asChild size="sm" variant="outline">
+                <Link to="/handovers">{t.nav.handovers}</Link>
+              </Button>
+              <Button asChild size="sm" variant="outline">
+                <Link to="/wellness">{t.nav.wellness}</Link>
+              </Button>
+              <Button asChild size="sm" variant="outline">
+                <Link to="/family">{t.nav.family}</Link>
+              </Button>
+              <Button asChild size="sm" variant="outline">
+                <Link to="/history">
+                  <Lock className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>{t.nav.recordBook}</span>
+                </Link>
+              </Button>
+            </CardContent>
           </Card>
         </div>
-      </section>
-
-      <section aria-labelledby="tools-heading">
-        <Card className="bg-[var(--bg-surface-muted)]">
-          <CardHeader>
-            <CardTitle id="tools-heading">{t.landing.toolsHeading}</CardTitle>
-            <CardDescription>{t.landing.toolsDesc}</CardDescription>
-          </CardHeader>
-          <CardContent className="flex flex-wrap gap-3">
-            <Button asChild variant="outline">
-              <Link to="/schedule">{t.nav.schedule}</Link>
-            </Button>
-            <Button asChild variant="outline">
-              <Link to="/wellness">{t.nav.wellness}</Link>
-            </Button>
-            <Button asChild variant="outline">
-              <Link to="/family">{t.nav.family}</Link>
-            </Button>
-            <Button asChild variant="outline">
-              <Link to="/history">{t.nav.recordBook}</Link>
-            </Button>
-          </CardContent>
-        </Card>
-      </section>
+      </div>
     </Container>
   );
 }

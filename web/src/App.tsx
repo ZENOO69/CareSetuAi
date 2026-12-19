@@ -45,6 +45,9 @@ const HistoryPage = React.lazy(() =>
 const WellnessDiaryPage = React.lazy(() =>
   import('@/features/ai/WellnessDiaryPage').then((m) => ({ default: m.WellnessDiaryPage })),
 );
+const DatabaseConsolePage = React.lazy(() =>
+  import('@/features/system/DatabaseConsolePage').then((m) => ({ default: m.DatabaseConsolePage })),
+);
 const SettingsPage = React.lazy(() =>
   import('@/pages/SettingsPage').then((m) => ({ default: m.SettingsPage })),
 );
@@ -89,6 +92,7 @@ export function AppRoutes() {
         <Route path="/schedule" element={<SchedulePage />} />
         <Route path="/wellness" element={<WellnessDiaryPage />} />
         <Route path="/history" element={<HistoryPage />} />
+        <Route path="/database" element={<DatabaseConsolePage />} />
         <Route path="/caregiver" element={<TodayView />} />
         <Route path="/today" element={<TodayView />} />
         <Route path="/handovers" element={<HandoversView />} />

@@ -33,7 +33,14 @@ function renderAtRoute(initialPath: string) {
 describe('CareSetu ElderCare Handover Workflow & Accessibility Views', () => {
   beforeEach(() => {
     resetDemoDb();
-    useUIStore.setState({ demoActorId: 'mem-1', language: 'en', elderLargeText: false, toasts: [] });
+    useUIStore.setState({
+      demoActorId: 'mem-1',
+      language: 'en',
+      elderLargeText: false,
+      toasts: [],
+      sessionToken: null,
+      sessionAccount: null,
+    });
   });
 
   it('completes the Asha -> Ravi accept handover and completion flow', async () => {
@@ -200,5 +207,30 @@ describe('CareSetu ElderCare Handover Workflow & Accessibility Views', () => {
     await user.click(screen.getByRole('button', { name: 'मराठी' }));
     await screen.findByRole('heading', { name: /नमस्कार, मीराबाई/i });
     expect(screen.getByRole('heading', { name: /^आता$/ })).toBeInTheDocument();
+  });
+
+  it('registers via initial Auth tabs and saves records in Database Console', async () => {
+    const user = userEvent.setup();
+    const homeView = renderAtRoute('/');
+
+    const createTab = await screen.findByRole('tab', { name: /Create Account/i });
+    await user.click(createTab);
+
+    await user.type(screen.getByLabelText(/Full name/i), 'Sunita Joshi');
+    await user.type(screen.getByLabelText(/Email address/i), 'sunita@caresetu.org');
+    await user.type(screen.getByLabelText(/^Password$/i), 'StrongPass123');
+    await user.type(screen.getByLabelText(/Confirm password/i), 'StrongPass123');
+    await user.click(screen.getByRole('button', { name: /Create Account & Store Credentials/i }));
+
+    await screen.findAllByText('Pick up groceries', {}, { timeout: 4000 });
+    homeView.unmount();
+
+    renderAtRoute('/database');
+    await screen.findByText(/Database Intake & Firebase Console/i, {}, { timeout: 4000 });
+    await user.type(screen.getByLabelText(/Full name/i), 'Dr. Deshmukh');
+    await user.type(screen.getByLabelText(/^Email$/i), 'deshmukh@clinic.org');
+    await user.click(screen.getByRole('button', { name: /Save Information to Database/i }));
+
+    await screen.findByText(/Dr\. Deshmukh/i);
   });
 });

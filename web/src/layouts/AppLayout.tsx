@@ -2,8 +2,10 @@ import * as React from 'react';
 import {
   ArrowRightLeft,
   BookHeart,
+  Building2,
   Calendar,
   CalendarCheck2,
+  Database,
   HeartHandshake,
   Home,
   Lock,
@@ -16,6 +18,7 @@ import {
   X,
 } from 'lucide-react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
+import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Container } from '@/components/ui/Container';
 import { DemoActorBar } from '@/components/shared/DemoActorBar';
@@ -31,24 +34,48 @@ interface NavItem {
   icon: React.ComponentType<{ className?: string }>;
 }
 
+interface NavGroup {
+  heading: string;
+  items: NavItem[];
+}
+
 export function AppLayout({ children }: { children: React.ReactNode }) {
   const [mobileOpen, setMobileOpen] = React.useState(false);
-  const { user, logout } = useAuth();
+  const { account, isAuthenticated, logout } = useAuth();
   const { t } = useI18n();
   const location = useLocation();
 
   const isElderRoute = location.pathname === '/my-day' || location.pathname === '/elder';
+  const isAuthPortalRoute =
+    location.pathname === '/' || location.pathname === '/login' || location.pathname === '/register';
+  const showSidebar = !isElderRoute && !isAuthPortalRoute;
 
-  const navItems: NavItem[] = [
-    { to: '/', label: t.nav.home, icon: Home },
-    { to: '/my-day', label: t.nav.myDay, icon: UserRoundCheck },
-    { to: '/today', label: t.nav.today, icon: CalendarCheck2 },
-    { to: '/schedule', label: t.nav.schedule, icon: Calendar },
-    { to: '/handovers', label: t.nav.handovers, icon: ArrowRightLeft },
-    { to: '/wellness', label: t.nav.wellness, icon: BookHeart },
-    { to: '/family', label: t.nav.family, icon: Users },
-    { to: '/history', label: t.nav.recordBook, icon: Lock },
-    { to: '/settings', label: t.nav.settings, icon: Settings },
+  const navGroups: NavGroup[] = [
+    {
+      heading: 'Care Operations',
+      items: [
+        { to: '/', label: t.nav.home, icon: Home },
+        { to: '/today', label: t.nav.today, icon: CalendarCheck2 },
+        { to: '/schedule', label: t.nav.schedule, icon: Calendar },
+        { to: '/handovers', label: t.nav.handovers, icon: ArrowRightLeft },
+        { to: '/my-day', label: t.nav.myDay, icon: UserRoundCheck },
+      ],
+    },
+    {
+      heading: 'Family & Safety',
+      items: [
+        { to: '/wellness', label: t.nav.wellness, icon: BookHeart },
+        { to: '/family', label: t.nav.family, icon: Users },
+        { to: '/history', label: t.nav.recordBook, icon: Lock },
+      ],
+    },
+    {
+      heading: 'System & Access',
+      items: [
+        { to: '/database', label: 'Database & Firebase', icon: Database },
+        { to: '/settings', label: t.nav.settings, icon: Settings },
+      ],
+    },
   ];
 
   return (
@@ -64,38 +91,21 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
 
       <header className="sticky top-0 z-40 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)]/95 backdrop-blur">
         <Container size="wide" className="flex min-h-16 items-center justify-between gap-3 py-2">
-          <Link
-            to="/"
-            className="flex shrink-0 items-center gap-2 text-lg font-bold tracking-tight text-[var(--brand-primary)]"
-          >
-            <HeartHandshake className="h-6 w-6 shrink-0" aria-hidden="true" />
-            <span>{t.brandName}</span>
-          </Link>
-
-          {!isElderRoute && (
-            <nav aria-label="Main navigation" className="hidden items-center gap-0.5 xl:flex">
-              {navItems.map((item) => {
-                const Icon = item.icon;
-                return (
-                  <NavLink
-                    key={item.to}
-                    to={item.to}
-                    className={({ isActive }) =>
-                      cn(
-                        'inline-flex items-center gap-1.5 rounded-[var(--radius-md)] px-2.5 py-2 text-sm font-semibold transition-colors',
-                        isActive
-                          ? 'bg-[var(--brand-primary-soft)] text-[var(--brand-primary)]'
-                          : 'text-[var(--text-secondary)] hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)]',
-                      )
-                    }
-                  >
-                    <Icon className="h-4 w-4" aria-hidden="true" />
-                    <span>{item.label}</span>
-                  </NavLink>
-                );
-              })}
-            </nav>
-          )}
+          <div className="flex items-center gap-3">
+            <Link
+              to="/"
+              className="flex shrink-0 items-center gap-2 text-lg font-bold tracking-tight text-[var(--brand-primary)]"
+            >
+              <HeartHandshake className="h-6 w-6 shrink-0" aria-hidden="true" />
+              <span>{t.brandName}</span>
+            </Link>
+            {account && (
+              <Badge variant="neutral" className="hidden sm:inline-flex">
+                <Building2 className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>{account.organization_name}</span>
+              </Badge>
+            )}
+          </div>
 
           <div className="flex items-center gap-2">
             {isElderRoute ? (
@@ -107,13 +117,13 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
               </Button>
             ) : (
               <>
-                <div className="hidden md:block">
+                <div className="hidden lg:block">
                   <LanguageSwitcher />
                 </div>
                 <div className="hidden sm:block">
                   <ThemeToggle />
                 </div>
-                {user ? (
+                {isAuthenticated ? (
                   <Button variant="outline" size="sm" onClick={() => void logout()}>
                     <ShieldCheck className="h-4 w-4" aria-hidden="true" />
                     <span>{t.nav.signOut}</span>
@@ -129,7 +139,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
 
                 <button
                   type="button"
-                  className="inline-flex h-11 w-11 items-center justify-center rounded-[var(--radius-md)] border border-[var(--border-subtle)] text-[var(--text-primary)] xl:hidden cursor-pointer"
+                  className="inline-flex h-11 w-11 items-center justify-center rounded-[var(--radius-md)] border border-[var(--border-subtle)] text-[var(--text-primary)] lg:hidden cursor-pointer"
                   aria-label={mobileOpen ? 'Close navigation menu' : 'Open navigation menu'}
                   aria-expanded={mobileOpen}
                   onClick={() => setMobileOpen((prev) => !prev)}
@@ -144,50 +154,88 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
         {!isElderRoute && mobileOpen && (
           <nav
             aria-label="Mobile navigation"
-            className="border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-3 xl:hidden"
+            className="border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-3 lg:hidden"
           >
-            <div className="flex flex-col gap-1">
-              {navItems.map((item) => {
-                const Icon = item.icon;
-                return (
-                  <NavLink
-                    key={item.to}
-                    to={item.to}
-                    onClick={() => setMobileOpen(false)}
-                    className={({ isActive }) =>
-                      cn(
-                        'flex min-h-[44px] items-center gap-2 rounded-[var(--radius-md)] px-3 py-2 text-sm font-semibold',
-                        isActive
-                          ? 'bg-[var(--brand-primary-soft)] text-[var(--brand-primary)]'
-                          : 'text-[var(--text-secondary)] hover:bg-[var(--bg-surface-muted)]',
-                      )
-                    }
-                  >
-                    <Icon className="h-4 w-4" aria-hidden="true" />
-                    <span>{item.label}</span>
-                  </NavLink>
-                );
-              })}
-              <div className="mt-2 flex flex-wrap items-center gap-2 border-t border-[var(--border-subtle)] pt-3">
+            <div className="space-y-4">
+              {navGroups.map((group) => (
+                <div key={group.heading} className="space-y-1">
+                  <p className="px-3 text-xs font-bold uppercase tracking-wider text-[var(--text-muted)]">
+                    {group.heading}
+                  </p>
+                  {group.items.map((item) => {
+                    const Icon = item.icon;
+                    return (
+                      <NavLink
+                        key={item.to}
+                        to={item.to}
+                        onClick={() => setMobileOpen(false)}
+                        className={({ isActive }) =>
+                          cn(
+                            'flex min-h-[44px] items-center gap-2 rounded-[var(--radius-md)] px-3 py-2 text-sm font-semibold',
+                            isActive
+                              ? 'bg-[var(--brand-primary-soft)] text-[var(--brand-primary)]'
+                              : 'text-[var(--text-secondary)] hover:bg-[var(--bg-surface-muted)]',
+                          )
+                        }
+                      >
+                        <Icon className="h-4 w-4" aria-hidden="true" />
+                        <span>{item.label}</span>
+                      </NavLink>
+                    );
+                  })}
+                </div>
+              ))}
+              <div className="flex flex-wrap items-center gap-2 border-t border-[var(--border-subtle)] pt-3">
                 <LanguageSwitcher />
                 <ThemeToggle />
-                {!user && (
-                  <Button asChild variant="default" size="sm" onClick={() => setMobileOpen(false)}>
-                    <Link to="/login">
-                      <LogIn className="h-4 w-4" aria-hidden="true" />
-                      <span>{t.nav.signIn}</span>
-                    </Link>
-                  </Button>
-                )}
               </div>
             </div>
           </nav>
         )}
       </header>
 
-      <main id="main-content" className="flex-1 py-6 sm:py-8">
-        {children}
-      </main>
+      <div className="flex flex-1">
+        {showSidebar && (
+          <aside
+            aria-label="Company workspace navigation"
+            className="hidden w-64 shrink-0 border-r border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 lg:block"
+          >
+            <nav className="space-y-6">
+              {navGroups.map((group) => (
+                <div key={group.heading} className="space-y-1">
+                  <p className="px-3 text-xs font-bold uppercase tracking-wider text-[var(--text-muted)]">
+                    {group.heading}
+                  </p>
+                  {group.items.map((item) => {
+                    const Icon = item.icon;
+                    return (
+                      <NavLink
+                        key={item.to}
+                        to={item.to}
+                        className={({ isActive }) =>
+                          cn(
+                            'flex min-h-[42px] items-center gap-2.5 rounded-[var(--radius-md)] px-3 py-2 text-sm font-semibold transition-colors',
+                            isActive
+                              ? 'bg-[var(--brand-primary-soft)] text-[var(--brand-primary)]'
+                              : 'text-[var(--text-secondary)] hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)]',
+                          )
+                        }
+                      >
+                        <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                        <span>{item.label}</span>
+                      </NavLink>
+                    );
+                  })}
+                </div>
+              ))}
+            </nav>
+          </aside>
+        )}
+
+        <main id="main-content" className="min-w-0 flex-1 py-6 sm:py-8">
+          {children}
+        </main>
+      </div>
 
       <footer className="border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] py-5 text-sm text-[var(--text-secondary)]">
         <Container size="wide" className="flex flex-wrap items-center justify-between gap-2">
