@@ -9,22 +9,16 @@ from app.schemas.care import Member, SosAlertOut, SosTriggerRequest
 from app.services.care_service import append_record_book_entry, now_in_zone
 
 
-def _send_twilio_sms(to_number: str, message_body: str) -> bool:
+def _dispatch_sos_webhook(payload: dict) -> bool:
     settings = get_settings()
-    if not settings.twilio_configured:
+    if not settings.sos_webhook_configured:
         return False
-    url = f"https://api.twilio.com/2010-04-01/Accounts/{settings.twilio_account_sid}/Messages.json"
-    with httpx.Client(timeout=8.0) as client:
-        response = client.post(
-            url,
-            data={
-                "From": settings.twilio_from_number,
-                "To": to_number,
-                "Body": message_body,
-            },
-            auth=(settings.twilio_account_sid, settings.twilio_auth_token),
-        )
-        return 200 <= response.status_code < 300
+    try:
+        with httpx.Client(timeout=8.0) as client:
+            response = client.post(settings.sos_webhook_url.strip(), json=payload)
+            return 200 <= response.status_code < 300
+    except httpx.HTTPError:
+        return False
 
 
 def trigger_sos_alert(
@@ -48,19 +42,23 @@ def trigger_sos_alert(
     if settings.default_emergency_authority_phone.strip():
         phone_targets.append(settings.default_emergency_authority_phone.strip())
 
-    # Deduplicate preserving order
     unique_targets = list(dict.fromkeys(phone_targets))
     ts = now_in_zone(household.time_zone)
 
-    if settings.twilio_configured and unique_targets:
-        sms_text = (
-            f"CareSetu SOS ALERT ({household.name}): Triggered by {actor.name}. "
-            f"Reason: {body.reason}. Please check CareSetu immediately."
+    if settings.sos_webhook_configured and unique_targets:
+        sent = _dispatch_sos_webhook(
+            {
+                "household_id": household.id,
+                "household_name": household.name,
+                "triggered_by": actor.name,
+                "reason": body.reason,
+                "recipients": unique_targets,
+                "triggered_at": ts,
+            }
         )
-        sent_count = sum(1 for num in unique_targets if _send_twilio_sms(num, sms_text))
-        delivery_status = f"dispatched_sms ({sent_count}/{len(unique_targets)})"
+        delivery_status = "dispatched_webhook" if sent else "webhook_delivery_failed"
     elif unique_targets:
-        delivery_status = "recorded_provider_unconfigured"
+        delivery_status = "recorded_alert_ready"
     else:
         delivery_status = "recorded_no_phone_targets"
 

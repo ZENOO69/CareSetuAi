@@ -60,7 +60,7 @@ text{font-family:Inter,Arial,sans-serif;fill:#152E36;font-size:20px}
 <text x="638" y="574" class="job pale">with 409 conflict checks.</text>
 <text x="638" y="646" class="tech white">Encrypt &amp; escalate</text>
 <text x="638" y="680" class="job pale">Fernet + SHA-256 chain</text>
-<text x="638" y="707" class="job pale">plus Twilio SMS SOS.</text>
+<text x="638" y="707" class="job pale">plus SOS dispatch.</text>
 <path d="M972 315H1034" class="arrow"/><path d="M972 492H1034" class="arrow"/><path d="M972 669H1034" class="arrow"/>
 <rect x="1040" y="238" width="348" height="154" rx="18" class="box"/>
 <text x="1065" y="279" class="section">Firebase Auth</text>
@@ -71,7 +71,7 @@ text{font-family:Inter,Arial,sans-serif;fill:#152E36;font-size:20px}
 <text x="1065" y="497" class="job">Tasks, handovers, wellness</text>
 <text x="1065" y="525" class="job">and SHA-256 record book.</text>
 <rect x="1040" y="592" width="348" height="154" rx="18" class="box"/>
-<text x="1065" y="635" class="section">Twilio SMS SOS</text>
+<text x="1065" y="635" class="section">SOS Alerts</text>
 <text x="1065" y="675" class="job">Alerts family phones and</text>
 <text x="1065" y="703" class="job">configured responders.</text>
 <rect x="52" y="788" width="1336" height="148" rx="18" fill="#DDF0E9"/>

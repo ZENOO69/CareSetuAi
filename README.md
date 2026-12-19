@@ -6,7 +6,7 @@ A simple, privacy-conscious, multilingual (English, हिन्दी, मर�
 
 - **`main.py`** — Main launcher that verifies local env files and starts both the FastAPI API and Vite web server together.
 - **`web/`** — React 19 + TypeScript + Vite + Tailwind CSS v4 + Radix UI + TanStack Query + `openapi-fetch` + React Hook Form + Zod + Firebase Auth + i18n (`en`, `hi`, `mr`) + MSW (dev sandbox).
-- **`backend/`** — Python FastAPI + Pydantic + SQLAlchemy 2.0 + Alembic (SQLite dev / PostgreSQL production), Fernet field encryption + SHA-256 tamper-evident record book, and Twilio SMS SOS dispatch.
+- **`backend/`** — Python FastAPI + Pydantic + SQLAlchemy 2.0 + Alembic (SQLite dev / PostgreSQL production), Fernet field encryption + SHA-256 tamper-evident record book, and SOS alert dispatch.
 - **`ElderCare/`** — API draft contract (`openapi.draft.json`), sample fixtures (`examples/`), and planning notes.
 
 ## Quick Start

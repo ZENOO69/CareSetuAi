@@ -48,7 +48,7 @@ export function SosPanel() {
         </div>
         <CardDescription>
           Sends immediate alert to active family phone numbers and configured health responders via
-          FastAPI (Twilio SMS when configured server-side).
+          FastAPI.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">

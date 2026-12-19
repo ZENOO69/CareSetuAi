@@ -21,9 +21,7 @@ class Settings(BaseSettings):
     firebase_project_id: str = ""
     google_application_credentials: str = ""
 
-    twilio_account_sid: str = ""
-    twilio_auth_token: str = ""
-    twilio_from_number: str = ""
+    sos_webhook_url: str = ""
     default_emergency_authority_phone: str = ""
 
     @property
@@ -45,12 +43,8 @@ class Settings(BaseSettings):
         return _DEV_FALLBACK_FERNET_KEY
 
     @property
-    def twilio_configured(self) -> bool:
-        return bool(
-            self.twilio_account_sid.strip()
-            and self.twilio_auth_token.strip()
-            and self.twilio_from_number.strip()
-        )
+    def sos_webhook_configured(self) -> bool:
+        return bool(self.sos_webhook_url.strip())
 
 
 _DEV_FALLBACK_FERNET_KEY = Fernet.generate_key()
