@@ -1,0 +1,54 @@
+{
+  "household_id": "home-1",
+  "local_date": "2027-01-10",
+  "time_zone": "Asia/Kolkata",
+  "viewer": {
+    "id": "mem-1",
+    "name": "Asha"
+  },
+  "role": "caregiver",
+  "items": [
+    {
+      "id": "task-1",
+      "title": "Prepare breakfast",
+      "kind": "routine",
+      "due_at": "2027-01-10T08:30:00+05:30",
+      "owner": {
+        "id": "mem-1",
+        "name": "Asha"
+      },
+      "status": "done",
+      "version": 2,
+      "pending_handover": null,
+      "completed_at": "2027-01-10T08:40:00+05:30"
+    },
+    {
+      "id": "task-2",
+      "title": "Pick up groceries",
+      "kind": "household",
+      "due_at": "2027-01-10T17:00:00+05:30",
+      "owner": {
+        "id": "mem-1",
+        "name": "Asha"
+      },
+      "status": "open",
+      "version": 1,
+      "pending_handover": null,
+      "completed_at": null
+    },
+    {
+      "id": "task-3",
+      "title": "Accompany Meera to her appointment",
+      "kind": "appointment",
+      "due_at": "2027-01-10T18:00:00+05:30",
+      "owner": {
+        "id": "mem-2",
+        "name": "Ravi"
+      },
+      "status": "open",
+      "version": 1,
+      "pending_handover": null,
+      "completed_at": null
+    }
+  ]
+}

@@ -1,0 +1,192 @@
+{
+  "demo_clock": "2027-01-10T15:00:00+05:30",
+  "members": {
+    "owner": {
+      "id": "mem-1",
+      "name": "Asha"
+    },
+    "recipient": {
+      "id": "mem-2",
+      "name": "Ravi"
+    },
+    "older_adult": {
+      "id": "mem-3",
+      "name": "Meera"
+    }
+  },
+  "steps": [
+    {
+      "branch": "initial",
+      "actor": "mem-1",
+      "method": "GET",
+      "path": "/api/v1/households/home-1/today",
+      "operation_id": "getToday",
+      "body": null,
+      "http_status": 200,
+      "result": {
+        "household_id": "home-1",
+        "local_date": "2027-01-10",
+        "time_zone": "Asia/Kolkata",
+        "viewer": {
+          "id": "mem-1",
+          "name": "Asha"
+        },
+        "role": "caregiver",
+        "items": [
+          {
+            "id": "task-1",
+            "title": "Prepare breakfast",
+            "kind": "routine",
+            "due_at": "2027-01-10T08:30:00+05:30",
+            "owner": {
+              "id": "mem-1",
+              "name": "Asha"
+            },
+            "status": "done",
+            "version": 2,
+            "pending_handover": null,
+            "completed_at": "2027-01-10T08:40:00+05:30"
+          },
+          {
+            "id": "task-2",
+            "title": "Pick up groceries",
+            "kind": "household",
+            "due_at": "2027-01-10T17:00:00+05:30",
+            "owner": {
+              "id": "mem-1",
+              "name": "Asha"
+            },
+            "status": "open",
+            "version": 1,
+            "pending_handover": null,
+            "completed_at": null
+          },
+          {
+            "id": "task-3",
+            "title": "Accompany Meera to her appointment",
+            "kind": "appointment",
+            "due_at": "2027-01-10T18:00:00+05:30",
+            "owner": {
+              "id": "mem-2",
+              "name": "Ravi"
+            },
+            "status": "open",
+            "version": 1,
+            "pending_handover": null,
+            "completed_at": null
+          }
+        ]
+      }
+    },
+    {
+      "branch": "both",
+      "actor": "mem-1",
+      "method": "POST",
+      "path": "/api/v1/households/home-1/tasks/task-2/handovers",
+      "operation_id": "requestHandover",
+      "body": {
+        "recipient_id": "mem-2",
+        "expected_version": 1
+      },
+      "http_status": 201,
+      "result": {
+        "id": "task-2",
+        "title": "Pick up groceries",
+        "kind": "household",
+        "due_at": "2027-01-10T17:00:00+05:30",
+        "owner": {
+          "id": "mem-1",
+          "name": "Asha"
+        },
+        "status": "open",
+        "version": 2,
+        "pending_handover": {
+          "id": "req-1",
+          "recipient": {
+            "id": "mem-2",
+            "name": "Ravi"
+          },
+          "requested_at": "2027-01-10T15:10:00+05:30"
+        },
+        "completed_at": null
+      }
+    },
+    {
+      "branch": "accept",
+      "actor": "mem-2",
+      "method": "POST",
+      "path": "/api/v1/households/home-1/handovers/req-1/response",
+      "operation_id": "respondToHandover",
+      "body": {
+        "decision": "accept",
+        "expected_version": 2
+      },
+      "http_status": 200,
+      "result": {
+        "id": "task-2",
+        "title": "Pick up groceries",
+        "kind": "household",
+        "due_at": "2027-01-10T17:00:00+05:30",
+        "owner": {
+          "id": "mem-2",
+          "name": "Ravi"
+        },
+        "status": "open",
+        "version": 3,
+        "pending_handover": null,
+        "completed_at": null
+      }
+    },
+    {
+      "branch": "accept",
+      "actor": "mem-2",
+      "method": "POST",
+      "path": "/api/v1/households/home-1/tasks/task-2/complete",
+      "operation_id": "completeTask",
+      "body": {
+        "expected_version": 3
+      },
+      "http_status": 200,
+      "result": {
+        "id": "task-2",
+        "title": "Pick up groceries",
+        "kind": "household",
+        "due_at": "2027-01-10T17:00:00+05:30",
+        "owner": {
+          "id": "mem-2",
+          "name": "Ravi"
+        },
+        "status": "done",
+        "version": 4,
+        "pending_handover": null,
+        "completed_at": "2027-01-10T16:57:00+05:30"
+      }
+    },
+    {
+      "branch": "alternative_after_request",
+      "actor": "mem-2",
+      "method": "POST",
+      "path": "/api/v1/households/home-1/handovers/req-1/response",
+      "operation_id": "respondToHandover",
+      "body": {
+        "decision": "decline",
+        "expected_version": 2
+      },
+      "http_status": 200,
+      "result": {
+        "id": "task-2",
+        "title": "Pick up groceries",
+        "kind": "household",
+        "due_at": "2027-01-10T17:00:00+05:30",
+        "owner": {
+          "id": "mem-1",
+          "name": "Asha"
+        },
+        "status": "open",
+        "version": 3,
+        "pending_handover": null,
+        "completed_at": null
+      }
+    }
+  ]
+}

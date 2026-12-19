@@ -1,0 +1,820 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Home elder care | Frontend planning contract",
+    "description": "Draft only. Four proposed operations for the first demo. The live FastAPI schema will replace this file. Every request requires membership and permission for the household and resource. No real service is provided.",
+    "version": "0.1.0-draft"
+  },
+  "paths": {
+    "/api/v1/households/{household_id}/today": {
+      "get": {
+        "summary": "Read the authorized schedule for the household’s local day",
+        "operationId": "getToday",
+        "security": [
+          {
+            "FirebaseIDToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "household_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Household Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DayPlan"
+                },
+                "example": {
+                  "household_id": "home-1",
+                  "local_date": "2027-01-10",
+                  "time_zone": "Asia/Kolkata",
+                  "viewer": {
+                    "id": "mem-1",
+                    "name": "Asha"
+                  },
+                  "role": "caregiver",
+                  "items": [
+                    {
+                      "id": "task-1",
+                      "title": "Prepare breakfast",
+                      "kind": "routine",
+                      "due_at": "2027-01-10T08:30:00+05:30",
+                      "owner": {
+                        "id": "mem-1",
+                        "name": "Asha"
+                      },
+                      "status": "done",
+                      "version": 2,
+                      "pending_handover": null,
+                      "completed_at": "2027-01-10T08:40:00+05:30"
+                    },
+                    {
+                      "id": "task-2",
+                      "title": "Pick up groceries",
+                      "kind": "household",
+                      "due_at": "2027-01-10T17:00:00+05:30",
+                      "owner": {
+                        "id": "mem-1",
+                        "name": "Asha"
+                      },
+                      "status": "open",
+                      "version": 1,
+                      "pending_handover": null,
+                      "completed_at": null
+                    },
+                    {
+                      "id": "task-3",
+                      "title": "Accompany Meera to her appointment",
+                      "kind": "appointment",
+                      "due_at": "2027-01-10T18:00:00+05:30",
+                      "owner": {
+                        "id": "mem-2",
+                        "name": "Ravi"
+                      },
+                      "status": "open",
+                      "version": 1,
+                      "pending_handover": null,
+                      "completed_at": null
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid sign-in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Action outside viewer permissions.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource unavailable in this household.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/households/{household_id}/tasks/{task_id}/handovers": {
+      "post": {
+        "summary": "Current owner requests an eligible caregiver",
+        "description": "Require an open task with no pending request. Keep the current owner until acceptance. Validate both caregivers in the same household.",
+        "operationId": "requestHandover",
+        "security": [
+          {
+            "FirebaseIDToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "household_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Household Id"
+            }
+          },
+          {
+            "name": "task_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Task Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Offer"
+              },
+              "example": {
+                "recipient_id": "mem-2",
+                "expected_version": 1
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Task"
+                },
+                "example": {
+                  "id": "task-2",
+                  "title": "Pick up groceries",
+                  "kind": "household",
+                  "due_at": "2027-01-10T17:00:00+05:30",
+                  "owner": {
+                    "id": "mem-1",
+                    "name": "Asha"
+                  },
+                  "status": "open",
+                  "version": 2,
+                  "pending_handover": {
+                    "id": "req-1",
+                    "recipient": {
+                      "id": "mem-2",
+                      "name": "Ravi"
+                    },
+                    "requested_at": "2027-01-10T15:10:00+05:30"
+                  },
+                  "completed_at": null
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid sign-in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Action outside viewer permissions.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource unavailable in this household.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "State changed or request already resolved. Reload today before trying again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/households/{household_id}/handovers/{handover_id}/response": {
+      "post": {
+        "summary": "Only the named recipient may accept or decline",
+        "description": "Compare the task version and ensure this request is still pending. On acceptance change the owner. On decline keep the original owner. Resolve the request, bump the task version and append history in the same transaction.",
+        "operationId": "respondToHandover",
+        "security": [
+          {
+            "FirebaseIDToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "household_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Household Id"
+            }
+          },
+          {
+            "name": "handover_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Handover Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Reply"
+              },
+              "example": {
+                "decision": "accept",
+                "expected_version": 2
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Task"
+                },
+                "example": {
+                  "id": "task-2",
+                  "title": "Pick up groceries",
+                  "kind": "household",
+                  "due_at": "2027-01-10T17:00:00+05:30",
+                  "owner": {
+                    "id": "mem-2",
+                    "name": "Ravi"
+                  },
+                  "status": "open",
+                  "version": 3,
+                  "pending_handover": null,
+                  "completed_at": null
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid sign-in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Action outside viewer permissions.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource unavailable in this household.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "State changed or request already resolved. Reload today before trying again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/households/{household_id}/tasks/{task_id}/complete": {
+      "post": {
+        "summary": "Current owner marks an open task done",
+        "description": "Check the version. Completing a task closes any pending handover, increments the version and records the actor and server time in the same transaction.",
+        "operationId": "completeTask",
+        "security": [
+          {
+            "FirebaseIDToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "household_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Household Id"
+            }
+          },
+          {
+            "name": "task_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Task Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Change"
+              },
+              "example": {
+                "expected_version": 3
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Task"
+                },
+                "example": {
+                  "id": "task-2",
+                  "title": "Pick up groceries",
+                  "kind": "household",
+                  "due_at": "2027-01-10T17:00:00+05:30",
+                  "owner": {
+                    "id": "mem-2",
+                    "name": "Ravi"
+                  },
+                  "status": "done",
+                  "version": 4,
+                  "pending_handover": null,
+                  "completed_at": "2027-01-10T16:57:00+05:30"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid sign-in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Action outside viewer permissions.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource unavailable in this household.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "State changed or request already resolved. Reload today before trying again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Change": {
+        "properties": {
+          "expected_version": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Expected Version",
+            "description": "Task version shown to the user when the action was chosen."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "expected_version"
+        ],
+        "title": "Change"
+      },
+      "DayPlan": {
+        "properties": {
+          "household_id": {
+            "type": "string",
+            "title": "Household Id"
+          },
+          "local_date": {
+            "type": "string",
+            "format": "date",
+            "title": "Local Date"
+          },
+          "time_zone": {
+            "type": "string",
+            "title": "Time Zone",
+            "description": "IANA time zone used by this household."
+          },
+          "viewer": {
+            "$ref": "#/components/schemas/Member"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "caregiver",
+              "older_adult"
+            ],
+            "title": "Role"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Task"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "household_id",
+          "local_date",
+          "time_zone",
+          "viewer",
+          "role",
+          "items"
+        ],
+        "title": "DayPlan"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "Handover": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "recipient": {
+            "$ref": "#/components/schemas/Member"
+          },
+          "requested_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Requested At"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "recipient",
+          "requested_at"
+        ],
+        "title": "Handover"
+      },
+      "Member": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "Member"
+      },
+      "Offer": {
+        "properties": {
+          "expected_version": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Expected Version",
+            "description": "Task version shown to the user when the action was chosen."
+          },
+          "recipient_id": {
+            "type": "string",
+            "title": "Recipient Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "expected_version",
+          "recipient_id"
+        ],
+        "title": "Offer"
+      },
+      "Problem": {
+        "properties": {
+          "detail": {
+            "type": "string",
+            "title": "Detail"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "detail"
+        ],
+        "title": "Problem"
+      },
+      "Reply": {
+        "properties": {
+          "expected_version": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Expected Version",
+            "description": "Task version shown to the user when the action was chosen."
+          },
+          "decision": {
+            "type": "string",
+            "enum": [
+              "accept",
+              "decline"
+            ],
+            "title": "Decision"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "expected_version",
+          "decision"
+        ],
+        "title": "Reply"
+      },
+      "Task": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "household",
+              "routine",
+              "appointment"
+            ],
+            "title": "Kind"
+          },
+          "due_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Due At"
+          },
+          "owner": {
+            "$ref": "#/components/schemas/Member"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "open",
+              "done"
+            ],
+            "title": "Status"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Version",
+            "description": "Increment on any change, including offering or declining a handover."
+          },
+          "pending_handover": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Handover"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "completed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completed At"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "kind",
+          "due_at",
+          "owner",
+          "status",
+          "version",
+          "pending_handover",
+          "completed_at"
+        ],
+        "title": "Task"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      }
+    },
+    "securitySchemes": {
+      "FirebaseIDToken": {
+        "type": "http",
+        "description": "Firebase ID token from the signed-in user. Validate in FastAPI.",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
+      }
+    }
+  }
+}
