@@ -1,16 +1,26 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, Header, HTTPException
 from sqlalchemy.orm import Session
-from app.db.models import Household, HouseholdMember
+from app.core.security import verify_session_token
+from app.db.models import Household, HouseholdMember, UserAccount
 from app.db.session import get_db
 from app.schemas.care import (
+    AccountSummaryOut,
+    AuthResponse,
     Change,
     CreateTaskRequest,
     DayPlan,
+    FcmTestOut,
+    FcmTestRequest,
+    FirebaseStatusOut,
     InviteCaregiverRequest,
+    LoginRequest,
     MemberDetail,
     Offer,
     Problem,
+    ProfileIntakeRequest,
+    ProfileRecordOut,
     RecordBookResponse,
+    RegisterRequest,
     Reply,
     SosAlertOut,
     SosTriggerRequest,
@@ -18,8 +28,8 @@ from app.schemas.care import (
     WellnessCreateRequest,
     WellnessEntryOut,
 )
-from app.services import care_service, sos_service
-from app.services.auth import get_verified_actor, require_caregiver
+from app.services import account_service, care_service, firebase_service, sos_service
+from app.services.auth import get_optional_actor, get_verified_actor, require_caregiver
 
 router = APIRouter(prefix="/api/v1")
 
@@ -36,6 +46,98 @@ def _require_household(db: Session, household_id: str) -> Household:
     if not household:
         raise HTTPException(status_code=404, detail="Resource unavailable in this household.")
     return household
+
+
+@router.post(
+    "/auth/register",
+    response_model=AuthResponse,
+    status_code=201,
+    operation_id="registerAccount",
+    responses=PROBLEM_RESPONSES,
+)
+def register_account(body: RegisterRequest, db: Session = Depends(get_db)) -> AuthResponse:
+    return account_service.register_account(db, body)
+
+
+@router.post(
+    "/auth/login",
+    response_model=AuthResponse,
+    operation_id="loginAccount",
+    responses=PROBLEM_RESPONSES,
+)
+def login_account(body: LoginRequest, db: Session = Depends(get_db)) -> AuthResponse:
+    return account_service.login_account(db, body)
+
+
+@router.get(
+    "/auth/me",
+    response_model=AccountSummaryOut,
+    operation_id="getCurrentAccount",
+    responses=PROBLEM_RESPONSES,
+)
+def get_current_account(
+    authorization: str | None = Header(default=None),
+    db: Session = Depends(get_db),
+) -> AccountSummaryOut:
+    if not authorization or not authorization.lower().startswith("bearer "):
+        raise HTTPException(status_code=401, detail="Missing or invalid sign-in.")
+    token = authorization.split(" ", 1)[1].strip()
+    claims = verify_session_token(token)
+    if not claims:
+        raise HTTPException(status_code=401, detail="Missing or invalid sign-in.")
+    account = db.get(UserAccount, claims.get("sub"))
+    if not account:
+        raise HTTPException(status_code=401, detail="Missing or invalid sign-in.")
+    return account_service._to_account_out(account)
+
+
+@router.get(
+    "/system/firebase-status",
+    response_model=FirebaseStatusOut,
+    operation_id="getFirebaseStatus",
+)
+def get_firebase_status(db: Session = Depends(get_db)) -> FirebaseStatusOut:
+    return firebase_service.check_firebase_status(db)
+
+
+@router.post(
+    "/system/fcm-test",
+    response_model=FcmTestOut,
+    operation_id="testFcmDispatch",
+)
+def test_fcm_dispatch(body: FcmTestRequest) -> FcmTestOut:
+    return firebase_service.send_fcm_notification(body.device_token, dry_run=body.dry_run)
+
+
+@router.get(
+    "/profiles",
+    response_model=list[ProfileRecordOut],
+    operation_id="listProfiles",
+    responses=PROBLEM_RESPONSES,
+)
+def list_profiles(
+    household_id: str = "home-1",
+    _actor: HouseholdMember | None = Depends(get_optional_actor),
+    db: Session = Depends(get_db),
+) -> list[ProfileRecordOut]:
+    if not _actor:
+        raise HTTPException(status_code=401, detail="Missing or invalid sign-in.")
+    return account_service.list_profiles(db, household_id)
+
+
+@router.post(
+    "/profiles",
+    response_model=ProfileRecordOut,
+    status_code=201,
+    operation_id="saveProfileIntake",
+    responses=PROBLEM_RESPONSES,
+)
+def save_profile_intake(
+    body: ProfileIntakeRequest,
+    actor: HouseholdMember | None = Depends(get_optional_actor),
+    db: Session = Depends(get_db),
+) -> ProfileRecordOut:
+    return account_service.save_profile_intake(db, actor, body)
 
 
 @router.get(

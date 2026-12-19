@@ -133,3 +133,109 @@ class SosAlertOut(BaseModel):
     recipients_summary: str
     sha256_hash: str
     created_at: str
+
+
+class RegisterRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    full_name: str = Field(min_length=2, max_length=120)
+    email: str = Field(min_length=5, max_length=180)
+    password: str = Field(min_length=8, max_length=128)
+    role: Literal["caregiver", "older_adult", "coordinator"] = "caregiver"
+    organization_name: str = Field(default="Meera's Home", min_length=2, max_length=120)
+    phone_e164: str | None = Field(default=None, max_length=32)
+    preferred_language: Literal["en", "hi", "mr"] = "en"
+    fcm_device_token: str | None = Field(default=None, max_length=512)
+
+
+class LoginRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    email: str = Field(min_length=5, max_length=180)
+    password: str = Field(min_length=6, max_length=128)
+
+
+class AccountSummaryOut(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    id: str
+    email: str
+    full_name: str
+    role: Literal["caregiver", "older_adult", "coordinator"]
+    organization_name: str
+    household_id: str
+    member_id: str | None
+    phone_e164: str | None
+    preferred_language: Literal["en", "hi", "mr"]
+    hash_algorithm: str
+    firestore_synced: bool
+    created_at: str
+
+
+class AuthResponse(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    access_token: str
+    token_type: str = "bearer"
+    account: AccountSummaryOut
+
+
+class ProfileIntakeRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    full_name: str = Field(min_length=2, max_length=120)
+    email: str = Field(min_length=5, max_length=180)
+    password: str | None = Field(default=None, min_length=8, max_length=128)
+    role: Literal["caregiver", "older_adult", "coordinator"] = "caregiver"
+    organization_name: str = Field(default="Meera's Home", min_length=2, max_length=120)
+    phone_e164: str | None = Field(default=None, max_length=32)
+    emergency_contact_name: str | None = Field(default=None, max_length=120)
+    emergency_contact_phone: str | None = Field(default=None, max_length=32)
+    care_notes: str = Field(default="Standard daily coordination", max_length=1000)
+    fcm_device_token: str | None = Field(default=None, max_length=512)
+
+
+class ProfileRecordOut(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    id: str
+    full_name: str
+    email: str
+    role: str
+    organization_name: str
+    household_id: str
+    phone_e164: str | None
+    emergency_contact_name: str | None
+    emergency_contact_phone: str | None
+    care_notes: str
+    has_credentials: bool
+    hash_algorithm: str | None
+    sha256_hash: str
+    fcm_registered: bool
+    firestore_synced: bool
+    firestore_doc_path: str | None
+    created_at: str
+
+
+class ServiceCheck(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    connected: bool
+    detail: str
+    action_url: str | None = None
+
+
+class FirebaseStatusOut(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    project_id: str | None
+    admin_sdk: ServiceCheck
+    firebase_auth: ServiceCheck
+    firestore_db: ServiceCheck
+    fcm_messaging: ServiceCheck
+    sql_database: ServiceCheck
+
+
+class FcmTestRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    device_token: str | None = Field(default=None, max_length=512)
+    dry_run: bool = True
+
+
+class FcmTestOut(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    success: bool
+    message_id: str | None = None
+    detail: str

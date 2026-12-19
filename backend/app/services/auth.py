@@ -2,31 +2,58 @@ from fastapi import Depends, Header, HTTPException, Path
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 from app.core.config import get_settings
-from app.db.models import Household, HouseholdMember
+from app.core.security import verify_session_token
+from app.db.models import Household, HouseholdMember, UserAccount
 from app.db.session import get_db
-
-_firebase_initialized = False
+from app.services.firebase_service import get_initialized_firebase_app
 
 
 def _verify_firebase_jwt(token: str) -> str:
-    global _firebase_initialized
-    settings = get_settings()
-    if not settings.firebase_project_id and not settings.google_application_credentials:
+    app = get_initialized_firebase_app()
+    if not app:
         raise HTTPException(status_code=401, detail="Firebase token verification not configured.")
 
-    import firebase_admin
     from firebase_admin import auth as fb_auth
 
-    if not _firebase_initialized and not firebase_admin._apps:
-        options = {"projectId": settings.firebase_project_id} if settings.firebase_project_id else None
-        firebase_admin.initialize_app(options=options)
-        _firebase_initialized = True
-
     try:
-        decoded = fb_auth.verify_id_token(token)
+        decoded = fb_auth.verify_id_token(token, app=app)
         return str(decoded["uid"])
     except Exception as exc:
         raise HTTPException(status_code=401, detail="Missing or invalid sign-in.") from exc
+
+
+def get_optional_actor(
+    authorization: str | None = Header(default=None),
+    x_demo_actor: str | None = Header(default=None),
+    db: Session = Depends(get_db),
+) -> HouseholdMember | None:
+    settings = get_settings()
+    if authorization and authorization.lower().startswith("bearer "):
+        token = authorization.split(" ", 1)[1].strip()
+        session_claims = verify_session_token(token)
+        if session_claims:
+            account = db.get(UserAccount, session_claims.get("sub"))
+            if account and account.member_id:
+                return db.get(HouseholdMember, account.member_id)
+        try:
+            uid = _verify_firebase_jwt(token)
+            return db.scalar(
+                select(HouseholdMember).where(
+                    HouseholdMember.firebase_uid == uid,
+                    HouseholdMember.active.is_(True),
+                )
+            )
+        except HTTPException:
+            return None
+
+    if settings.is_development and x_demo_actor:
+        return db.scalar(
+            select(HouseholdMember).where(
+                HouseholdMember.id == x_demo_actor,
+                HouseholdMember.active.is_(True),
+            )
+        )
+    return None
 
 
 def get_verified_actor(
@@ -44,14 +71,30 @@ def get_verified_actor(
 
     if authorization and authorization.lower().startswith("bearer "):
         token = authorization.split(" ", 1)[1].strip()
-        uid = _verify_firebase_jwt(token)
-        member = db.scalar(
-            select(HouseholdMember).where(
-                HouseholdMember.household_id == household_id,
-                HouseholdMember.firebase_uid == uid,
-                HouseholdMember.active.is_(True),
+        session_claims = verify_session_token(token)
+        if session_claims:
+            account = db.get(UserAccount, session_claims.get("sub"))
+            if (
+                account
+                and account.household_id == household_id
+                and account.member_id
+            ):
+                member = db.scalar(
+                    select(HouseholdMember).where(
+                        HouseholdMember.id == account.member_id,
+                        HouseholdMember.household_id == household_id,
+                        HouseholdMember.active.is_(True),
+                    )
+                )
+        else:
+            uid = _verify_firebase_jwt(token)
+            member = db.scalar(
+                select(HouseholdMember).where(
+                    HouseholdMember.household_id == household_id,
+                    HouseholdMember.firebase_uid == uid,
+                    HouseholdMember.active.is_(True),
+                )
             )
-        )
     elif settings.is_development and x_demo_actor:
         member = db.scalar(
             select(HouseholdMember).where(

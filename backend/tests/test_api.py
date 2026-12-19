@@ -9,7 +9,7 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 from app.core.security import verify_sha256_chain
-from app.db.models import RecordBookEntry, WellnessEntry
+from app.db.models import CareProfile, RecordBookEntry, UserAccount, WellnessEntry
 from app.db.seed import seed_demo_household
 from app.db.session import Base, SessionLocal, engine
 from app.main import app
@@ -203,3 +203,85 @@ def test_schedule_create_and_family_invite_revoke():
         client.get("/api/v1/households/home-1/today", headers={"X-Demo-Actor": kiran_id}).status_code
         == 403
     )
+
+
+def test_account_register_login_and_session_access():
+    reg = client.post(
+        "/api/v1/auth/register",
+        json={
+            "full_name": "Sunita Joshi",
+            "email": "sunita@caresetu.org",
+            "password": "StrongPassword123",
+            "role": "coordinator",
+            "organization_name": "CareSetu Operations",
+            "phone_e164": "+919822001122",
+            "preferred_language": "mr",
+        },
+    )
+    assert reg.status_code == 201
+    token = reg.json()["access_token"]
+    assert token.startswith("cs.")
+    assert reg.json()["account"]["hash_algorithm"] == "pbkdf2_hmac_sha256"
+
+    # Confirm password is never stored plaintext in user_accounts
+    with SessionLocal() as db:
+        acct = db.scalar(select(UserAccount).where(UserAccount.email == "sunita@caresetu.org"))
+        assert acct is not None
+        assert acct.password_hash != "StrongPassword123"
+        assert len(acct.password_salt) == 32
+
+    # Wrong password rejected with 401
+    bad_login = client.post(
+        "/api/v1/auth/login",
+        json={"email": "sunita@caresetu.org", "password": "WrongPassword!"},
+    )
+    assert bad_login.status_code == 401
+
+    # Valid login works and token unlocks /auth/me and /today without X-Demo-Actor
+    login = client.post(
+        "/api/v1/auth/login",
+        json={"email": "sunita@caresetu.org", "password": "StrongPassword123"},
+    )
+    assert login.status_code == 200
+    bearer = {"Authorization": f"Bearer {login.json()['access_token']}"}
+    me = client.get("/api/v1/auth/me", headers=bearer)
+    assert me.status_code == 200
+    assert me.json()["full_name"] == "Sunita Joshi"
+
+    today = client.get("/api/v1/households/home-1/today", headers=bearer)
+    assert today.status_code == 200
+    assert today.json()["viewer"]["name"] == "Sunita Joshi"
+
+
+def test_profile_intake_and_firebase_status():
+    status = client.get("/api/v1/system/firebase-status")
+    assert status.status_code == 200
+    assert status.json()["sql_database"]["connected"] is True
+
+    saved = client.post(
+        "/api/v1/profiles",
+        headers={"X-Demo-Actor": "mem-1"},
+        json={
+            "full_name": "Dr. Deshmukh",
+            "email": "deshmukh@clinic.org",
+            "password": "ClinicPass999",
+            "role": "caregiver",
+            "organization_name": "CareSetu Care Desk",
+            "phone_e164": "+919822009900",
+            "emergency_contact_name": "Asha",
+            "emergency_contact_phone": "+919800000001",
+            "care_notes": "Diabetes medication at 8 AM before breakfast.",
+        },
+    )
+    assert saved.status_code == 201
+    assert saved.json()["has_credentials"] is True
+    assert saved.json()["hash_algorithm"] == "pbkdf2_hmac_sha256"
+
+    with SessionLocal() as db:
+        prof = db.scalar(select(CareProfile).where(CareProfile.email == "deshmukh@clinic.org"))
+        assert prof is not None
+        assert "Diabetes medication" not in prof.encrypted_care_notes
+
+    listed = client.get("/api/v1/profiles", headers={"X-Demo-Actor": "mem-1"})
+    assert listed.status_code == 200
+    assert any(p["email"] == "deshmukh@clinic.org" for p in listed.json())
