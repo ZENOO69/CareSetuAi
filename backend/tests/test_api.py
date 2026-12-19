@@ -1,7 +1,9 @@
 import os
 from pathlib import Path
+from cryptography.fernet import Fernet
 
 os.environ["DATABASE_URL"] = "sqlite:///./test_suite.db"
+os.environ["CARE_ENCRYPTION_KEY"] = Fernet.generate_key().decode()
 
 import pytest
 from fastapi.testclient import TestClient

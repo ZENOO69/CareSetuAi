@@ -1,10 +1,17 @@
 from functools import lru_cache
+from pathlib import Path
 from cryptography.fernet import Fernet
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+_BACKEND_ENV_FILE = Path(__file__).resolve().parents[2] / ".env"
+
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
+    model_config = SettingsConfigDict(
+        env_file=str(_BACKEND_ENV_FILE),
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
 
     app_env: str = "development"
     allowed_origins: str = "http://localhost:5173,http://127.0.0.1:4173"
@@ -29,11 +36,12 @@ class Settings(BaseSettings):
 
     @property
     def resolved_encryption_key(self) -> bytes:
-        if self.care_encryption_key.strip():
-            return self.care_encryption_key.strip().encode("utf-8")
+        key = self.care_encryption_key.strip()
+        is_placeholder = key.startswith(("PASTE_", "your-", "REPLACE_"))
+        if key and not is_placeholder:
+            return key.encode("utf-8")
         if not self.is_development:
             raise RuntimeError("CARE_ENCRYPTION_KEY must be set outside development.")
-        # Deterministic dev-only fallback key so restarts in dev can still decrypt dev SQLite records
         return _DEV_FALLBACK_FERNET_KEY
 
     @property
