@@ -1,7 +1,18 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 
-const ROUTES_TO_AUDIT = ['/', '/today', '/handovers', '/my-day', '/login', '/showcase'];
+const ROUTES_TO_AUDIT = [
+  '/',
+  '/today',
+  '/schedule',
+  '/handovers',
+  '/wellness',
+  '/my-day',
+  '/family',
+  '/history',
+  '/login',
+  '/showcase',
+];
 
 test.describe('CareSetu AI E2E, Responsive & Accessibility Checks', () => {
   for (const viewport of [
@@ -28,7 +39,7 @@ test.describe('CareSetu AI E2E, Responsive & Accessibility Checks', () => {
   }
 
   test('passes axe WCAG 2.2 AA scans on core routes', async ({ page }) => {
-    for (const route of ['/today', '/handovers', '/my-day', '/login']) {
+    for (const route of ['/today', '/schedule', '/handovers', '/wellness', '/my-day', '/family', '/history', '/login']) {
       await page.goto(route);
       await page.waitForSelector('h1');
 

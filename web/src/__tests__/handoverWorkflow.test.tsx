@@ -159,4 +159,30 @@ describe('CareSetu ElderCare Handover Workflow & Accessibility Views', () => {
       detail: 'Resource unavailable in this household.',
     });
   });
+
+  it('logs wellness diary entries and verifies SHA-256 record book view', async () => {
+    const user = userEvent.setup();
+    const wellnessView = renderAtRoute('/wellness');
+    const noteInput = await screen.findByLabelText(/Observation/i);
+    await user.type(noteInput, 'Slept well and walked 15 minutes');
+    await user.click(screen.getByRole('button', { name: /Save diary entry/i }));
+    await screen.findByText(/Slept well and walked 15 minutes/i);
+    wellnessView.unmount();
+
+    renderAtRoute('/history');
+    await screen.findByText(/SHA-256 Chain Verified/i);
+  });
+
+  it('triggers one-tap SOS and invites a family caregiver', async () => {
+    const user = userEvent.setup();
+    renderAtRoute('/family');
+    await screen.findByText(/Household Members/i, {}, { timeout: 4000 });
+
+    await user.type(screen.getByLabelText(/^Name$/i), 'Kiran');
+    await user.click(screen.getByRole('button', { name: /Invite caregiver/i }));
+    await screen.findByText('Kiran');
+
+    await user.click(screen.getByRole('button', { name: /Send One-Tap SOS/i }));
+    await screen.findByText(/One-tap SOS alert from CareSetu web/i);
+  });
 });
