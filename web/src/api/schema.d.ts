@@ -4,6 +4,109 @@
  */
 
 export interface paths {
+    "/api/v1/auth/register": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Register Account */
+        post: operations["registerAccount"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Login Account */
+        post: operations["loginAccount"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Current Account */
+        get: operations["getCurrentAccount"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/system/firebase-status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Firebase Status */
+        get: operations["getFirebaseStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/system/fcm-test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Test Fcm Dispatch */
+        post: operations["testFcmDispatch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/profiles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Profiles */
+        get: operations["listProfiles"];
+        put?: never;
+        /** Save Profile Intake */
+        post: operations["saveProfileIntake"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/households/{household_id}/today": {
         parameters: {
             query?: never;
@@ -198,6 +301,50 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AccountSummaryOut */
+        AccountSummaryOut: {
+            /** Id */
+            id: string;
+            /** Email */
+            email: string;
+            /** Full Name */
+            full_name: string;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "caregiver" | "older_adult" | "coordinator";
+            /** Organization Name */
+            organization_name: string;
+            /** Household Id */
+            household_id: string;
+            /** Member Id */
+            member_id: string | null;
+            /** Phone E164 */
+            phone_e164: string | null;
+            /**
+             * Preferred Language
+             * @enum {string}
+             */
+            preferred_language: "en" | "hi" | "mr";
+            /** Hash Algorithm */
+            hash_algorithm: string;
+            /** Firestore Synced */
+            firestore_synced: boolean;
+            /** Created At */
+            created_at: string;
+        };
+        /** AuthResponse */
+        AuthResponse: {
+            /** Access Token */
+            access_token: string;
+            /**
+             * Token Type
+             * @default bearer
+             */
+            token_type: string;
+            account: components["schemas"]["AccountSummaryOut"];
+        };
         /** Change */
         Change: {
             /** Expected Version */
@@ -234,6 +381,35 @@ export interface components {
             /** Items */
             items: components["schemas"]["Task"][];
         };
+        /** FcmTestOut */
+        FcmTestOut: {
+            /** Success */
+            success: boolean;
+            /** Message Id */
+            message_id?: string | null;
+            /** Detail */
+            detail: string;
+        };
+        /** FcmTestRequest */
+        FcmTestRequest: {
+            /** Device Token */
+            device_token?: string | null;
+            /**
+             * Dry Run
+             * @default true
+             */
+            dry_run: boolean;
+        };
+        /** FirebaseStatusOut */
+        FirebaseStatusOut: {
+            /** Project Id */
+            project_id: string | null;
+            admin_sdk: components["schemas"]["ServiceCheck"];
+            firebase_auth: components["schemas"]["ServiceCheck"];
+            firestore_db: components["schemas"]["ServiceCheck"];
+            fcm_messaging: components["schemas"]["ServiceCheck"];
+            sql_database: components["schemas"]["ServiceCheck"];
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -253,6 +429,13 @@ export interface components {
             name: string;
             /** Phone E164 */
             phone_e164?: string | null;
+        };
+        /** LoginRequest */
+        LoginRequest: {
+            /** Email */
+            email: string;
+            /** Password */
+            password: string;
         };
         /** Member */
         Member: {
@@ -289,6 +472,76 @@ export interface components {
             /** Detail */
             detail: string;
         };
+        /** ProfileIntakeRequest */
+        ProfileIntakeRequest: {
+            /** Full Name */
+            full_name: string;
+            /** Email */
+            email: string;
+            /** Password */
+            password?: string | null;
+            /**
+             * Role
+             * @default caregiver
+             * @enum {string}
+             */
+            role: "caregiver" | "older_adult" | "coordinator";
+            /**
+             * Organization Name
+             * @default Meera's Home
+             */
+            organization_name: string;
+            /** Phone E164 */
+            phone_e164?: string | null;
+            /** Emergency Contact Name */
+            emergency_contact_name?: string | null;
+            /** Emergency Contact Phone */
+            emergency_contact_phone?: string | null;
+            /**
+             * Care Notes
+             * @default Standard daily coordination
+             */
+            care_notes: string;
+            /** Fcm Device Token */
+            fcm_device_token?: string | null;
+        };
+        /** ProfileRecordOut */
+        ProfileRecordOut: {
+            /** Id */
+            id: string;
+            /** Full Name */
+            full_name: string;
+            /** Email */
+            email: string;
+            /** Role */
+            role: string;
+            /** Organization Name */
+            organization_name: string;
+            /** Household Id */
+            household_id: string;
+            /** Phone E164 */
+            phone_e164: string | null;
+            /** Emergency Contact Name */
+            emergency_contact_name: string | null;
+            /** Emergency Contact Phone */
+            emergency_contact_phone: string | null;
+            /** Care Notes */
+            care_notes: string;
+            /** Has Credentials */
+            has_credentials: boolean;
+            /** Hash Algorithm */
+            hash_algorithm: string | null;
+            /** Sha256 Hash */
+            sha256_hash: string;
+            /** Fcm Registered */
+            fcm_registered: boolean;
+            /** Firestore Synced */
+            firestore_synced: boolean;
+            /** Firestore Doc Path */
+            firestore_doc_path: string | null;
+            /** Created At */
+            created_at: string;
+        };
         /** RecordBookItemOut */
         RecordBookItemOut: {
             /** Id */
@@ -317,6 +570,36 @@ export interface components {
             /** Entries */
             entries: components["schemas"]["RecordBookItemOut"][];
         };
+        /** RegisterRequest */
+        RegisterRequest: {
+            /** Full Name */
+            full_name: string;
+            /** Email */
+            email: string;
+            /** Password */
+            password: string;
+            /**
+             * Role
+             * @default caregiver
+             * @enum {string}
+             */
+            role: "caregiver" | "older_adult" | "coordinator";
+            /**
+             * Organization Name
+             * @default Meera's Home
+             */
+            organization_name: string;
+            /** Phone E164 */
+            phone_e164?: string | null;
+            /**
+             * Preferred Language
+             * @default en
+             * @enum {string}
+             */
+            preferred_language: "en" | "hi" | "mr";
+            /** Fcm Device Token */
+            fcm_device_token?: string | null;
+        };
         /** Reply */
         Reply: {
             /** Expected Version */
@@ -326,6 +609,15 @@ export interface components {
              * @enum {string}
              */
             decision: "accept" | "decline";
+        };
+        /** ServiceCheck */
+        ServiceCheck: {
+            /** Connected */
+            connected: boolean;
+            /** Detail */
+            detail: string;
+            /** Action Url */
+            action_url?: string | null;
         };
         /** SosAlertOut */
         SosAlertOut: {
@@ -424,6 +716,406 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    registerAccount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RegisterRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthResponse"];
+                };
+            };
+            /** @description Missing or invalid sign-in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Action outside viewer permissions. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Resource unavailable in this household. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description State changed or request already resolved. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    loginAccount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LoginRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthResponse"];
+                };
+            };
+            /** @description Missing or invalid sign-in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Action outside viewer permissions. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Resource unavailable in this household. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description State changed or request already resolved. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getCurrentAccount: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountSummaryOut"];
+                };
+            };
+            /** @description Missing or invalid sign-in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Action outside viewer permissions. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Resource unavailable in this household. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description State changed or request already resolved. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getFirebaseStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FirebaseStatusOut"];
+                };
+            };
+        };
+    };
+    testFcmDispatch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FcmTestRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FcmTestOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listProfiles: {
+        parameters: {
+            query?: {
+                household_id?: string;
+            };
+            header?: {
+                authorization?: string | null;
+                "x-demo-actor"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileRecordOut"][];
+                };
+            };
+            /** @description Missing or invalid sign-in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Action outside viewer permissions. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Resource unavailable in this household. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description State changed or request already resolved. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    saveProfileIntake: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-demo-actor"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProfileIntakeRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileRecordOut"];
+                };
+            };
+            /** @description Missing or invalid sign-in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Action outside viewer permissions. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Resource unavailable in this household. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description State changed or request already resolved. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     getToday: {
         parameters: {
             query?: never;

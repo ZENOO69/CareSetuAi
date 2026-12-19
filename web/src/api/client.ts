@@ -1,13 +1,22 @@
 import createClient from 'openapi-fetch';
 import type { paths } from '@/api/schema';
 import type {
+  AccountSummaryOut,
+  AuthResponse,
   Change,
   CreateTaskRequest,
   DayPlan,
+  FcmTestOut,
+  FcmTestRequest,
+  FirebaseStatusOut,
   InviteCaregiverRequest,
+  LoginRequest,
   MemberDetail,
   Offer,
+  ProfileIntakeRequest,
+  ProfileRecordOut,
   RecordBookResponse,
+  RegisterRequest,
   Reply,
   SosAlertOut,
   SosTriggerRequest,
@@ -44,7 +53,7 @@ export class ApiError extends Error {
 const baseUrl =
   import.meta.env.MODE === 'test'
     ? 'http://localhost'
-    : import.meta.env.DEV && !import.meta.env.VITE_USE_LIVE_API
+    : import.meta.env.DEV && import.meta.env.VITE_USE_LIVE_API !== 'true'
       ? ''
       : (import.meta.env.VITE_API_BASE_URL ?? '');
 
@@ -55,12 +64,12 @@ export const apiClient = createClient<paths>({
 
 apiClient.use({
   async onRequest({ request }) {
-    const token = await getFirebaseIdToken();
-    if (token) {
-      request.headers.set('Authorization', `Bearer ${token}`);
-    }
-    if (import.meta.env.DEV) {
-      request.headers.set('X-Demo-Actor', useUIStore.getState().demoActorId);
+    const state = useUIStore.getState();
+    const bearer = state.sessionToken ?? (await getFirebaseIdToken());
+    if (bearer) {
+      request.headers.set('Authorization', `Bearer ${bearer}`);
+    } else if (import.meta.env.DEV) {
+      request.headers.set('X-Demo-Actor', state.demoActorId);
     }
     return request;
   },
@@ -132,6 +141,51 @@ async function withTimeoutSignal<T>(
   } finally {
     if (timer !== undefined) window.clearTimeout(timer);
   }
+}
+
+export function registerAccount(body: RegisterRequest): Promise<AuthResponse> {
+  return withTimeoutSignal((signal) =>
+    apiClient.POST('/api/v1/auth/register', { body, signal }),
+  );
+}
+
+export function loginAccount(body: LoginRequest): Promise<AuthResponse> {
+  return withTimeoutSignal((signal) =>
+    apiClient.POST('/api/v1/auth/login', { body, signal }),
+  );
+}
+
+export function fetchCurrentAccount(): Promise<AccountSummaryOut> {
+  return withTimeoutSignal((signal) =>
+    apiClient.GET('/api/v1/auth/me', { signal }),
+  );
+}
+
+export function fetchFirebaseStatus(): Promise<FirebaseStatusOut> {
+  return withTimeoutSignal((signal) =>
+    apiClient.GET('/api/v1/system/firebase-status', { signal }),
+  );
+}
+
+export function testFcmDispatch(body: FcmTestRequest): Promise<FcmTestOut> {
+  return withTimeoutSignal((signal) =>
+    apiClient.POST('/api/v1/system/fcm-test', { body, signal }),
+  );
+}
+
+export function listProfiles(householdId = 'home-1'): Promise<ProfileRecordOut[]> {
+  return withTimeoutSignal((signal) =>
+    apiClient.GET('/api/v1/profiles', {
+      params: { query: { household_id: householdId } },
+      signal,
+    }),
+  );
+}
+
+export function saveProfileIntake(body: ProfileIntakeRequest): Promise<ProfileRecordOut> {
+  return withTimeoutSignal((signal) =>
+    apiClient.POST('/api/v1/profiles', { body, signal }),
+  );
 }
 
 export function fetchToday(householdId: string): Promise<DayPlan> {

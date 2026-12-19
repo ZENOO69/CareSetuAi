@@ -1,12 +1,15 @@
 import * as React from 'react';
 import type { User } from 'firebase/auth';
+import type { AccountSummaryOut, RegisterRequest } from '@/types/domain';
 
 export interface AuthContextValue {
   user: User | null;
+  account: AccountSummaryOut | null;
+  isAuthenticated: boolean;
   isLoading: boolean;
   isConfigured: boolean;
-  signIn: (email: string, password: string) => Promise<User>;
-  register: (name: string, email: string, password: string) => Promise<User>;
+  signIn: (email: string, password: string) => Promise<AccountSummaryOut>;
+  register: (payload: RegisterRequest) => Promise<AccountSummaryOut>;
   logout: () => Promise<void>;
 }
 

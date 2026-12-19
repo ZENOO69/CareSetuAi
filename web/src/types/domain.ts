@@ -19,6 +19,17 @@ export type RecordBookItemOut = components['schemas']['RecordBookItemOut'];
 export type SosTriggerRequest = components['schemas']['SosTriggerRequest'];
 export type SosAlertOut = components['schemas']['SosAlertOut'];
 
+export type RegisterRequest = components['schemas']['RegisterRequest'];
+export type LoginRequest = components['schemas']['LoginRequest'];
+export type AccountSummaryOut = components['schemas']['AccountSummaryOut'];
+export type AuthResponse = components['schemas']['AuthResponse'];
+export type ProfileIntakeRequest = components['schemas']['ProfileIntakeRequest'];
+export type ProfileRecordOut = components['schemas']['ProfileRecordOut'];
+export type ServiceCheck = components['schemas']['ServiceCheck'];
+export type FirebaseStatusOut = components['schemas']['FirebaseStatusOut'];
+export type FcmTestRequest = components['schemas']['FcmTestRequest'];
+export type FcmTestOut = components['schemas']['FcmTestOut'];
+
 export type HouseholdRole = DayPlan['role'];
 export type TaskKind = Task['kind'];
 export type TaskStatus = Task['status'];

@@ -4,15 +4,19 @@ import {
   addWellnessEntry,
   completeTaskById,
   createTask,
+  fetchFirebaseStatus,
   fetchToday,
   getRecordBook,
   inviteCaregiver,
   listMembers,
+  listProfiles,
   listSosAlerts,
   listWellnessEntries,
   requestTaskHandover,
   respondToHandoverRequest,
   revokeMemberAccess,
+  saveProfileIntake,
+  testFcmDispatch,
   triggerSosAlert,
 } from '@/api/client';
 import { useAuth } from '@/features/auth/useAuth';
@@ -20,8 +24,10 @@ import { useUIStore } from '@/stores/uiStore';
 import type {
   Change,
   CreateTaskRequest,
+  FcmTestRequest,
   InviteCaregiverRequest,
   Offer,
+  ProfileIntakeRequest,
   Reply,
   SosTriggerRequest,
   WellnessCreateRequest,
@@ -34,8 +40,9 @@ export function todayQueryKey(householdId: string, actorScope: string) {
 }
 
 export function useActorScope(): string {
-  const { user } = useAuth();
+  const { user, account } = useAuth();
   const demoActorId = useUIStore((s) => s.demoActorId);
+  if (account?.id) return account.id;
   if (user?.uid) return user.uid;
   return import.meta.env.DEV ? demoActorId : 'anonymous';
 }
@@ -92,6 +99,23 @@ export function useSosAlerts(householdId: string = DEFAULT_HOUSEHOLD_ID) {
   return useQuery({
     queryKey: ['household', householdId, 'sos', actorScope],
     queryFn: () => listSosAlerts(householdId),
+    retry: DEFAULT_RETRY,
+  });
+}
+
+export function useFirebaseStatus() {
+  return useQuery({
+    queryKey: ['system', 'firebase-status'],
+    queryFn: fetchFirebaseStatus,
+    retry: false,
+  });
+}
+
+export function useProfiles(householdId: string = DEFAULT_HOUSEHOLD_ID) {
+  const actorScope = useActorScope();
+  return useQuery({
+    queryKey: ['household', householdId, 'profiles', actorScope],
+    queryFn: () => listProfiles(householdId),
     retry: DEFAULT_RETRY,
   });
 }
@@ -242,6 +266,35 @@ export function useTaskMutations(householdId: string = DEFAULT_HOUSEHOLD_ID) {
     onError: (err) => handleWriteError(err, 'Could not send SOS alert'),
   });
 
+  const saveProfile = useMutation({
+    mutationFn: (body: ProfileIntakeRequest) => saveProfileIntake(body),
+    retry: false,
+    onSuccess: async (profile) => {
+      await invalidateHousehold();
+      addToast({
+        title: 'Profile & credentials saved',
+        description: profile.firestore_synced
+          ? 'Saved to SQL database and synced to Firestore.'
+          : 'Saved securely to database with encrypted notes.',
+        variant: 'success',
+      });
+    },
+    onError: (err) => handleWriteError(err, 'Could not save profile'),
+  });
+
+  const probeFcm = useMutation({
+    mutationFn: (body: FcmTestRequest) => testFcmDispatch(body),
+    retry: false,
+    onSuccess: (res) => {
+      addToast({
+        title: res.success ? 'FCM check succeeded' : 'FCM check returned an error',
+        description: res.detail,
+        variant: res.success ? 'success' : 'warning',
+      });
+    },
+    onError: (err) => handleWriteError(err, 'FCM check failed'),
+  });
+
   return {
     createTaskMutation,
     requestHandover,
@@ -251,6 +304,8 @@ export function useTaskMutations(householdId: string = DEFAULT_HOUSEHOLD_ID) {
     revokeMember,
     addWellness,
     triggerSos,
+    saveProfile,
+    probeFcm,
     invalidateHousehold,
   };
 }

@@ -1,10 +1,14 @@
 import type {
+  AccountSummaryOut,
   DayPlan,
   DemoActor,
   DemoActorId,
   Member,
   MemberDetail,
+  ProfileIntakeRequest,
+  ProfileRecordOut,
   RecordBookItemOut,
+  RegisterRequest,
   SosAlertOut,
   Task,
   WellnessEntryOut,
@@ -35,12 +39,19 @@ export interface DemoHistoryEntry {
   version: number;
 }
 
+interface DemoAccountRecord {
+  password: string;
+  account: AccountSummaryOut;
+}
+
 interface DemoDbState {
   items: Task[];
   members: MemberDetail[];
   wellness: WellnessEntryOut[];
   recordBook: RecordBookItemOut[];
   sosAlerts: SosAlertOut[];
+  accounts: DemoAccountRecord[];
+  profiles: ProfileRecordOut[];
   nextRequestNum: number;
   history: DemoHistoryEntry[];
   delayMs: number;
@@ -121,6 +132,8 @@ function createInitialState(): DemoDbState {
       },
     ],
     sosAlerts: [],
+    accounts: [],
+    profiles: [],
     nextRequestNum: 1,
     history: [
       {
@@ -279,6 +292,83 @@ export function addDemoSosAlert(actor: Member, reason: string, notifyPhone?: str
   db.sosAlerts.unshift(alert);
   appendDemoRecordBook('sos.triggered', actor.name, `SOS triggered by ${actor.name}: ${reason}`, alert.created_at);
   return structuredClone(alert);
+}
+
+export function registerDemoAccount(body: RegisterRequest) {
+  const email = body.email.trim().toLowerCase();
+  const exists = db.accounts.find((a) => a.account.email === email);
+  if (exists) return null;
+
+  const account: AccountSummaryOut = {
+    id: `acc-${db.accounts.length + 1}`,
+    email,
+    full_name: body.full_name.trim(),
+    role: body.role ?? 'caregiver',
+    organization_name: body.organization_name ?? "Meera's Home",
+    household_id: DEMO_HOUSEHOLD_ID,
+    member_id: 'mem-1',
+    phone_e164: body.phone_e164 ?? null,
+    preferred_language: body.preferred_language ?? 'en',
+    hash_algorithm: 'pbkdf2_hmac_sha256',
+    firestore_synced: false,
+    created_at: '2027-01-10T15:30:00+05:30',
+  };
+  db.accounts.push({ password: body.password, account });
+  db.profiles.unshift({
+    id: `prof-${db.profiles.length + 1}`,
+    full_name: account.full_name,
+    email: account.email,
+    role: account.role,
+    organization_name: account.organization_name,
+    household_id: account.household_id,
+    phone_e164: account.phone_e164,
+    emergency_contact_name: null,
+    emergency_contact_phone: null,
+    care_notes: 'Account created during registration.',
+    has_credentials: true,
+    hash_algorithm: 'pbkdf2_hmac_sha256',
+    sha256_hash: pseudoSha256(email),
+    fcm_registered: Boolean(body.fcm_device_token),
+    firestore_synced: false,
+    firestore_doc_path: null,
+    created_at: account.created_at,
+  });
+  return { access_token: `cs.demo.${account.id}`, token_type: 'bearer', account };
+}
+
+export function loginDemoAccount(emailRaw: string, password: string) {
+  const email = emailRaw.trim().toLowerCase();
+  const match = db.accounts.find((a) => a.account.email === email && a.password === password);
+  if (!match) return null;
+  return { access_token: `cs.demo.${match.account.id}`, token_type: 'bearer', account: match.account };
+}
+
+export function getDemoProfiles(): ProfileRecordOut[] {
+  return structuredClone(db.profiles);
+}
+
+export function saveDemoProfile(body: ProfileIntakeRequest): ProfileRecordOut {
+  const record: ProfileRecordOut = {
+    id: `prof-${db.profiles.length + 1}`,
+    full_name: body.full_name.trim(),
+    email: body.email.trim().toLowerCase(),
+    role: body.role ?? 'caregiver',
+    organization_name: body.organization_name ?? "Meera's Home",
+    household_id: DEMO_HOUSEHOLD_ID,
+    phone_e164: body.phone_e164 ?? null,
+    emergency_contact_name: body.emergency_contact_name ?? null,
+    emergency_contact_phone: body.emergency_contact_phone ?? null,
+    care_notes: body.care_notes ?? 'Standard daily coordination',
+    has_credentials: Boolean(body.password),
+    hash_algorithm: body.password ? 'pbkdf2_hmac_sha256' : null,
+    sha256_hash: pseudoSha256(`${body.email}|${body.full_name}`),
+    fcm_registered: Boolean(body.fcm_device_token),
+    firestore_synced: false,
+    firestore_doc_path: null,
+    created_at: '2027-01-10T15:35:00+05:30',
+  };
+  db.profiles.unshift(record);
+  return structuredClone(record);
 }
 
 export function allocateHandoverId(): string {

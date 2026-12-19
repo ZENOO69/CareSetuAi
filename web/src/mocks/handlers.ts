@@ -3,9 +3,13 @@ import type {
   Change,
   CreateTaskRequest,
   DemoActorId,
+  FcmTestRequest,
   InviteCaregiverRequest,
+  LoginRequest,
   Offer,
   Problem,
+  ProfileIntakeRequest,
+  RegisterRequest,
   Reply,
   SosTriggerRequest,
   Task,
@@ -22,11 +26,15 @@ import {
   getDemoDayPlan,
   getDemoMembers,
   getDemoNetworkDelay,
+  getDemoProfiles,
   getDemoRecordBook,
   getDemoSosAlerts,
   getDemoTasks,
   getDemoWellness,
+  loginDemoAccount,
+  registerDemoAccount,
   revokeDemoMember,
+  saveDemoProfile,
   updateDemoTask,
 } from './state';
 
@@ -359,5 +367,60 @@ export const handlers = [
       ),
       { status: 201 },
     );
+  }),
+
+  http.post('http://*/api/v1/auth/register', async ({ request }) => {
+    await applyDelay();
+    const body = (await request.json()) as RegisterRequest;
+    const res = registerDemoAccount(body);
+    if (!res) return problem(409, 'An account with this email already exists.');
+    return HttpResponse.json(res, { status: 201 });
+  }),
+
+  http.post('http://*/api/v1/auth/login', async ({ request }) => {
+    await applyDelay();
+    const body = (await request.json()) as LoginRequest;
+    const res = loginDemoAccount(body.email, body.password);
+    if (!res) return problem(401, 'Invalid email or password.');
+    return HttpResponse.json(res, { status: 200 });
+  }),
+
+  http.get('http://*/api/v1/system/firebase-status', async () => {
+    await applyDelay();
+    return HttpResponse.json(
+      {
+        project_id: 'caresetu-demo',
+        admin_sdk: { connected: false, detail: 'Running in MSW browser sandbox mode.' },
+        firebase_auth: { connected: false, detail: 'MSW sandbox active.' },
+        firestore_db: { connected: false, detail: 'MSW sandbox active.' },
+        fcm_messaging: { connected: false, detail: 'MSW sandbox active.' },
+        sql_database: { connected: true, detail: 'In-memory MSW sandbox store ready.' },
+      },
+      { status: 200 },
+    );
+  }),
+
+  http.post('http://*/api/v1/system/fcm-test', async ({ request }) => {
+    await applyDelay();
+    const body = (await request.json()) as FcmTestRequest;
+    return HttpResponse.json(
+      {
+        success: true,
+        message_id: 'msw-demo-fcm-probe',
+        detail: `Simulated FCM check (${body.dry_run ? 'dry run' : 'send'}).`,
+      },
+      { status: 200 },
+    );
+  }),
+
+  http.get('http://*/api/v1/profiles', async () => {
+    await applyDelay();
+    return HttpResponse.json(getDemoProfiles(), { status: 200 });
+  }),
+
+  http.post('http://*/api/v1/profiles', async ({ request }) => {
+    await applyDelay();
+    const body = (await request.json()) as ProfileIntakeRequest;
+    return HttpResponse.json(saveDemoProfile(body), { status: 201 });
   }),
 ];
