@@ -1,0 +1,162 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
+import { MemoryRouter } from 'react-router-dom';
+import { describe, expect, it, beforeEach } from 'vitest';
+import { AppRoutes } from '@/App';
+import { ApiError, fetchToday } from '@/api/client';
+import { AuthProvider } from '@/features/auth/AuthProvider';
+import { resetDemoDb, simulateExternalVersionBump } from '@/mocks/state';
+import { useUIStore } from '@/stores/uiStore';
+import { server } from '@/test/setup';
+
+function renderAtRoute(initialPath: string) {
+  const queryClient = new QueryClient({
+    defaultOptions: {
+      queries: { retry: false },
+      mutations: { retry: false },
+    },
+  });
+
+  return render(
+    <QueryClientProvider client={queryClient}>
+      <AuthProvider>
+        <MemoryRouter initialEntries={[initialPath]}>
+          <AppRoutes />
+        </MemoryRouter>
+      </AuthProvider>
+    </QueryClientProvider>,
+  );
+}
+
+describe('CareSetu ElderCare Handover Workflow & Accessibility Views', () => {
+  beforeEach(() => {
+    resetDemoDb();
+    useUIStore.setState({ demoActorId: 'mem-1', elderLargeText: false, toasts: [] });
+  });
+
+  it('completes the Asha -> Ravi accept handover and completion flow', async () => {
+    const user = userEvent.setup();
+    const view1 = renderAtRoute('/today');
+
+    await screen.findAllByText('Pick up groceries');
+    expect(screen.getAllByText(/Asha/).length).toBeGreaterThan(0);
+
+    // Open "Pick up groceries" task modal (Next up "Manage task" or list button)
+    const manageButtons = screen.getAllByRole('button', { name: /Manage task|Open & handover/i });
+    await user.click(manageButtons[0]!);
+
+    // Offer handover to Ravi
+    const offerButton = await screen.findByRole('button', { name: /Offer handover/i });
+    await user.click(offerButton);
+
+    // Asha remains responsible while handover is pending
+    await screen.findByText(/Handover offered to Ravi/i);
+    expect(screen.getByText(/Asha remains responsible until Ravi accepts/i)).toBeInTheDocument();
+
+    // Close modal and switch to Ravi on /handovers
+    await user.click(screen.getByRole('button', { name: /Close dialog/i }));
+    view1.unmount();
+
+    useUIStore.getState().setDemoActorId('mem-2');
+    const view2 = renderAtRoute('/handovers');
+
+    const acceptBtn = await screen.findByRole('button', { name: /^Accept$/i });
+    await user.click(acceptBtn);
+
+    await waitFor(() => {
+      expect(screen.queryByRole('button', { name: /^Accept$/i })).not.toBeInTheDocument();
+    });
+    view2.unmount();
+
+    // Ravi completes the task on /today
+    renderAtRoute('/today');
+    await screen.findAllByText('Pick up groceries');
+    const openButtons = screen.getAllByRole('button', { name: /Manage task|Open & handover/i });
+    await user.click(openButtons[0]!);
+
+    const doneButton = await screen.findByRole('button', { name: /Mark done/i });
+    await user.click(doneButton);
+
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+  });
+
+  it('keeps Asha as owner when Ravi declines a pending handover', async () => {
+    const user = userEvent.setup();
+    const view1 = renderAtRoute('/today');
+
+    await screen.findAllByText('Pick up groceries');
+    const manageButtons = screen.getAllByRole('button', { name: /Manage task|Open & handover/i });
+    await user.click(manageButtons[0]!);
+    await user.click(await screen.findByRole('button', { name: /Offer handover/i }));
+    await screen.findByText(/Handover offered to Ravi/i);
+    view1.unmount();
+
+    useUIStore.getState().setDemoActorId('mem-2');
+    renderAtRoute('/handovers');
+
+    const declineBtn = await screen.findByRole('button', { name: /^Decline$/i });
+    await user.click(declineBtn);
+
+    await waitFor(() => {
+      expect(screen.queryByRole('button', { name: /^Decline$/i })).not.toBeInTheDocument();
+    });
+
+    const plan = await fetchToday('home-1');
+    const groceries = plan.items.find((t) => t.id === 'task-2');
+    expect(groceries?.owner.name).toBe('Asha');
+    expect(groceries?.version).toBe(3);
+    expect(groceries?.pending_handover).toBeNull();
+  });
+
+  it('handles HTTP 409 stale version conflict, reloads, and explains what changed', async () => {
+    const user = userEvent.setup();
+    renderAtRoute('/today');
+
+    await screen.findAllByText('Pick up groceries');
+    const manageButtons = screen.getAllByRole('button', { name: /Manage task|Open & handover/i });
+    await user.click(manageButtons[0]!);
+
+    // Simulate background update while Asha's modal still shows v1
+    simulateExternalVersionBump('task-2');
+
+    await user.click(await screen.findByRole('button', { name: /Offer handover/i }));
+
+    await screen.findByText(/Could not save update/i);
+    expect(screen.getByText(/changed to version 2/i)).toBeInTheDocument();
+  });
+
+  it('renders older-adult My Day view with Now, Next, and zero caregiver controls', async () => {
+    useUIStore.getState().setDemoActorId('mem-3');
+    renderAtRoute('/my-day');
+
+    await screen.findByRole('heading', { name: /Now/i });
+    expect(screen.getByRole('heading', { name: /Next/i })).toBeInTheDocument();
+    expect(screen.getByText(/Helping you: Asha/i)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Offer handover/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Mark done/i })).not.toBeInTheDocument();
+  });
+
+  it('displays accessible error state with retry when schedule fetch fails', async () => {
+    server.use(
+      http.get('http://*/api/v1/households/:householdId/today', () =>
+        HttpResponse.json({ detail: 'Service offline' }, { status: 503 }),
+      ),
+    );
+
+    renderAtRoute('/today');
+
+    await screen.findByText(/Unable to load today's schedule/i, {}, { timeout: 3000 });
+    expect(screen.getByRole('button', { name: /Retry/i })).toBeInTheDocument();
+  });
+
+  it('denies cross-household reads with 404 without leaking details', async () => {
+    await expect(fetchToday('other-household-99')).rejects.toMatchObject<Partial<ApiError>>({
+      status: 404,
+      detail: 'Resource unavailable in this household.',
+    });
+  });
+});

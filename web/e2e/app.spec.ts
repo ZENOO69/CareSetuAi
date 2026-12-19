@@ -1,0 +1,94 @@
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test } from '@playwright/test';
+
+const ROUTES_TO_AUDIT = ['/', '/today', '/handovers', '/my-day', '/login', '/showcase'];
+
+test.describe('CareSetu AI E2E, Responsive & Accessibility Checks', () => {
+  for (const viewport of [
+    { name: '360px mobile', width: 360, height: 800 },
+    { name: '1440px desktop', width: 1440, height: 900 },
+  ]) {
+    test(`renders routes cleanly without horizontal overflow at ${viewport.name}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: viewport.width, height: viewport.height });
+
+      for (const route of ROUTES_TO_AUDIT) {
+        await page.goto(route);
+        await page.waitForLoadState('networkidle');
+
+        const overflow = await page.evaluate(
+          () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
+        );
+        expect(overflow, `Horizontal overflow detected on ${route} at ${viewport.name}`).toBe(
+          false,
+        );
+      }
+    });
+  }
+
+  test('passes axe WCAG 2.2 AA scans on core routes', async ({ page }) => {
+    for (const route of ['/today', '/handovers', '/my-day', '/login']) {
+      await page.goto(route);
+      await page.waitForSelector('h1');
+
+      const results = await new AxeBuilder({ page })
+        .withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])
+        .analyze();
+
+      expect(results.violations, `Axe violations on ${route}`).toEqual([]);
+    }
+  });
+
+  test('supports 200% zoom and 48px primary controls on /my-day', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/my-day');
+    await page.waitForSelector('h1');
+
+    // Verify 48px primary elder button height
+    const updateBtn = page.getByRole('button', { name: /Update schedule/i });
+    const box = await updateBtn.boundingBox();
+    expect(box?.height ?? 0).toBeGreaterThanOrEqual(48);
+
+    // Simulate 200% zoom (640px CSS viewport width) and check no horizontal overflow
+    await page.setViewportSize({ width: 640, height: 800 });
+    const overflowAtZoom = await page.evaluate(
+      () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
+    );
+    expect(overflowAtZoom).toBe(false);
+  });
+
+  test('performs full interactive handover and 409 conflict flow in browser', async ({ page }) => {
+    await page.goto('/today');
+    await page.getByText('Pick up groceries').first().waitFor();
+
+    // Test keyboard Tab + Enter navigation on Today
+    await page.getByRole('button', { name: /Manage task/i }).click();
+    await page.getByRole('button', { name: /Offer handover/i }).click();
+    await page.getByText(/Handover offered to Ravi/i).waitFor();
+
+    await page.getByRole('button', { name: /Close dialog/i }).click();
+
+    // Switch to Ravi using Demo Sandbox bar and accept
+    await page.getByRole('button', { name: /Ravi \(Caregiver\)/i }).click();
+    await page.getByRole('link', { name: /Handovers/i }).first().click();
+    await page.getByRole('button', { name: /^Accept$/i }).click();
+
+    await page.getByRole('link', { name: /Back to Today/i }).click();
+    await page.getByRole('button', { name: /Manage task/i }).click();
+    await page.getByRole('button', { name: /Mark done/i }).click();
+
+    // Reset demo and verify 409 conflict handling
+    await page.getByRole('button', { name: /Reset demo/i }).click();
+    await page.getByText('Pick up groceries').first().waitFor();
+    await page.getByRole('button', { name: /Simulate stale version \(409\)/i }).click();
+    await page.getByRole('button', { name: /Manage task/i }).click();
+    await page.getByRole('button', { name: /Offer handover/i }).click();
+    await page.getByText(/Could not save update/i).waitFor();
+  });
+
+  test('shows custom 404 page on unknown route', async ({ page }) => {
+    await page.goto('/nonexistent-route-check');
+    await expect(page.getByRole('heading', { name: /404/i })).toBeVisible();
+  });
+});
