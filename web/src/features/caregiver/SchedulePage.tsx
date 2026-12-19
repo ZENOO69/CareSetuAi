@@ -1,5 +1,13 @@
+import * as React from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { CalendarPlus, Calendar as CalendarIcon, Clock, UserCheck } from 'lucide-react';
+import {
+  CalendarPlus,
+  Calendar as CalendarIcon,
+  Clock,
+  ShieldCheck,
+  UserCheck,
+  UserRound,
+} from 'lucide-react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { Badge } from '@/components/ui/Badge';
@@ -21,8 +29,9 @@ import { formatLocalDate, formatTimeInZone, sortTasksForToday } from '@/utils/da
 const createTaskSchema = z.object({
   title: z.string().min(2, 'Enter a clear task title.'),
   kind: z.enum(['routine', 'household', 'appointment']),
+  scheduledDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Select a calendar date.'),
   time: z.string().regex(/^\d{2}:\d{2}$/, 'Select a valid time.'),
-  owner_id: z.string().min(1, 'Select one responsible caregiver.'),
+  owner_id: z.string().min(1, 'Select one responsible person.'),
 });
 
 type CreateTaskValues = z.infer<typeof createTaskSchema>;
@@ -32,45 +41,104 @@ export function SchedulePage() {
   const { data: members } = useMembers(DEFAULT_HOUSEHOLD_ID);
   const { createTaskMutation } = useTaskMutations(DEFAULT_HOUSEHOLD_ID);
   const demoClockIso = useUIStore((s) => s.demoClockIso);
+  const [audienceFilter, setAudienceFilter] = React.useState<'all' | 'caregiver' | 'older_adult'>('all');
 
-  const caregivers = (members ?? []).filter((m) => m.role === 'caregiver' && m.active);
-  const tasks = plan ? sortTasksForToday(plan.items, demoClockIso) : [];
+  const todayIstDate = plan?.local_date ?? demoClockIso.slice(0, 10);
+  const activeMembers = React.useMemo(
+    () => (members ?? []).filter((m) => m.active),
+    [members],
+  );
+  const caregivers = activeMembers.filter((m) => m.role === 'caregiver');
+  const elders = activeMembers.filter((m) => m.role === 'older_adult');
+  const elderIds = React.useMemo(() => new Set(elders.map((e) => e.id)), [elders]);
+
+  const tasks = React.useMemo(() => {
+    const base = plan ? sortTasksForToday(plan.items, demoClockIso) : [];
+    if (audienceFilter === 'caregiver') {
+      return base.filter((t) => !elderIds.has(t.owner.id));
+    }
+    if (audienceFilter === 'older_adult') {
+      return base.filter((t) => elderIds.has(t.owner.id));
+    }
+    return base;
+  }, [plan, demoClockIso, audienceFilter, elderIds]);
+
+  const upcomingCount = tasks.filter((t) => t.due_at.slice(0, 10) > todayIstDate).length;
 
   const {
     register,
     handleSubmit,
     reset,
+    setValue,
     formState: { errors },
   } = useForm<CreateTaskValues>({
     resolver: zodResolver(createTaskSchema),
     defaultValues: {
       title: '',
       kind: 'routine',
+      scheduledDate: todayIstDate,
       time: '19:30',
       owner_id: 'mem-1',
     },
   });
 
+  React.useEffect(() => {
+    if (plan?.local_date) {
+      setValue('scheduledDate', plan.local_date);
+    }
+  }, [plan?.local_date, setValue]);
+
   const onSubmit = handleSubmit(async (values) => {
-    const localDate = plan?.local_date ?? '2027-01-10';
     await createTaskMutation.mutateAsync({
       title: values.title.trim(),
       kind: values.kind,
-      due_at: `${localDate}T${values.time}:00+05:30`,
+      due_at: `${values.scheduledDate}T${values.time}:00+05:30`,
       owner_id: values.owner_id,
     });
-    reset({ title: '', kind: values.kind, time: values.time, owner_id: values.owner_id });
+    reset({
+      title: '',
+      kind: values.kind,
+      scheduledDate: values.scheduledDate,
+      time: values.time,
+      owner_id: values.owner_id,
+    });
   });
 
   return (
     <Container size="wide" className="space-y-6">
-      <div>
-        <p className="text-sm font-semibold text-[var(--brand-primary)]">Calendar &amp; Routines</p>
-        <h1 className="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">Schedule</h1>
-        <p className="mt-1 text-sm text-[var(--text-secondary)]">
-          Add routines, appointments, or household tasks and assign exactly one responsible
-          caregiver.
-        </p>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <p className="text-sm font-semibold text-[var(--brand-primary)]">
+            Mumbai IST Calendar &amp; Routines
+          </p>
+          <h1 className="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">Schedule</h1>
+          <p className="mt-1 text-sm text-[var(--text-secondary)]">
+            Manually create events or care tasks for today or future dates, clearly separated by Caregiver vs Older Adult ownership.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap gap-1.5 rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-1">
+          {(
+            [
+              { id: 'all', label: 'All Schedules' },
+              { id: 'caregiver', label: 'Caregiver Duties' },
+              { id: 'older_adult', label: `${plan?.elder_name ?? 'Adult'} Personal` },
+            ] as const
+          ).map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setAudienceFilter(tab.id)}
+              className={`cursor-pointer rounded-[var(--radius-sm)] px-3 py-1.5 text-xs font-semibold transition-colors ${
+                audienceFilter === tab.id
+                  ? 'bg-[var(--brand-primary)] text-white'
+                  : 'text-[var(--text-secondary)] hover:bg-[var(--bg-surface-muted)]'
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
       </div>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-5">
@@ -78,16 +146,16 @@ export function SchedulePage() {
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <CalendarPlus className="h-5 w-5 text-[var(--brand-primary)]" aria-hidden="true" />
-              <span>Schedule a task</span>
+              <span>Schedule Upcoming Task or Event</span>
             </CardTitle>
             <CardDescription>
-              Date: {plan ? formatLocalDate(plan.local_date, plan.time_zone) : 'Today'}
+              Today (Mumbai IST): {formatLocalDate(todayIstDate, plan?.time_zone ?? 'Asia/Kolkata')}
             </CardDescription>
           </CardHeader>
           <CardContent>
             <form onSubmit={onSubmit} className="space-y-4">
               <div className="space-y-1.5">
-                <Label htmlFor="sched-title">Task title</Label>
+                <Label htmlFor="sched-title">Task or event title</Label>
                 <Input
                   id="sched-title"
                   placeholder="e.g. Evening blood pressure check"
@@ -99,6 +167,29 @@ export function SchedulePage() {
                     {errors.title.message}
                   </p>
                 )}
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <Label htmlFor="sched-date">Event date</Label>
+                  <Input
+                    id="sched-date"
+                    type="date"
+                    min={todayIstDate}
+                    hasError={Boolean(errors.scheduledDate)}
+                    {...register('scheduledDate')}
+                  />
+                  {errors.scheduledDate && (
+                    <p role="alert" className="text-xs text-[var(--status-danger)]">
+                      {errors.scheduledDate.message}
+                    </p>
+                  )}
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="sched-time">Due time (IST)</Label>
+                  <Input id="sched-time" type="time" {...register('time')} />
+                </div>
               </div>
 
               <div className="grid grid-cols-2 gap-3">
@@ -116,30 +207,36 @@ export function SchedulePage() {
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label htmlFor="sched-time">Due time</Label>
-                  <Input id="sched-time" type="time" {...register('time')} />
+                  <Label htmlFor="sched-owner">Assign to</Label>
+                  <select
+                    id="sched-owner"
+                    {...register('owner_id')}
+                    className="flex h-11 w-full rounded-[var(--radius-md)] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 text-sm"
+                  >
+                    <optgroup label="Caregivers">
+                      {(caregivers.length > 0
+                        ? caregivers
+                        : [
+                            { id: 'mem-1', name: 'Prajwalit' },
+                            { id: 'mem-2', name: 'Roshan' },
+                          ]
+                      ).map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.name} (Caregiver)
+                        </option>
+                      ))}
+                    </optgroup>
+                    {elders.length > 0 && (
+                      <optgroup label="Older Adult Personal Reminder">
+                        {elders.map((e) => (
+                          <option key={e.id} value={e.id}>
+                            {e.name} (Adult Personal)
+                          </option>
+                        ))}
+                      </optgroup>
+                    )}
+                  </select>
                 </div>
-              </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="sched-owner">Responsible caregiver</Label>
-                <select
-                  id="sched-owner"
-                  {...register('owner_id')}
-                  className="flex h-11 w-full rounded-[var(--radius-md)] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 text-sm"
-                >
-                  {(caregivers.length > 0
-                    ? caregivers
-                    : [
-                        { id: 'mem-1', name: 'Prajwalit' },
-                        { id: 'mem-2', name: 'Roshan' },
-                      ]
-                  ).map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name}
-                    </option>
-                  ))}
-                </select>
               </div>
 
               <Button
@@ -157,40 +254,66 @@ export function SchedulePage() {
 
         <Card className="lg:col-span-3">
           <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <CalendarIcon className="h-5 w-5 text-[var(--brand-primary)]" aria-hidden="true" />
-              <span>Household Calendar Timeline ({tasks.length})</span>
+            <CardTitle className="flex items-center justify-between gap-2">
+              <span className="flex items-center gap-2">
+                <CalendarIcon className="h-5 w-5 text-[var(--brand-primary)]" aria-hidden="true" />
+                <span>Household Calendar Timeline ({tasks.length})</span>
+              </span>
+              {upcomingCount > 0 && (
+                <Badge variant="primary">{upcomingCount} upcoming</Badge>
+              )}
             </CardTitle>
             <CardDescription>
-              Live chronological schedule in {plan?.time_zone ?? 'Asia/Kolkata'}.
+              Real-time India (IST) chronological timeline across Today &amp; Upcoming dates. Public web consumers cannot view this data.
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <ul className="divide-y divide-[var(--border-subtle)]">
-              {tasks.map((task) => (
-                <li key={task.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
-                  <div className="space-y-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <StatusBadge task={task} nowIso={demoClockIso} />
-                      <Badge variant="neutral" className="capitalize">
-                        {task.kind}
-                      </Badge>
-                    </div>
-                    <p className="font-semibold text-[var(--text-primary)]">{task.title}</p>
-                    <p className="flex flex-wrap items-center gap-3 text-sm text-[var(--text-secondary)]">
-                      <span className="inline-flex items-center gap-1">
-                        <Clock className="h-3.5 w-3.5" aria-hidden="true" />
-                        {formatTimeInZone(task.due_at, plan?.time_zone)}
-                      </span>
-                      <span className="inline-flex items-center gap-1">
-                        <UserCheck className="h-3.5 w-3.5" aria-hidden="true" />
-                        {task.owner.name}
-                      </span>
-                    </p>
-                  </div>
-                </li>
-              ))}
-            </ul>
+            {tasks.length === 0 ? (
+              <p className="py-6 text-center text-sm text-[var(--text-secondary)]">
+                No tasks in this view yet. Add a custom task or upcoming appointment on the left.
+              </p>
+            ) : (
+              <ul className="divide-y divide-[var(--border-subtle)]">
+                {tasks.map((task) => {
+                  const isAdultPersonal = elderIds.has(task.owner.id);
+                  const datePart = task.due_at.slice(0, 10);
+                  const isFutureDate = datePart > todayIstDate;
+                  return (
+                    <li key={task.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+                      <div className="space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <StatusBadge task={task} nowIso={demoClockIso} />
+                          <Badge variant="neutral" className="capitalize">
+                            {task.kind}
+                          </Badge>
+                          <Badge variant={isAdultPersonal ? 'info' : 'primary'}>
+                            {isAdultPersonal ? (
+                              <UserRound className="h-3 w-3" aria-hidden="true" />
+                            ) : (
+                              <ShieldCheck className="h-3 w-3" aria-hidden="true" />
+                            )}
+                            <span>{isAdultPersonal ? 'Adult Personal' : 'Caregiver Task'}</span>
+                          </Badge>
+                          {isFutureDate && <Badge variant="warning">Upcoming · {datePart}</Badge>}
+                        </div>
+                        <p className="font-semibold text-[var(--text-primary)]">{task.title}</p>
+                        <p className="flex flex-wrap items-center gap-3 text-sm text-[var(--text-secondary)]">
+                          <span className="inline-flex items-center gap-1">
+                            <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+                            {formatLocalDate(datePart, plan?.time_zone ?? 'Asia/Kolkata')} ·{' '}
+                            {formatTimeInZone(task.due_at, plan?.time_zone)}
+                          </span>
+                          <span className="inline-flex items-center gap-1">
+                            <UserCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                            {task.owner.name}
+                          </span>
+                        </p>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
           </CardContent>
         </Card>
       </div>

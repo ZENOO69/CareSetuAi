@@ -15,6 +15,7 @@ import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import {
   DEFAULT_HOUSEHOLD_ID,
+  useEmergencyMutations,
   useTaskMutations,
   useTodayPlan,
 } from '@/features/tasks/useTodayPlan';
@@ -54,6 +55,7 @@ export function HealthAssistantWidget({ elderSize = false }: { elderSize?: boole
   const { t, language } = useI18n();
   const { data: plan } = useTodayPlan(DEFAULT_HOUSEHOLD_ID);
   const { triggerSos } = useTaskMutations(DEFAULT_HOUSEHOLD_ID);
+  const { triggerEmergencyMut } = useEmergencyMutations(DEFAULT_HOUSEHOLD_ID);
   const elderName = plan?.elder_name ?? 'Family Elder';
   const [open, setOpen] = React.useState(false);
   const [draft, setDraft] = React.useState('');
@@ -102,6 +104,13 @@ export function HealthAssistantWidget({ elderSize = false }: { elderSize?: boole
       if (!clean || isSending) return;
 
       setDraft('');
+      const historyPayload = turns
+        .filter((turn) => turn.id !== 'welcome-1')
+        .slice(-6)
+        .map((turn) => ({
+          role: turn.sender === 'user' ? 'user' : 'assistant',
+          content: turn.text,
+        }));
       const userTurnId = `user-${Date.now()}`;
       setTurns((prev) => [
         ...prev,
@@ -114,6 +123,7 @@ export function HealthAssistantWidget({ elderSize = false }: { elderSize?: boole
           message: clean,
           language,
           via_voice: viaVoice,
+          history: historyPayload,
         });
         setTurns((prev) => [
           ...prev,
@@ -140,7 +150,7 @@ export function HealthAssistantWidget({ elderSize = false }: { elderSize?: boole
         setIsSending(false);
       }
     },
-    [isSending, language, t.assistant.disclaimer],
+    [isSending, language, t.assistant.disclaimer, turns],
   );
 
   const handleSpeechTranscript = React.useCallback(
@@ -344,18 +354,46 @@ export function HealthAssistantWidget({ elderSize = false }: { elderSize?: boole
                     </div>
                   )}
 
+                  {turn.sender === 'assistant' && turn.meta && (
+                    <div className="mb-1.5 flex flex-wrap items-center gap-1.5">
+                      <Badge variant="neutral" className="text-[10px]">
+                        {turn.meta.provider === 'nvidia'
+                          ? `NVIDIA AI Live${turn.meta.model_used ? ` · ${turn.meta.model_used.split('/').pop()}` : ''}`
+                          : turn.meta.provider === 'gemini'
+                            ? 'Gemini AI Live'
+                            : 'Care Engine'}
+                      </Badge>
+                      <Badge
+                        variant={
+                          turn.meta.triage_level === 'urgent'
+                            ? 'danger'
+                            : turn.meta.triage_level === 'caution'
+                              ? 'warning'
+                              : 'success'
+                        }
+                      >
+                        {turn.meta.triage_level}
+                      </Badge>
+                    </div>
+                  )}
+
                   {turn.meta?.suggest_sos && (
                     <Button
                       type="button"
                       variant="destructive"
                       size="sm"
                       className="mt-2.5 min-h-[44px] w-full"
-                      isLoading={triggerSos.isPending}
-                      onClick={() =>
+                      isLoading={triggerSos.isPending || triggerEmergencyMut.isPending}
+                      onClick={() => {
+                        void triggerEmergencyMut.mutateAsync({
+                          emergency_type: 'medical_emergency',
+                          reason: 'Emergency symptom reported via Elder Care AI Health Assistant',
+                          is_simulation: false,
+                        });
                         void triggerSos.mutateAsync({
                           reason: 'Emergency symptom reported via Elder Care AI Health Assistant',
-                        })
-                      }
+                        });
+                      }}
                     >
                       <PhoneCall className="h-4 w-4" aria-hidden="true" />
                       <span>{t.assistant.urgentActionLabel}</span>

@@ -90,6 +90,26 @@ def trigger_sos_alert(
     )
     db.commit()
     db.refresh(alert)
+
+    # Mirror into real-time EmergencyAlert lifecycle (overlay, siren, voice & backend escalation)
+    try:
+        from app.schemas.care import EmergencyTriggerRequest
+        from app.services import emergency_service
+
+        emergency_service.trigger_emergency(
+            db,
+            household,
+            actor,
+            EmergencyTriggerRequest(
+                emergency_type="manual_sos",
+                reason=body.reason,
+                is_simulation=False,
+                notify_phone=body.notify_phone,
+            ),
+        )
+    except Exception:
+        pass
+
     sync_doc_to_firestore(
         f"households/{household.id}/sos_alerts/{alert.id}",
         {

@@ -6,6 +6,8 @@ os.environ["DATABASE_URL"] = "sqlite:///./test_suite.db"
 os.environ["CARE_ENCRYPTION_KEY"] = Fernet.generate_key().decode()
 os.environ["FIREBASE_PROJECT_ID"] = ""
 os.environ["GOOGLE_APPLICATION_CREDENTIALS"] = ""
+os.environ["NVIDIA_API_KEY"] = ""
+os.environ["GEMINI_API_KEY"] = ""
 
 import pytest
 from fastapi.testclient import TestClient
@@ -362,3 +364,159 @@ def test_dynamic_household_setup_updates_elder_name_and_assistant():
     assert chat_res.status_code == 200
     assert "Dadaji" in chat_res.json()["reply"]
     assert any("Dadaji" in p for p in chat_res.json()["suggested_prompts"])
+
+
+def test_mumbai_time_and_consumer_caretaker_password_gate():
+    t_res = client.get("/api/v1/system/time")
+    assert t_res.status_code == 200
+    t_data = t_res.json()
+    assert t_data["time_zone"] == "Asia/Kolkata"
+    assert "+05:30" in t_data["iso_timestamp"]
+
+    # Consumer lock blocks household caretaker & elder routes until password unlocked
+    blocked = client.get(
+        "/api/v1/households/home-1/today",
+        headers={"X-Demo-Actor": "mem-1", "X-Consumer-Mode": "locked"},
+    )
+    assert blocked.status_code == 403
+
+    # Wrong caretaker password returns 401
+    bad_pw = client.post(
+        "/api/v1/households/home-1/caretaker-unlock",
+        json={"passcode": "wrongpass"},
+    )
+    assert bad_pw.status_code == 401
+
+    # Valid default passcode unlocks caretaker access token
+    good_pw = client.post(
+        "/api/v1/households/home-1/caretaker-unlock",
+        json={"passcode": "care2026"},
+    )
+    assert good_pw.status_code == 200
+    ct_token = good_pw.json()["caretaker_token"]
+    assert ct_token.startswith("ct.")
+
+    unlocked = client.get(
+        "/api/v1/households/home-1/today",
+        headers={
+            "X-Demo-Actor": "mem-1",
+            "X-Consumer-Mode": "locked",
+            "X-Caretaker-Token": ct_token,
+        },
+    )
+    assert unlocked.status_code == 200
+
+
+def test_elder_self_reminder_and_emergency_lifecycle_and_nvidia_mock(monkeypatch):
+    # Older adult can schedule a personal reminder assigned to self, not caregiver tasks
+    self_task = client.post(
+        "/api/v1/households/home-1/tasks",
+        headers={"X-Demo-Actor": "mem-3"},
+        json={
+            "title": "Evening prayer walk",
+            "kind": "routine",
+            "due_at": "2027-02-01T18:15:00+05:30",
+            "owner_id": "mem-3",
+        },
+    )
+    assert self_task.status_code == 201
+    assert self_task.json()["owner"]["id"] == "mem-3"
+
+    forbidden_other = client.post(
+        "/api/v1/households/home-1/tasks",
+        headers={"X-Demo-Actor": "mem-3"},
+        json={
+            "title": "Doctor drive",
+            "kind": "appointment",
+            "due_at": "2027-02-02T10:00:00+05:30",
+            "owner_id": "mem-1",
+        },
+    )
+    assert forbidden_other.status_code == 403
+
+    # Register push token
+    tk = client.post(
+        "/api/v1/households/home-1/push-tokens",
+        headers={"X-Demo-Actor": "mem-1"},
+        json={"token": "demo_fcm_token_value_1234567890", "platform": "web"},
+    )
+    assert tk.status_code == 201
+    assert tk.json()["household_id"] == "home-1"
+
+    # Simulated emergency trigger -> ACTIVE -> silence keeps ACTIVE -> acknowledge -> resolve
+    emg = client.post(
+        "/api/v1/households/home-1/emergencies",
+        headers={"X-Demo-Actor": "mem-3"},
+        json={
+            "emergency_type": "fall_detected",
+            "reason": "Fall detected in living room",
+            "is_simulation": True,
+            "latitude": 19.076,
+            "longitude": 72.8777,
+        },
+    )
+    assert emg.status_code == 201
+    emg_data = emg.json()
+    eid = emg_data["id"]
+    assert emg_data["status"] == "ACTIVE"
+    assert emg_data["is_simulation"] is True
+    assert "maps.google.com" in (emg_data["maps_url"] or "")
+
+    # Silencing does NOT resolve emergency
+    sil = client.post(
+        f"/api/v1/households/home-1/emergencies/{eid}/silence",
+        headers={"X-Demo-Actor": "mem-1"},
+    )
+    assert sil.status_code == 200
+    assert sil.json()["status"] == "ACTIVE"
+    assert sil.json()["silenced_at"] is not None
+
+    # Acknowledge moves ACTIVE -> ACKNOWLEDGED
+    ack = client.post(
+        f"/api/v1/households/home-1/emergencies/{eid}/acknowledge",
+        headers={"X-Demo-Actor": "mem-1"},
+        json={"note": "On my way home"},
+    )
+    assert ack.status_code == 200
+    assert ack.json()["status"] == "ACKNOWLEDGED"
+    assert ack.json()["acknowledged_by_name"] == "Prajwalit"
+    assert ack.json()["response_time_seconds"] is not None
+
+    # Mark as Safe moves ACKNOWLEDGED -> RESOLVED
+    res = client.post(
+        f"/api/v1/households/home-1/emergencies/{eid}/resolve",
+        headers={"X-Demo-Actor": "mem-2"},
+        json={"note": "Checked and safe"},
+    )
+    assert res.status_code == 200
+    assert res.json()["status"] == "RESOLVED"
+    assert res.json()["resolved_by_name"] == "Roshan"
+    assert res.json()["resolution_time_seconds"] is not None
+
+    # NVIDIA live chat path test (mocked reply helper)
+    from app.services import assistant_service
+
+    monkeypatch.setattr(
+        assistant_service,
+        "_try_nvidia_reply",
+        lambda **_kwargs: ("Please check evening clinic appointment with Roshan at 6:00 PM.", "thinkingmachines/inkling-2-mini"),
+    )
+    chat_nv = client.post(
+        "/api/v1/households/home-1/assistant/chat",
+        headers={"X-Demo-Actor": "mem-1"},
+        json={
+            "message": "What is scheduled next?",
+            "language": "en",
+            "history": [{"role": "user", "content": "Hi"}],
+        },
+    )
+    assert chat_nv.status_code == 200
+    assert chat_nv.json()["provider"] == "nvidia"
+    assert chat_nv.json()["model_used"] == "thinkingmachines/inkling-2-mini"
+
+    # WebSocket snapshot & consumer block test
+    with client.websocket_connect("/api/v1/ws/households/home-1/emergencies?demo_actor=mem-1") as ws:
+        snap = ws.receive_json()
+        assert snap["event"] == "snapshot"
+        assert len(snap["emergencies"]) == 1
+        assert snap["emergencies"][0]["status"] == "RESOLVED"

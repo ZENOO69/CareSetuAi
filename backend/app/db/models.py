@@ -1,4 +1,4 @@
-from sqlalchemy import Boolean, ForeignKey, Integer, String, Text
+from sqlalchemy import Boolean, Float, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.db.session import Base
 
@@ -9,6 +9,11 @@ class Household(Base):
     id: Mapped[str] = mapped_column(String(64), primary_key=True)
     name: Mapped[str] = mapped_column(String(120), nullable=False)
     time_zone: Mapped[str] = mapped_column(String(64), nullable=False, default="Asia/Kolkata")
+    address_label: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    latitude: Mapped[float | None] = mapped_column(Float, nullable=True)
+    longitude: Mapped[float | None] = mapped_column(Float, nullable=True)
+    caretaker_passcode_hash: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    caretaker_passcode_salt: Mapped[str | None] = mapped_column(String(64), nullable=True)
     created_at: Mapped[str] = mapped_column(String(40), nullable=False)
 
 
@@ -136,5 +141,51 @@ class SosAlert(Base):
     reason: Mapped[str] = mapped_column(String(240), nullable=False)
     delivery_status: Mapped[str] = mapped_column(String(64), nullable=False)
     recipients_summary: Mapped[str] = mapped_column(String(240), nullable=False)
+    sha256_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    created_at: Mapped[str] = mapped_column(String(40), nullable=False)
+
+
+class DevicePushToken(Base):
+    __tablename__ = "device_push_tokens"
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    household_id: Mapped[str] = mapped_column(ForeignKey("households.id"), index=True, nullable=False)
+    member_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    role: Mapped[str] = mapped_column(String(32), nullable=False, default="caregiver")
+    token: Mapped[str] = mapped_column(String(512), unique=True, nullable=False)
+    platform: Mapped[str] = mapped_column(String(32), nullable=False, default="web")
+    created_at: Mapped[str] = mapped_column(String(40), nullable=False)
+    updated_at: Mapped[str] = mapped_column(String(40), nullable=False)
+
+
+class EmergencyAlert(Base):
+    __tablename__ = "emergency_alerts"
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    household_id: Mapped[str] = mapped_column(ForeignKey("households.id"), index=True, nullable=False)
+    elderly_person_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    elderly_person_name: Mapped[str] = mapped_column(String(100), nullable=False)
+    elderly_photo_url: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    triggered_by_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    triggered_by_name: Mapped[str] = mapped_column(String(100), nullable=False)
+    emergency_type: Mapped[str] = mapped_column(String(40), nullable=False)
+    is_simulation: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    reason: Mapped[str] = mapped_column(String(300), nullable=False)
+    location_label: Mapped[str] = mapped_column(String(200), nullable=False)
+    latitude: Mapped[float | None] = mapped_column(Float, nullable=True)
+    longitude: Mapped[float | None] = mapped_column(Float, nullable=True)
+    maps_url: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    emergency_contact_phone: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    status: Mapped[str] = mapped_column(String(24), nullable=False, default="ACTIVE", index=True)
+    escalation_stage: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    escalation_log: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
+    silenced_at: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    acknowledged_by_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    acknowledged_by_name: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    acknowledged_at: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    response_time_seconds: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    resolved_by_name: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    resolved_at: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    resolution_time_seconds: Mapped[int | None] = mapped_column(Integer, nullable=True)
     sha256_hash: Mapped[str] = mapped_column(String(64), nullable=False)
     created_at: Mapped[str] = mapped_column(String(40), nullable=False)

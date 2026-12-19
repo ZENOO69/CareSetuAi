@@ -26,6 +26,29 @@ class Settings(BaseSettings):
     gemini_api_key: str = ""
     gemini_model: str = "gemini-2.5-flash"
 
+    nvidia_api_key: str = ""
+    nvidia_base_url: str = "https://integrate.api.nvidia.com/v1"
+    nvidia_model: str = "thinkingmachines/inkling-2-mini"
+
+    caretaker_access_code: str = "care2026"
+
+    twilio_account_sid: str = ""
+    twilio_auth_token: str = ""
+    twilio_from_number: str = ""
+
+    @property
+    def nvidia_configured(self) -> bool:
+        key = self.nvidia_api_key.strip()
+        return bool(key and not key.startswith(("your-", "PASTE_", "REPLACE_")))
+
+    @property
+    def twilio_configured(self) -> bool:
+        return bool(
+            self.twilio_account_sid.strip()
+            and self.twilio_auth_token.strip()
+            and self.twilio_from_number.strip()
+        )
+
     @property
     def is_development(self) -> bool:
         return self.app_env.lower() in {"dev", "development", "test"}

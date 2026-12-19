@@ -5,9 +5,16 @@ import type {
   AssistantChatRequest,
   AssistantChatResponse,
   AuthResponse,
+  CaretakerUnlockOut,
+  CaretakerUnlockRequest,
   Change,
   CreateTaskRequest,
   DayPlan,
+  DeviceTokenOut,
+  DeviceTokenRegisterRequest,
+  EmergencyActionRequest,
+  EmergencyOut,
+  EmergencyTriggerRequest,
   FcmTestOut,
   FcmTestRequest,
   FirebaseStatusOut,
@@ -17,6 +24,7 @@ import type {
   InviteCaregiverRequest,
   LoginRequest,
   MemberDetail,
+  MumbaiTimeOut,
   Offer,
   ProfileIntakeRequest,
   ProfileRecordOut,
@@ -75,6 +83,12 @@ apiClient.use({
       request.headers.set('Authorization', `Bearer ${bearer}`);
     } else if (import.meta.env.DEV) {
       request.headers.set('X-Demo-Actor', state.demoActorId);
+    }
+    if (state.consumerMode) {
+      request.headers.set('X-Consumer-Mode', 'locked');
+    }
+    if (state.caretakerToken) {
+      request.headers.set('X-Caretaker-Token', state.caretakerToken);
     }
     return request;
   },
@@ -371,4 +385,121 @@ export function updateHouseholdSetup(
       signal,
     }),
   );
+}
+
+export function fetchMumbaiTime(): Promise<MumbaiTimeOut> {
+  return withTimeoutSignal((signal) =>
+    apiClient.GET('/api/v1/system/time', {
+      signal,
+    }),
+  );
+}
+
+export function unlockCaretakerAccess(
+  householdId: string,
+  body: CaretakerUnlockRequest,
+): Promise<CaretakerUnlockOut> {
+  return withTimeoutSignal((signal) =>
+    apiClient.POST('/api/v1/households/{household_id}/caretaker-unlock', {
+      params: { path: { household_id: householdId } },
+      body,
+      signal,
+    }),
+  );
+}
+
+export function registerPushToken(
+  householdId: string,
+  body: DeviceTokenRegisterRequest,
+): Promise<DeviceTokenOut> {
+  return withTimeoutSignal((signal) =>
+    apiClient.POST('/api/v1/households/{household_id}/push-tokens', {
+      params: { path: { household_id: householdId } },
+      body,
+      signal,
+    }),
+  );
+}
+
+export function listEmergencies(householdId: string): Promise<EmergencyOut[]> {
+  return withTimeoutSignal((signal) =>
+    apiClient.GET('/api/v1/households/{household_id}/emergencies', {
+      params: { path: { household_id: householdId } },
+      signal,
+    }),
+  );
+}
+
+export function triggerEmergency(
+  householdId: string,
+  body: EmergencyTriggerRequest,
+): Promise<EmergencyOut> {
+  return withTimeoutSignal((signal) =>
+    apiClient.POST('/api/v1/households/{household_id}/emergencies', {
+      params: { path: { household_id: householdId } },
+      body,
+      signal,
+    }),
+  );
+}
+
+export function silenceEmergency(householdId: string, emergencyId: string): Promise<EmergencyOut> {
+  return withTimeoutSignal((signal) =>
+    apiClient.POST('/api/v1/households/{household_id}/emergencies/{emergency_id}/silence', {
+      params: { path: { household_id: householdId, emergency_id: emergencyId } },
+      signal,
+    }),
+  );
+}
+
+export function acknowledgeEmergency(
+  householdId: string,
+  emergencyId: string,
+  body?: EmergencyActionRequest,
+): Promise<EmergencyOut> {
+  return withTimeoutSignal((signal) =>
+    apiClient.POST('/api/v1/households/{household_id}/emergencies/{emergency_id}/acknowledge', {
+      params: { path: { household_id: householdId, emergency_id: emergencyId } },
+      body: body ?? {},
+      signal,
+    }),
+  );
+}
+
+export function resolveEmergency(
+  householdId: string,
+  emergencyId: string,
+  body?: EmergencyActionRequest,
+): Promise<EmergencyOut> {
+  return withTimeoutSignal((signal) =>
+    apiClient.POST('/api/v1/households/{household_id}/emergencies/{emergency_id}/resolve', {
+      params: { path: { household_id: householdId, emergency_id: emergencyId } },
+      body: body ?? {},
+      signal,
+    }),
+  );
+}
+
+export function getEmergencyWebSocketUrl(householdId: string): string {
+  const state = useUIStore.getState();
+  const origin =
+    baseUrl && baseUrl.startsWith('http')
+      ? baseUrl
+      : typeof window !== 'undefined'
+        ? window.location.origin
+        : 'http://127.0.0.1:8000';
+  const wsBase = origin.replace(/^http/i, 'ws').replace(/\/$/, '');
+  const params = new URLSearchParams();
+  if (state.sessionToken) {
+    params.set('token', state.sessionToken);
+  } else if (import.meta.env.DEV) {
+    params.set('demo_actor', state.demoActorId);
+  }
+  if (state.consumerMode) {
+    params.set('consumer_mode', 'locked');
+  }
+  if (state.caretakerToken) {
+    params.set('caretaker_token', state.caretakerToken);
+  }
+  return `${wsBase}/api/v1/ws/households/${encodeURIComponent(householdId)}/emergencies?${params.toString()}`;
 }

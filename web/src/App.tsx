@@ -1,20 +1,23 @@
 import * as React from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { BrowserRouter, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { motion, useReducedMotion } from 'motion/react';
 import { Container } from '@/components/ui/Container';
 import { ErrorBoundary } from '@/components/ui/ErrorBoundary';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { ToastViewport } from '@/components/ui/ToastViewport';
 import { AuthProvider } from '@/features/auth/AuthProvider';
+import { CaretakerGate } from '@/features/auth/CaretakerGate';
+import { EmergencyOverlay } from '@/features/safety/EmergencyOverlay';
+import { DEFAULT_HOUSEHOLD_ID } from '@/features/tasks/useTodayPlan';
+import { useEmergencyRealtimeEffect, useIndiaClockEffect } from '@/hooks/useIndiaClock';
 import { useThemeEffect } from '@/hooks/useTheme';
 import { AppLayout } from '@/layouts/AppLayout';
 import { LandingPage } from '@/pages/public/LandingPage';
 import { LoginPage } from '@/pages/public/LoginPage';
+import { NotFoundPage } from '@/pages/public/NotFoundPage';
 import { RegisterPage } from '@/pages/public/RegisterPage';
 
-const NotFoundPage = React.lazy(() =>
-  import('@/pages/public/NotFoundPage').then((m) => ({ default: m.NotFoundPage })),
-);
 const OnboardingPage = React.lazy(() =>
   import('@/pages/OnboardingPage').then((m) => ({ default: m.OnboardingPage })),
 );
@@ -51,6 +54,14 @@ const SettingsPage = React.lazy(() =>
 const ShowcasePage = React.lazy(() =>
   import('@/pages/ShowcasePage').then((m) => ({ default: m.ShowcasePage })),
 );
+const ConsumerPortalPage = React.lazy(() =>
+  import('@/pages/public/ConsumerPortalPage').then((m) => ({ default: m.ConsumerPortalPage })),
+);
+const EmergencyCenterPage = React.lazy(() =>
+  import('@/features/safety/EmergencyCenterPage').then((m) => ({
+    default: m.EmergencyCenterPage,
+  })),
+);
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -62,6 +73,8 @@ const queryClient = new QueryClient({
 
 function ThemeInitializer() {
   useThemeEffect();
+  useIndiaClockEffect();
+  useEmergencyRealtimeEffect(DEFAULT_HOUSEHOLD_ID);
   return null;
 }
 
@@ -76,28 +89,40 @@ function PageFallback() {
 }
 
 export function AppRoutes() {
+  const location = useLocation();
+  const shouldReduceMotion = useReducedMotion();
+
   return (
     <React.Suspense fallback={<PageFallback />}>
-      <Routes>
-        <Route path="/" element={<LandingPage />} />
-        <Route path="/login" element={<LoginPage />} />
-        <Route path="/register" element={<RegisterPage />} />
-        <Route path="/onboarding" element={<OnboardingPage />} />
-        <Route path="/dashboard" element={<DashboardPage />} />
-        <Route path="/elder" element={<MyDayView />} />
-        <Route path="/my-day" element={<MyDayView />} />
-        <Route path="/family" element={<FamilyHubPage />} />
-        <Route path="/schedule" element={<SchedulePage />} />
-        <Route path="/wellness" element={<WellnessDiaryPage />} />
-        <Route path="/history" element={<HistoryPage />} />
-        <Route path="/database" element={<DatabaseConsolePage />} />
-        <Route path="/caregiver" element={<TodayView />} />
-        <Route path="/today" element={<TodayView />} />
-        <Route path="/handovers" element={<HandoversView />} />
-        <Route path="/settings" element={<SettingsPage />} />
-        <Route path="/showcase" element={<ShowcasePage />} />
-        <Route path="*" element={<NotFoundPage />} />
-      </Routes>
+      <motion.div
+        key={location.pathname}
+        initial={shouldReduceMotion ? false : { y: 8 }}
+        animate={{ y: 0 }}
+        transition={{ duration: 0.16, ease: 'easeOut' }}
+      >
+        <Routes location={location}>
+          <Route path="/" element={<LandingPage />} />
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/register" element={<RegisterPage />} />
+          <Route path="/consumer" element={<ConsumerPortalPage />} />
+          <Route path="/onboarding" element={<CaretakerGate><OnboardingPage /></CaretakerGate>} />
+          <Route path="/dashboard" element={<CaretakerGate><DashboardPage /></CaretakerGate>} />
+          <Route path="/elder" element={<CaretakerGate><MyDayView /></CaretakerGate>} />
+          <Route path="/my-day" element={<CaretakerGate><MyDayView /></CaretakerGate>} />
+          <Route path="/family" element={<CaretakerGate><FamilyHubPage /></CaretakerGate>} />
+          <Route path="/schedule" element={<CaretakerGate><SchedulePage /></CaretakerGate>} />
+          <Route path="/wellness" element={<CaretakerGate><WellnessDiaryPage /></CaretakerGate>} />
+          <Route path="/history" element={<CaretakerGate><HistoryPage /></CaretakerGate>} />
+          <Route path="/emergencies" element={<CaretakerGate><EmergencyCenterPage /></CaretakerGate>} />
+          <Route path="/database" element={<CaretakerGate><DatabaseConsolePage /></CaretakerGate>} />
+          <Route path="/caregiver" element={<CaretakerGate><TodayView /></CaretakerGate>} />
+          <Route path="/today" element={<CaretakerGate><TodayView /></CaretakerGate>} />
+          <Route path="/handovers" element={<CaretakerGate><HandoversView /></CaretakerGate>} />
+          <Route path="/settings" element={<SettingsPage />} />
+          <Route path="/showcase" element={<ShowcasePage />} />
+          <Route path="*" element={<NotFoundPage />} />
+        </Routes>
+      </motion.div>
     </React.Suspense>
   );
 }
@@ -109,6 +134,7 @@ export function App() {
         <AuthProvider>
           <BrowserRouter>
             <ThemeInitializer />
+            <EmergencyOverlay householdId={DEFAULT_HOUSEHOLD_ID} />
             <AppLayout>
               <AppRoutes />
             </AppLayout>

@@ -1,0 +1,126 @@
+import { collection, getFirestore, onSnapshot, orderBy, query } from 'firebase/firestore';
+import { getMessaging, getToken, isSupported, onMessage } from 'firebase/messaging';
+import { registerPushToken } from '@/api/client';
+import { getFirebaseApp, isFirebaseConfigured } from './config';
+import type { EmergencyOut } from '@/types/domain';
+
+export async function requestPushPermissionAndRegister(
+  householdId: string,
+  memberId?: string,
+): Promise<{
+  permission: NotificationPermission | 'unsupported';
+  fcmToken: string | null;
+  detail: string;
+}> {
+  if (typeof window === 'undefined' || !('Notification' in window)) {
+    return {
+      permission: 'unsupported',
+      fcmToken: null,
+      detail: 'Browser notifications are not supported in this browser.',
+    };
+  }
+
+  const permission = await Notification.requestPermission();
+  if (permission !== 'granted') {
+    return {
+      permission,
+      fcmToken: null,
+      detail: 'Notification permission was denied by the browser.',
+    };
+  }
+
+  let registration: ServiceWorkerRegistration | undefined;
+  if ('serviceWorker' in navigator) {
+    try {
+      registration = await navigator.serviceWorker.register('/firebase-messaging-sw.js');
+    } catch {
+      registration = undefined;
+    }
+  }
+
+  const vapidKey = (import.meta.env.VITE_FIREBASE_VAPID_KEY as string | undefined)?.trim();
+  const app = getFirebaseApp();
+  if (app && vapidKey && (await isSupported())) {
+    try {
+      const messaging = getMessaging(app);
+      const token = await getToken(messaging, {
+        vapidKey,
+        serviceWorkerRegistration: registration,
+      });
+      if (token) {
+        await registerPushToken(householdId, {
+          token,
+          platform: 'web-fcm',
+          member_id: memberId,
+        });
+        return {
+          permission,
+          fcmToken: token,
+          detail: 'FCM browser push token registered with backend.',
+        };
+      }
+    } catch (err) {
+      return {
+        permission,
+        fcmToken: null,
+        detail: err instanceof Error ? `FCM setup issue: ${err.message}` : 'Could not acquire FCM token.',
+      };
+    }
+  }
+
+  // Record a local browser-notification fallback token cleanly without pretending FCM is active if VAPID is missing
+  return {
+    permission,
+    fcmToken: null,
+    detail: vapidKey
+      ? 'Browser notifications enabled (WebSocket live fallback active).'
+      : 'Browser alerts allowed. Set VITE_FIREBASE_VAPID_KEY in web/.env.local for background FCM delivery when tabs are closed.',
+  };
+}
+
+export async function subscribeForegroundPush(
+  onAlert: (title: string, body: string) => void,
+): Promise<() => void> {
+  const app = getFirebaseApp();
+  if (!app || !(await isSupported())) return () => undefined;
+  try {
+    const messaging = getMessaging(app);
+    return onMessage(messaging, (payload) => {
+      onAlert(
+        payload.notification?.title ?? 'EMERGENCY ALERT — Elder Care AI',
+        payload.notification?.body ?? 'Emergency update received.',
+      );
+    });
+  } catch {
+    return () => undefined;
+  }
+}
+
+export function subscribeFirestoreEmergencies(
+  householdId: string,
+  onItems: (items: EmergencyOut[]) => void,
+): () => void {
+  if (!isFirebaseConfigured) return () => undefined;
+  const app = getFirebaseApp();
+  if (!app) return () => undefined;
+
+  try {
+    const fs = getFirestore(app);
+    const q = query(
+      collection(fs, `households/${householdId}/emergencies`),
+      orderBy('created_at', 'desc'),
+    );
+    return onSnapshot(
+      q,
+      (snap) => {
+        const items = snap.docs.map((doc) => doc.data() as EmergencyOut);
+        if (items.length > 0) onItems(items);
+      },
+      () => {
+        // Firestore client rules may restrict unauthenticated listeners; WebSocket remains primary live channel.
+      },
+    );
+  } catch {
+    return () => undefined;
+  }
+}

@@ -1,3 +1,5 @@
+from datetime import datetime
+from zoneinfo import ZoneInfo
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 from app.core.security import compute_sha256_chain, encrypt_json
@@ -8,11 +10,14 @@ def seed_demo_household(db: Session) -> None:
     if db.get(Household, "home-1"):
         return
 
+    today_ist = datetime.now(ZoneInfo("Asia/Kolkata")).date().isoformat()
+
     household = Household(
         id="home-1",
         name="Prajwalit & Roshan Home",
         time_zone="Asia/Kolkata",
-        created_at="2027-01-10T07:00:00+05:30",
+        address_label="Mumbai, Maharashtra, India",
+        created_at=f"{today_ist}T07:00:00+05:30",
     )
     db.add(household)
 
@@ -25,7 +30,7 @@ def seed_demo_household(db: Session) -> None:
             role="caregiver",
             phone_e164="+919800000001",
             active=True,
-            created_at="2027-01-10T07:00:00+05:30",
+            created_at=f"{today_ist}T07:00:00+05:30",
         ),
         HouseholdMember(
             id="mem-2",
@@ -35,7 +40,7 @@ def seed_demo_household(db: Session) -> None:
             role="caregiver",
             phone_e164="+919800000002",
             active=True,
-            created_at="2027-01-10T07:00:00+05:30",
+            created_at=f"{today_ist}T07:00:00+05:30",
         ),
         HouseholdMember(
             id="mem-3",
@@ -45,7 +50,7 @@ def seed_demo_household(db: Session) -> None:
             role="older_adult",
             phone_e164="+919800000003",
             active=True,
-            created_at="2027-01-10T07:00:00+05:30",
+            created_at=f"{today_ist}T07:00:00+05:30",
         ),
     ]
     db.add_all(members)
@@ -56,18 +61,18 @@ def seed_demo_household(db: Session) -> None:
             household_id="home-1",
             title="Prepare breakfast",
             kind="routine",
-            due_at="2027-01-10T08:30:00+05:30",
+            due_at=f"{today_ist}T08:30:00+05:30",
             owner_id="mem-1",
             status="done",
             version=2,
-            completed_at="2027-01-10T08:40:00+05:30",
+            completed_at=f"{today_ist}T08:40:00+05:30",
         ),
         TaskRecord(
             id="task-2",
             household_id="home-1",
             title="Pick up groceries",
             kind="household",
-            due_at="2027-01-10T17:00:00+05:30",
+            due_at=f"{today_ist}T17:00:00+05:30",
             owner_id="mem-1",
             status="open",
             version=1,
@@ -78,7 +83,7 @@ def seed_demo_household(db: Session) -> None:
             household_id="home-1",
             title="Evening clinic check-up",
             kind="appointment",
-            due_at="2027-01-10T18:00:00+05:30",
+            due_at=f"{today_ist}T18:00:00+05:30",
             owner_id="mem-2",
             status="open",
             version=1,
@@ -89,7 +94,7 @@ def seed_demo_household(db: Session) -> None:
 
     existing_log = db.scalar(select(RecordBookEntry).where(RecordBookEntry.household_id == "home-1"))
     if not existing_log:
-        created_at = "2027-01-10T08:40:00+05:30"
+        created_at = f"{today_ist}T08:40:00+05:30"
         encrypted = encrypt_json(
             {"task_id": "task-1", "summary": "Marked done by Prajwalit", "version": 2}
         )

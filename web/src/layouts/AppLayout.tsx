@@ -5,7 +5,9 @@ import {
   Building2,
   Calendar,
   CalendarCheck2,
+  Clock,
   Database,
+  Globe2,
   Home,
   LayoutDashboard,
   Lock,
@@ -13,11 +15,12 @@ import {
   Menu,
   Settings,
   ShieldCheck,
+  Siren,
   UserRoundCheck,
   Users,
   X,
 } from 'lucide-react';
-import { Link, NavLink, useLocation } from 'react-router-dom';
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Container } from '@/components/ui/Container';
@@ -28,7 +31,9 @@ import { LanguageSwitcher } from '@/components/shared/LanguageSwitcher';
 import { ThemeToggle } from '@/components/shared/ThemeToggle';
 import { useAuth } from '@/features/auth/useAuth';
 import { useI18n } from '@/i18n/useI18n';
+import { useUIStore } from '@/stores/uiStore';
 import { cn } from '@/utils/cn';
+import { formatTimeInZone } from '@/utils/date';
 
 interface NavItem {
   to: string;
@@ -46,10 +51,20 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
   const { account, isAuthenticated, logout } = useAuth();
   const { t } = useI18n();
   const location = useLocation();
+  const navigate = useNavigate();
+  const demoClockIso = useUIStore((s) => s.demoClockIso);
+  const consumerMode = useUIStore((s) => s.consumerMode);
+  const caretakerToken = useUIStore((s) => s.caretakerToken);
+  const lockCaretakerVault = useUIStore((s) => s.lockCaretakerVault);
 
+  const isLockedConsumer = consumerMode && !caretakerToken;
+  const isConsumerRoute = location.pathname === '/consumer' || isLockedConsumer;
   const isElderRoute = location.pathname === '/my-day' || location.pathname === '/elder';
   const isAuthPortalRoute =
-    location.pathname === '/' || location.pathname === '/login' || location.pathname === '/register';
+    location.pathname === '/' ||
+    location.pathname === '/login' ||
+    location.pathname === '/register' ||
+    isConsumerRoute;
   const showSidebar = !isElderRoute && !isAuthPortalRoute;
   const showMobileBottomNav = showSidebar;
 
@@ -65,16 +80,18 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
       ],
     },
     {
-      heading: 'Family & Records',
+      heading: 'Safety & Family',
       items: [
+        { to: '/emergencies', label: 'Emergency SOS', icon: Siren },
         { to: '/wellness', label: t.nav.wellness, icon: BookHeart },
         { to: '/family', label: t.nav.family, icon: Users },
         { to: '/history', label: t.nav.recordBook, icon: Lock },
       ],
     },
     {
-      heading: 'System',
+      heading: 'System & Access',
       items: [
+        { to: '/consumer', label: 'Consumer Portal', icon: Globe2 },
         { to: '/database', label: 'Database & Firebase', icon: Database },
         { to: '/settings', label: t.nav.settings, icon: Settings },
         { to: '/', label: t.nav.home, icon: Home },
@@ -91,7 +108,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
         {t.skipToContent}
       </a>
 
-      <DemoActorBar />
+      {!isConsumerRoute && <DemoActorBar />}
 
       <header className="sticky top-0 z-40 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)]/95 backdrop-blur">
         <Container size="wide" className="flex min-h-16 items-center justify-between gap-3 py-2">
@@ -124,6 +141,24 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
               </>
             ) : (
               <>
+                <div className="hidden xl:flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] px-3 py-1 text-xs font-semibold text-[var(--text-secondary)]">
+                  <Clock className="h-3.5 w-3.5 text-[var(--brand-primary)]" aria-hidden="true" />
+                  <span>{formatTimeInZone(demoClockIso, 'Asia/Kolkata')} IST</span>
+                </div>
+                {!isLockedConsumer && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="hidden md:inline-flex"
+                    onClick={() => {
+                      lockCaretakerVault();
+                      navigate('/consumer');
+                    }}
+                  >
+                    <Lock className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Consumer Lock</span>
+                  </Button>
+                )}
                 <div className="hidden lg:block">
                   <LanguageSwitcher />
                 </div>
@@ -149,17 +184,19 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                   </Button>
                 )}
 
-                <HealthAssistantWidget />
+                {!isConsumerRoute && <HealthAssistantWidget />}
 
-                <button
-                  type="button"
-                  className="inline-flex h-11 w-11 items-center justify-center rounded-[var(--radius-md)] border border-[var(--border-subtle)] text-[var(--text-primary)] lg:hidden cursor-pointer"
-                  aria-label={mobileOpen ? 'Close navigation menu' : 'Open navigation menu'}
-                  aria-expanded={mobileOpen}
-                  onClick={() => setMobileOpen((prev) => !prev)}
-                >
-                  {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
-                </button>
+                {showSidebar && (
+                  <button
+                    type="button"
+                    className="inline-flex h-11 w-11 items-center justify-center rounded-[var(--radius-md)] border border-[var(--border-subtle)] text-[var(--text-primary)] lg:hidden cursor-pointer"
+                    aria-label={mobileOpen ? 'Close navigation menu' : 'Open navigation menu'}
+                    aria-expanded={mobileOpen}
+                    onClick={() => setMobileOpen((prev) => !prev)}
+                  >
+                    {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+                  </button>
+                )}
               </>
             )}
           </div>

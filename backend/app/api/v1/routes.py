@@ -1,16 +1,30 @@
-from fastapi import APIRouter, Depends, Header, HTTPException
+import hmac
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, WebSocket, WebSocketDisconnect
 from sqlalchemy.orm import Session
-from app.core.security import verify_session_token
+from app.core.config import get_settings
+from app.core.security import (
+    create_caretaker_token,
+    verify_caretaker_token,
+    verify_password,
+    verify_session_token,
+)
 from app.db.models import Household, HouseholdMember, UserAccount
-from app.db.session import get_db
+from app.db.session import SessionLocal, get_db
 from app.schemas.care import (
     AccountSummaryOut,
     AssistantChatRequest,
     AssistantChatResponse,
     AuthResponse,
+    CaretakerUnlockOut,
+    CaretakerUnlockRequest,
     Change,
     CreateTaskRequest,
     DayPlan,
+    DeviceTokenOut,
+    DeviceTokenRegisterRequest,
+    EmergencyActionRequest,
+    EmergencyOut,
+    EmergencyTriggerRequest,
     FcmTestOut,
     FcmTestRequest,
     FirebaseStatusOut,
@@ -20,6 +34,7 @@ from app.schemas.care import (
     InviteCaregiverRequest,
     LoginRequest,
     MemberDetail,
+    MumbaiTimeOut,
     Offer,
     Problem,
     ProfileIntakeRequest,
@@ -37,10 +52,17 @@ from app.services import (
     account_service,
     assistant_service,
     care_service,
+    emergency_service,
     firebase_service,
     sos_service,
+    time_service,
 )
-from app.services.auth import get_optional_actor, get_verified_actor, require_caregiver
+from app.services.auth import (
+    get_optional_actor,
+    get_verified_actor,
+    require_caregiver,
+    resolve_member_from_credentials,
+)
 
 router = APIRouter(prefix="/api/v1")
 
@@ -100,6 +122,15 @@ def get_current_account(
     if not account:
         raise HTTPException(status_code=401, detail="Missing or invalid sign-in.")
     return account_service._to_account_out(account)
+
+
+@router.get(
+    "/system/time",
+    response_model=MumbaiTimeOut,
+    operation_id="getMumbaiTime",
+)
+def get_mumbai_time() -> MumbaiTimeOut:
+    return MumbaiTimeOut(**time_service.get_mumbai_time_info(sync_google=True))
 
 
 @router.get(
@@ -205,7 +236,7 @@ def update_household_setup(
 def create_task(
     household_id: str,
     body: CreateTaskRequest,
-    actor: HouseholdMember = Depends(require_caregiver),
+    actor: HouseholdMember = Depends(get_verified_actor),
     db: Session = Depends(get_db),
 ) -> Task:
     household = _require_household(db, household_id)
@@ -430,4 +461,192 @@ def chat_health_assistant(
         actor=actor,
         message=body.message,
         language=body.language,
+        history=body.history,
     )
+
+
+@router.post(
+    "/households/{household_id}/caretaker-unlock",
+    response_model=CaretakerUnlockOut,
+    operation_id="unlockCaretakerAccess",
+    responses=PROBLEM_RESPONSES,
+)
+def unlock_caretaker_access(
+    household_id: str,
+    body: CaretakerUnlockRequest,
+    authorization: str | None = Header(default=None),
+    x_demo_actor: str | None = Header(default=None),
+    db: Session = Depends(get_db),
+) -> CaretakerUnlockOut:
+    household = _require_household(db, household_id)
+    settings = get_settings()
+    candidate = body.passcode.strip()
+
+    if household.caretaker_passcode_hash and household.caretaker_passcode_salt:
+        ok = verify_password(
+            candidate,
+            household.caretaker_passcode_hash,
+            household.caretaker_passcode_salt,
+        )
+    else:
+        expected = settings.caretaker_access_code.strip() or "care2026"
+        ok = hmac.compare_digest(candidate, expected)
+
+    if not ok:
+        raise HTTPException(
+            status_code=401,
+            detail="Incorrect caretaker password. Access to caretaker & elder data remains locked.",
+        )
+
+    actor = resolve_member_from_credentials(db, household_id, authorization, x_demo_actor)
+    actor_id = actor.id if actor else "caretaker-verified"
+    ttl = 14_400
+    token = create_caretaker_token(household_id, actor_id, ttl_seconds=ttl)
+    return CaretakerUnlockOut(
+        unlocked=True,
+        caretaker_token=token,
+        expires_in_seconds=ttl,
+        detail="Caretaker access unlocked for this session.",
+    )
+
+
+@router.post(
+    "/households/{household_id}/push-tokens",
+    response_model=DeviceTokenOut,
+    status_code=201,
+    operation_id="registerPushToken",
+    responses=PROBLEM_RESPONSES,
+)
+def register_push_token(
+    household_id: str,
+    body: DeviceTokenRegisterRequest,
+    actor: HouseholdMember = Depends(get_verified_actor),
+    db: Session = Depends(get_db),
+) -> DeviceTokenOut:
+    _require_household(db, household_id)
+    return firebase_service.register_device_token(
+        db,
+        household_id,
+        actor,
+        token=body.token,
+        platform=body.platform,
+        member_id=body.member_id,
+    )
+
+
+@router.get(
+    "/households/{household_id}/emergencies",
+    response_model=list[EmergencyOut],
+    operation_id="listEmergencies",
+    responses=PROBLEM_RESPONSES,
+)
+def list_emergencies(
+    household_id: str,
+    _actor: HouseholdMember = Depends(get_verified_actor),
+    db: Session = Depends(get_db),
+) -> list[EmergencyOut]:
+    _require_household(db, household_id)
+    return emergency_service.list_emergencies(db, household_id)
+
+
+@router.post(
+    "/households/{household_id}/emergencies",
+    response_model=EmergencyOut,
+    status_code=201,
+    operation_id="triggerEmergency",
+    responses=PROBLEM_RESPONSES,
+)
+def trigger_emergency(
+    household_id: str,
+    body: EmergencyTriggerRequest,
+    actor: HouseholdMember = Depends(get_verified_actor),
+    db: Session = Depends(get_db),
+) -> EmergencyOut:
+    household = _require_household(db, household_id)
+    return emergency_service.trigger_emergency(db, household, actor, body)
+
+
+@router.post(
+    "/households/{household_id}/emergencies/{emergency_id}/silence",
+    response_model=EmergencyOut,
+    operation_id="silenceEmergency",
+    responses=PROBLEM_RESPONSES,
+)
+def silence_emergency(
+    household_id: str,
+    emergency_id: str,
+    actor: HouseholdMember = Depends(get_verified_actor),
+    db: Session = Depends(get_db),
+) -> EmergencyOut:
+    household = _require_household(db, household_id)
+    return emergency_service.silence_emergency(db, household, actor, emergency_id)
+
+
+@router.post(
+    "/households/{household_id}/emergencies/{emergency_id}/acknowledge",
+    response_model=EmergencyOut,
+    operation_id="acknowledgeEmergency",
+    responses=PROBLEM_RESPONSES,
+)
+def acknowledge_emergency(
+    household_id: str,
+    emergency_id: str,
+    body: EmergencyActionRequest | None = None,
+    actor: HouseholdMember = Depends(require_caregiver),
+    db: Session = Depends(get_db),
+) -> EmergencyOut:
+    household = _require_household(db, household_id)
+    return emergency_service.acknowledge_emergency(db, household, actor, emergency_id, body)
+
+
+@router.post(
+    "/households/{household_id}/emergencies/{emergency_id}/resolve",
+    response_model=EmergencyOut,
+    operation_id="resolveEmergency",
+    responses=PROBLEM_RESPONSES,
+)
+def resolve_emergency(
+    household_id: str,
+    emergency_id: str,
+    body: EmergencyActionRequest | None = None,
+    actor: HouseholdMember = Depends(require_caregiver),
+    db: Session = Depends(get_db),
+) -> EmergencyOut:
+    household = _require_household(db, household_id)
+    return emergency_service.resolve_emergency(db, household, actor, emergency_id, body)
+
+
+@router.websocket("/ws/households/{household_id}/emergencies")
+async def emergency_websocket(
+    websocket: WebSocket,
+    household_id: str,
+    demo_actor: str | None = Query(default=None),
+    token: str | None = Query(default=None),
+    consumer_mode: str | None = Query(default=None),
+    caretaker_token: str | None = Query(default=None),
+) -> None:
+    if (consumer_mode or "").strip().lower() == "locked":
+        if not verify_caretaker_token(caretaker_token, household_id):
+            await websocket.close(code=4403)
+            return
+
+    auth_header = f"Bearer {token}" if token else None
+    with SessionLocal() as db:
+        household = db.get(Household, household_id)
+        actor = resolve_member_from_credentials(db, household_id, auth_header, demo_actor)
+        if not household or not actor:
+            await websocket.close(code=4401)
+            return
+        initial = [item.model_dump() for item in emergency_service.list_emergencies(db, household_id)]
+
+    await emergency_service.emergency_ws_manager.connect(household_id, websocket)
+    try:
+        await websocket.send_json({"event": "snapshot", "emergencies": initial})
+        while True:
+            msg = await websocket.receive_text()
+            if msg == "ping":
+                await websocket.send_json({"event": "pong"})
+    except WebSocketDisconnect:
+        emergency_service.emergency_ws_manager.disconnect(household_id, websocket)
+    except Exception:
+        emergency_service.emergency_ws_manager.disconnect(household_id, websocket)

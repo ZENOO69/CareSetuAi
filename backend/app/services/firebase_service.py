@@ -3,8 +3,11 @@ from typing import Any
 from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 from app.core.config import get_settings
+from datetime import datetime
+from zoneinfo import ZoneInfo
 from app.db.models import (
     CareProfile,
+    DevicePushToken,
     Household,
     HouseholdMember,
     RecordBookEntry,
@@ -13,7 +16,7 @@ from app.db.models import (
     UserAccount,
     WellnessEntry,
 )
-from app.schemas.care import FcmTestOut, FirebaseStatusOut, ServiceCheck
+from app.schemas.care import DeviceTokenOut, FcmTestOut, FirebaseStatusOut, ServiceCheck
 
 _app_init_attempted = False
 
@@ -251,6 +254,119 @@ def send_fcm_notification(device_token: str | None, dry_run: bool = True) -> Fcm
         )
     except Exception as exc:
         return FcmTestOut(success=False, detail=str(exc)[:240])
+
+
+def register_device_token(
+    db: Session,
+    household_id: str,
+    actor: HouseholdMember,
+    token: str,
+    platform: str = "web",
+    member_id: str | None = None,
+) -> DeviceTokenOut:
+    cleaned = token.strip()
+    now_iso = datetime.now(ZoneInfo("Asia/Kolkata")).isoformat(timespec="seconds")
+    target_member = member_id or actor.id
+    existing = db.scalar(
+        select(DevicePushToken).where(
+            DevicePushToken.household_id == household_id,
+            DevicePushToken.token == cleaned,
+        )
+    )
+    if existing:
+        existing.member_id = target_member
+        existing.role = actor.role
+        existing.platform = platform
+        existing.updated_at = now_iso
+        db.commit()
+        db.refresh(existing)
+        row = existing
+    else:
+        from uuid import uuid4
+
+        row = DevicePushToken(
+            id=f"fcm-{uuid4().hex[:8]}",
+            household_id=household_id,
+            member_id=target_member,
+            role=actor.role,
+            token=cleaned,
+            platform=platform,
+            created_at=now_iso,
+            updated_at=now_iso,
+        )
+        db.add(row)
+        db.commit()
+        db.refresh(row)
+
+    sync_doc_to_firestore(
+        f"households/{household_id}/push_tokens/{row.id}",
+        {
+            "id": row.id,
+            "member_id": row.member_id,
+            "role": row.role,
+            "platform": row.platform,
+            "updated_at": row.updated_at,
+        },
+    )
+    return DeviceTokenOut(
+        id=row.id,
+        household_id=row.household_id,
+        member_id=row.member_id,
+        role=row.role,
+        platform=row.platform,
+        token_preview=f"{cleaned[:10]}...{cleaned[-6:]}" if len(cleaned) > 18 else cleaned,
+        created_at=row.created_at,
+    )
+
+
+def send_fcm_to_household(
+    db: Session,
+    household_id: str,
+    *,
+    title: str,
+    body: str,
+    data: dict[str, str],
+    role_filter: str | None = None,
+) -> tuple[int, int, str]:
+    app = get_initialized_firebase_app()
+    query = select(DevicePushToken).where(DevicePushToken.household_id == household_id)
+    if role_filter:
+        query = query.where(DevicePushToken.role == role_filter)
+    tokens = [row.token for row in db.scalars(query).all() if row.token]
+
+    if not tokens:
+        return 0, 0, "No browser/mobile FCM tokens registered in this household yet."
+    if not app:
+        return 0, len(tokens), "Firebase Admin SDK credentials missing; FCM push could not be sent."
+
+    try:
+        from firebase_admin import messaging
+
+        sent = 0
+        failed = 0
+        for tk in tokens:
+            try:
+                msg = messaging.Message(
+                    notification=messaging.Notification(title=title, body=body),
+                    data=data,
+                    token=tk,
+                    webpush=messaging.WebpushConfig(
+                        headers={"Urgency": "high"},
+                        notification=messaging.WebpushNotification(
+                            title=title,
+                            body=body,
+                            require_interaction=True,
+                            tag=data.get("emergency_id", "eldercare-sos"),
+                        ),
+                    ),
+                )
+                messaging.send(msg, app=app)
+                sent += 1
+            except Exception:
+                failed += 1
+        return sent, failed, f"FCM push confirmed for {sent}/{len(tokens)} registered device(s)."
+    except Exception as exc:
+        return 0, len(tokens), f"FCM send error: {str(exc)[:180]}"
 
 
 def check_firebase_status(db: Session) -> FirebaseStatusOut:

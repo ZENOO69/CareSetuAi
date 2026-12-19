@@ -3,6 +3,9 @@ import type {
   DayPlan,
   DemoActor,
   DemoActorId,
+  EmergencyActionRequest,
+  EmergencyOut,
+  EmergencyTriggerRequest,
   HouseholdSetupOut,
   HouseholdSetupRequest,
   Member,
@@ -53,6 +56,7 @@ interface DemoDbState {
   wellness: WellnessEntryOut[];
   recordBook: RecordBookItemOut[];
   sosAlerts: SosAlertOut[];
+  emergencies: EmergencyOut[];
   accounts: DemoAccountRecord[];
   profiles: ProfileRecordOut[];
   nextRequestNum: number;
@@ -136,6 +140,7 @@ function createInitialState(): DemoDbState {
       },
     ],
     sosAlerts: [],
+    emergencies: [],
     accounts: [],
     profiles: [],
     nextRequestNum: 1,
@@ -303,6 +308,110 @@ export function addDemoSosAlert(actor: Member, reason: string, notifyPhone?: str
   db.sosAlerts.unshift(alert);
   appendDemoRecordBook('sos.triggered', actor.name, `SOS triggered by ${actor.name}: ${reason}`, alert.created_at);
   return structuredClone(alert);
+}
+
+export function getDemoEmergencies(): EmergencyOut[] {
+  return structuredClone(db.emergencies);
+}
+
+export function triggerDemoEmergency(actor: Member, body: EmergencyTriggerRequest): EmergencyOut {
+  const elder = db.members.find((m) => m.role === 'older_adult' && m.active);
+  const caregiver = db.members.find((m) => m.role === 'caregiver' && m.active);
+  const loc = body.location_label?.trim() || 'Mumbai Residence, Maharashtra';
+  const item: EmergencyOut = {
+    id: `emg-${Date.now().toString(36)}`,
+    household_id: DEMO_HOUSEHOLD_ID,
+    elderly_person_id: elder?.id ?? actor.id,
+    elderly_person_name: elder?.name ?? 'Family Elder',
+    elderly_photo_url: body.elderly_photo_url ?? null,
+    triggered_by_id: actor.id,
+    triggered_by_name: actor.name,
+    emergency_type: body.emergency_type ?? 'manual_sos',
+    is_simulation: Boolean(body.is_simulation),
+    reason: body.reason ?? 'Emergency SOS triggered',
+    location_label: loc,
+    latitude: body.latitude ?? 19.076,
+    longitude: body.longitude ?? 72.8777,
+    maps_url:
+      body.latitude != null && body.longitude != null
+        ? `https://maps.google.com/?q=${body.latitude.toFixed(6)},${body.longitude.toFixed(6)}`
+        : `https://maps.google.com/?q=${encodeURIComponent(loc)}`,
+    emergency_contact_phone: body.notify_phone ?? caregiver?.phone_e164 ?? elder?.phone_e164 ?? '+919800000001',
+    status: 'ACTIVE',
+    escalation_stage: 1,
+    escalation_log: [
+      `Stage 1 (0s): ${body.is_simulation ? '[SIMULATION] ' : ''}Alert active for ${caregiver?.name ?? 'caregiver'}.`,
+    ],
+    silenced_at: null,
+    acknowledged_by_id: null,
+    acknowledged_by_name: null,
+    acknowledged_at: null,
+    response_time_seconds: null,
+    resolved_by_name: null,
+    resolved_at: null,
+    resolution_time_seconds: null,
+    sha256_hash: pseudoSha256(`${actor.id}|${body.reason}|${db.emergencies.length}`),
+    created_at: new Date().toISOString(),
+  };
+  db.emergencies.unshift(item);
+  appendDemoRecordBook('emergency.triggered', actor.name, `Emergency (${item.emergency_type}) for ${item.elderly_person_name}`, item.created_at);
+  return structuredClone(item);
+}
+
+export function silenceDemoEmergency(actor: Member, emergencyId: string): EmergencyOut | null {
+  const idx = db.emergencies.findIndex((e) => e.id === emergencyId);
+  const item = idx !== -1 ? db.emergencies[idx] : undefined;
+  if (!item) return null;
+  const updated: EmergencyOut = {
+    ...item,
+    silenced_at: new Date().toISOString(),
+    escalation_log: [...item.escalation_log, `Silenced on device by ${actor.name} (status remains ${item.status}).`],
+  };
+  db.emergencies[idx] = updated;
+  return structuredClone(updated);
+}
+
+export function acknowledgeDemoEmergency(actor: Member, emergencyId: string, body?: EmergencyActionRequest): EmergencyOut | null {
+  const idx = db.emergencies.findIndex((e) => e.id === emergencyId);
+  const item = idx !== -1 ? db.emergencies[idx] : undefined;
+  if (!item) return null;
+  const updated: EmergencyOut = {
+    ...item,
+    status: 'ACKNOWLEDGED',
+    acknowledged_by_id: actor.id,
+    acknowledged_by_name: actor.name,
+    acknowledged_at: new Date().toISOString(),
+    response_time_seconds: 6,
+    escalation_log: [
+      ...item.escalation_log,
+      `Acknowledged by ${actor.name}${body?.note ? ` (${body.note})` : ''}.`,
+    ],
+  };
+  db.emergencies[idx] = updated;
+  return structuredClone(updated);
+}
+
+export function resolveDemoEmergency(actor: Member, emergencyId: string, body?: EmergencyActionRequest): EmergencyOut | null {
+  const idx = db.emergencies.findIndex((e) => e.id === emergencyId);
+  const item = idx !== -1 ? db.emergencies[idx] : undefined;
+  if (!item) return null;
+  const updated: EmergencyOut = {
+    ...item,
+    status: 'RESOLVED',
+    acknowledged_by_id: item.acknowledged_by_id ?? actor.id,
+    acknowledged_by_name: item.acknowledged_by_name ?? actor.name,
+    acknowledged_at: item.acknowledged_at ?? new Date().toISOString(),
+    response_time_seconds: item.response_time_seconds ?? 12,
+    resolved_by_name: actor.name,
+    resolved_at: new Date().toISOString(),
+    resolution_time_seconds: 12,
+    escalation_log: [
+      ...item.escalation_log,
+      `Marked AS SAFE by ${actor.name}${body?.note ? ` (${body.note})` : ''}.`,
+    ],
+  };
+  db.emergencies[idx] = updated;
+  return structuredClone(updated);
 }
 
 export function registerDemoAccount(body: RegisterRequest) {

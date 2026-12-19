@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ApiError,
+  acknowledgeEmergency,
   addWellnessEntry,
   completeTaskById,
   createTask,
@@ -8,16 +9,20 @@ import {
   fetchToday,
   getRecordBook,
   inviteCaregiver,
+  listEmergencies,
   listMembers,
   listProfiles,
   listSosAlerts,
   listWellnessEntries,
   requestTaskHandover,
+  resolveEmergency,
   respondToHandoverRequest,
   revokeMemberAccess,
   saveProfileIntake,
+  silenceEmergency,
   syncFirestoreDatabase,
   testFcmDispatch,
+  triggerEmergency,
   triggerSosAlert,
   updateHouseholdSetup,
 } from '@/api/client';
@@ -26,6 +31,8 @@ import { useUIStore } from '@/stores/uiStore';
 import type {
   Change,
   CreateTaskRequest,
+  EmergencyActionRequest,
+  EmergencyTriggerRequest,
   FcmTestRequest,
   HouseholdSetupRequest,
   InviteCaregiverRequest,
@@ -104,6 +111,111 @@ export function useSosAlerts(householdId: string = DEFAULT_HOUSEHOLD_ID) {
     queryFn: () => listSosAlerts(householdId),
     retry: DEFAULT_RETRY,
   });
+}
+
+export function useEmergencies(householdId: string = DEFAULT_HOUSEHOLD_ID) {
+  const actorScope = useActorScope();
+  const consumerMode = useUIStore((s) => s.consumerMode);
+  const caretakerToken = useUIStore((s) => s.caretakerToken);
+  return useQuery({
+    queryKey: ['household', householdId, 'emergencies', actorScope, consumerMode, Boolean(caretakerToken)],
+    queryFn: () => listEmergencies(householdId),
+    enabled: !consumerMode || Boolean(caretakerToken),
+    retry: DEFAULT_RETRY,
+  });
+}
+
+export function useEmergencyMutations(householdId: string = DEFAULT_HOUSEHOLD_ID) {
+  const queryClient = useQueryClient();
+  const addToast = useUIStore((s) => s.addToast);
+  const upsertEmergency = useUIStore((s) => s.upsertEmergency);
+
+  const syncEmergency = async (item: Awaited<ReturnType<typeof triggerEmergency>>) => {
+    upsertEmergency(item);
+    await queryClient.invalidateQueries({ queryKey: ['household', householdId] });
+  };
+
+  const triggerEmergencyMut = useMutation({
+    mutationFn: (body: EmergencyTriggerRequest) => triggerEmergency(householdId, body),
+    retry: false,
+    onSuccess: async (item) => {
+      await syncEmergency(item);
+      addToast({
+        title: item.is_simulation ? 'Simulated Emergency Active' : 'EMERGENCY ALERT SENT',
+        description: `${item.elderly_person_name}: ${item.reason}`,
+        variant: 'warning',
+      });
+    },
+    onError: (err) => {
+      addToast({
+        title: 'Could not trigger emergency',
+        description: err instanceof Error ? err.message : 'Please try again or call 108/112.',
+        variant: 'error',
+      });
+    },
+  });
+
+  const silenceEmergencyMut = useMutation({
+    mutationFn: (emergencyId: string) => silenceEmergency(householdId, emergencyId),
+    retry: false,
+    onSuccess: async (item) => {
+      await syncEmergency(item);
+      addToast({
+        title: 'Alarm silenced on this device',
+        description: 'Emergency remains ACTIVE until acknowledged or marked safe.',
+        variant: 'info',
+      });
+    },
+  });
+
+  const acknowledgeEmergencyMut = useMutation({
+    mutationFn: ({ emergencyId, body }: { emergencyId: string; body?: EmergencyActionRequest }) =>
+      acknowledgeEmergency(householdId, emergencyId, body),
+    retry: false,
+    onSuccess: async (item) => {
+      await syncEmergency(item);
+      addToast({
+        title: 'Emergency acknowledged',
+        description: `${item.acknowledged_by_name ?? 'Caregiver'} took ownership in ${item.response_time_seconds ?? 0}s.`,
+        variant: 'info',
+      });
+    },
+    onError: (err) => {
+      addToast({
+        title: 'Could not acknowledge alert',
+        description: err instanceof Error ? err.message : 'Caregiver role required.',
+        variant: 'error',
+      });
+    },
+  });
+
+  const resolveEmergencyMut = useMutation({
+    mutationFn: ({ emergencyId, body }: { emergencyId: string; body?: EmergencyActionRequest }) =>
+      resolveEmergency(householdId, emergencyId, body),
+    retry: false,
+    onSuccess: async (item) => {
+      await syncEmergency(item);
+      addToast({
+        title: 'Marked as Safe — Resolved',
+        description: `${item.elderly_person_name} marked safe (${item.resolution_time_seconds ?? 0}s).`,
+        variant: 'success',
+      });
+    },
+    onError: (err) => {
+      addToast({
+        title: 'Could not mark safe',
+        description: err instanceof Error ? err.message : 'Caregiver role required.',
+        variant: 'error',
+      });
+    },
+  });
+
+  return {
+    triggerEmergencyMut,
+    silenceEmergencyMut,
+    acknowledgeEmergencyMut,
+    resolveEmergencyMut,
+  };
 }
 
 export function useFirebaseStatus() {

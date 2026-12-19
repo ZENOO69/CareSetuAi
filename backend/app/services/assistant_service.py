@@ -1,8 +1,9 @@
 """Grounded elder health assistance & care coordination engine.
 
-Combines deterministic household context (today's tasks, responsible caregivers,
-recent wellness notes, and urgent red-flag detection) with optional live Gemini API
-responses when GEMINI_API_KEY is configured in the backend environment.
+Combines deterministic household context (Mumbai IST time, full schedule, responsible
+caregivers, decrypted wellness notes, active emergencies, and urgent red-flag triage)
+with live NVIDIA NIM Chat Completions (when NVIDIA_API_KEY is configured server-side)
+and optional Gemini API fallback.
 """
 
 from datetime import datetime
@@ -10,12 +11,14 @@ from typing import Literal
 from zoneinfo import ZoneInfo
 
 import httpx
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
-from app.db.models import Household, HouseholdMember
+from app.db.models import EmergencyAlert, Household, HouseholdMember
 from app.schemas.care import AssistantChatResponse
 from app.services import care_service
+from app.services.time_service import get_india_now
 
 LanguageCode = Literal["en", "hi", "mr"]
 
@@ -115,11 +118,93 @@ def _detect_triage(text: str) -> tuple[Literal["routine", "caution", "urgent"], 
     return "routine", False
 
 
-def _format_due_time(iso_ts: str, time_zone: str) -> str:
+def _format_due_datetime(iso_ts: str, time_zone: str) -> str:
     dt = datetime.fromisoformat(iso_ts)
     if dt.tzinfo is None:
         dt = dt.replace(tzinfo=ZoneInfo(time_zone))
-    return dt.astimezone(ZoneInfo(time_zone)).strftime("%I:%M %p").lstrip("0")
+    return dt.astimezone(ZoneInfo(time_zone)).strftime("%d %b %I:%M %p").lstrip("0")
+
+
+def _try_nvidia_reply(
+    *,
+    message: str,
+    language: LanguageCode,
+    viewer_name: str,
+    viewer_role: str,
+    elder_name: str,
+    household_name: str,
+    address_label: str,
+    mumbai_time_str: str,
+    tasks_summary: str,
+    wellness_summary: str,
+    emergencies_summary: str,
+    triage_level: Literal["routine", "caution", "urgent"],
+    history: list[dict[str, str]],
+) -> tuple[str, str] | None:
+    settings = get_settings()
+    if not settings.nvidia_configured:
+        return None
+
+    lang_name = {"en": "English", "hi": "Hindi (हिन्दी)", "mr": "Marathi (मराठी)"}[language]
+    system_prompt = (
+        "You are Elder Care AI Health Assistant for a home elder care coordination platform in India (IST). "
+        f"Always respond naturally, empathetically, and clearly in {lang_name} (3 to 6 helpful sentences, or concise steps). "
+        "Base your answer strictly on the real-time household data below when answering questions about schedules, medicines, "
+        "caregivers, wellness logs, or emergencies. Never invent fake medicines or claim medical diagnosis. "
+        "If triage_level is urgent or red-flag symptoms appear (chest pain, breathing difficulty, collapse, severe fall), "
+        "immediately instruct the user to press the red SOS alert button or call 108 / 112 in India."
+    )
+    context_block = (
+        f"Current Mumbai Time (IST): {mumbai_time_str}\n"
+        f"Household: {household_name} ({address_label})\n"
+        f"Older Adult: {elder_name}\n"
+        f"Speaking With: {viewer_name} ({viewer_role})\n"
+        f"Triage Screen: {triage_level}\n"
+        f"Household Schedule & Upcoming Tasks:\n{tasks_summary}\n"
+        f"Recent Wellness Diary Notes:\n{wellness_summary}\n"
+        f"Emergency Status:\n{emergencies_summary}"
+    )
+
+    chat_messages: list[dict[str, str]] = [
+        {"role": "system", "content": f"{system_prompt}\n\n--- LIVE HOUSEHOLD CONTEXT ---\n{context_block}"}
+    ]
+    for item in history[-6:]:
+        role = item.get("role")
+        content = (item.get("content") or "").strip()
+        if role in ("user", "assistant") and content:
+            chat_messages.append({"role": role, "content": content[:500]})
+    chat_messages.append({"role": "user", "content": message})
+
+    url = f"{settings.nvidia_base_url.rstrip('/')}/chat/completions"
+    headers = {
+        "Authorization": f"Bearer {settings.nvidia_api_key.strip()}",
+        "Content-Type": "application/json",
+    }
+    models_to_try = list(dict.fromkeys([settings.nvidia_model.strip(), "thinkingmachines/inkling-2-mini", "qwen/qwen4-35b-a3b"]))
+
+    for model_id in models_to_try:
+        if not model_id:
+            continue
+        payload = {
+            "model": model_id,
+            "messages": chat_messages,
+            "temperature": 0.35,
+            "max_tokens": 420,
+        }
+        try:
+            with httpx.Client(timeout=18.0) as client:
+                resp = client.post(url, headers=headers, json=payload)
+                if resp.status_code != 200:
+                    continue
+                data = resp.json()
+                choices = data.get("choices") or []
+                if choices:
+                    content = (choices[0].get("message", {}).get("content") or "").strip()
+                    if content:
+                        return content, model_id
+        except Exception:
+            continue
+    return None
 
 
 def _try_gemini_reply(
@@ -317,46 +402,85 @@ def answer_health_query(
     *,
     message: str,
     language: LanguageCode,
+    history: list[dict[str, str]] | None = None,
 ) -> AssistantChatResponse:
     day_plan = care_service.get_day_plan(db, household, actor)
     wellness_entries = care_service.list_wellness_entries(db, household.id)
+    tz = household.time_zone or "Asia/Kolkata"
+    mumbai_now, _ = get_india_now(sync_google=False, zone_name=tz)
 
     open_tasks = [t for t in day_plan.items if t.status == "open"]
     referenced_tasks = [
-        f"{t.title} ({_format_due_time(t.due_at, household.time_zone)}, {t.owner.name})"
-        for t in open_tasks[:3]
+        f"{t.title} ({_format_due_datetime(t.due_at, tz)}, {t.owner.name})"
+        for t in open_tasks[:5]
+    ]
+    all_schedule_lines = [
+        f"- [{t.status.upper()}] {t.title} | {t.kind} | Due {_format_due_datetime(t.due_at, tz)} | Assigned: {t.owner.name}"
+        for t in day_plan.items[:12]
     ]
     wellness_lines = [
-        f"[{entry.mood}] {entry.note} (by {entry.author.name})"
-        for entry in wellness_entries[:2]
+        f"[{entry.mood}] {entry.note} (by {entry.author.name} at {entry.recorded_at[:16]})"
+        for entry in wellness_entries[:4]
+    ]
+    recent_emergencies = db.scalars(
+        select(EmergencyAlert)
+        .where(EmergencyAlert.household_id == household.id)
+        .order_by(EmergencyAlert.created_at.desc())
+        .limit(3)
+    ).all()
+    emergency_lines = [
+        f"- {e.status}: {e.emergency_type} ({e.reason}) at {e.created_at}"
+        for e in recent_emergencies
     ]
 
     triage_level, suggest_sos = _detect_triage(message)
-    gemini_reply = _try_gemini_reply(
+
+    nvidia_result = _try_nvidia_reply(
         message=message,
         language=language,
         viewer_name=actor.name,
+        viewer_role=actor.role,
         elder_name=day_plan.elder_name,
         household_name=day_plan.household_name,
-        tasks_summary="; ".join(referenced_tasks) or "All tasks done",
-        wellness_summary="; ".join(wellness_lines) or "No wellness notes logged yet",
+        address_label=household.address_label or "Mumbai, India",
+        mumbai_time_str=mumbai_now.strftime("%A, %d %b %Y, %I:%M %p IST"),
+        tasks_summary="\n".join(all_schedule_lines) or "No tasks scheduled yet.",
+        wellness_summary="\n".join(wellness_lines) or "No wellness notes logged yet.",
+        emergencies_summary="\n".join(emergency_lines) or "No active or recent emergencies.",
         triage_level=triage_level,
+        history=history or [],
     )
 
-    if gemini_reply:
-        reply = gemini_reply
-        provider: Literal["gemini", "care-engine"] = "gemini"
+    model_used: str | None = None
+    if nvidia_result:
+        reply, model_used = nvidia_result
+        provider: Literal["nvidia", "gemini", "care-engine"] = "nvidia"
     else:
-        reply = _build_local_reply(
+        gemini_reply = _try_gemini_reply(
             message=message,
             language=language,
+            viewer_name=actor.name,
             elder_name=day_plan.elder_name,
             household_name=day_plan.household_name,
+            tasks_summary="; ".join(referenced_tasks) or "All tasks done",
+            wellness_summary="; ".join(wellness_lines) or "No wellness notes logged yet",
             triage_level=triage_level,
-            open_tasks_lines=referenced_tasks,
-            wellness_lines=wellness_lines,
         )
-        provider = "care-engine"
+
+        if gemini_reply:
+            reply = gemini_reply
+            provider = "gemini"
+        else:
+            reply = _build_local_reply(
+                message=message,
+                language=language,
+                elder_name=day_plan.elder_name,
+                household_name=day_plan.household_name,
+                triage_level=triage_level,
+                open_tasks_lines=referenced_tasks,
+                wellness_lines=wellness_lines,
+            )
+            provider = "care-engine"
 
     return AssistantChatResponse(
         reply=reply,
@@ -366,4 +490,5 @@ def answer_health_query(
         suggested_prompts=_prompts_for_elder(language, day_plan.elder_name),
         disclaimer=DISCLAIMERS[language],
         provider=provider,
+        model_used=model_used,
     )

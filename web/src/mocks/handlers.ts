@@ -2,9 +2,13 @@ import { delay, http, HttpResponse } from 'msw';
 import type {
   AssistantChatRequest,
   AssistantChatResponse,
+  CaretakerUnlockRequest,
   Change,
   CreateTaskRequest,
   DemoActorId,
+  DeviceTokenRegisterRequest,
+  EmergencyActionRequest,
+  EmergencyTriggerRequest,
   FcmTestRequest,
   HouseholdSetupRequest,
   InviteCaregiverRequest,
@@ -21,12 +25,14 @@ import type {
 import {
   DEMO_ACTORS,
   DEMO_HOUSEHOLD_ID,
+  acknowledgeDemoEmergency,
   addDemoMember,
   addDemoSosAlert,
   addDemoTask,
   addDemoWellness,
   allocateHandoverId,
   getDemoDayPlan,
+  getDemoEmergencies,
   getDemoMembers,
   getDemoNetworkDelay,
   getDemoProfiles,
@@ -36,8 +42,11 @@ import {
   getDemoWellness,
   loginDemoAccount,
   registerDemoAccount,
+  resolveDemoEmergency,
   revokeDemoMember,
   saveDemoProfile,
+  silenceDemoEmergency,
+  triggerDemoEmergency,
   updateDemoHouseholdSetup,
   updateDemoTask,
 } from './state';
@@ -63,6 +72,12 @@ async function applyDelay() {
 export const handlers = [
   http.get('http://*/api/v1/households/:householdId/today', async ({ params, request }) => {
     await applyDelay();
+    if (
+      request.headers.get('X-Consumer-Mode') === 'locked' &&
+      !request.headers.get('X-Caretaker-Token')?.startsWith('ct.demo.')
+    ) {
+      return problem(403, 'Consumer mode is active. Enter the Caretaker Password to unlock household data.');
+    }
     const actorId = resolveActorId(request);
     if (!actorId) return problem(401, 'Missing or invalid sign-in.');
     if (params.householdId !== DEMO_HOUSEHOLD_ID) {
@@ -79,13 +94,15 @@ export const handlers = [
       return problem(404, 'Resource unavailable in this household.');
     }
     const actor = DEMO_ACTORS[actorId];
-    if (actor.role !== 'caregiver') return problem(403, 'Action outside viewer permissions.');
-
     const body = (await request.json()) as CreateTaskRequest;
+    if (actor.role === 'older_adult' && body.owner_id !== actorId) {
+      return problem(403, 'Older adults can only schedule personal reminders assigned to themselves.');
+    }
+
     const owner = getDemoMembers().find(
-      (m) => m.id === body.owner_id && m.role === 'caregiver' && m.active,
+      (m) => m.id === body.owner_id && (m.role === 'caregiver' || m.role === 'older_adult') && m.active,
     );
-    if (!owner) return problem(422, 'Select an active caregiver in this household.');
+    if (!owner) return problem(422, 'Select an active caregiver or family elder in this household.');
 
     const created = addDemoTask(
       {
@@ -538,5 +555,97 @@ export const handlers = [
     }
     const body = (await request.json()) as HouseholdSetupRequest;
     return HttpResponse.json(updateDemoHouseholdSetup(body), { status: 200 });
+  }),
+
+  http.get('http://*/api/v1/system/time', async () => {
+    const now = new Date();
+    return HttpResponse.json(
+      {
+        iso_timestamp: '2027-01-10T15:00:00+05:30',
+        local_date: '2027-01-10',
+        formatted_date: 'Sun, 10 Jan 2027',
+        formatted_time: '03:00:00 PM',
+        day_of_week: 'Sunday',
+        time_zone: 'Asia/Kolkata',
+        source: 'server-ist',
+        epoch_ms: now.getTime(),
+      },
+      { status: 200 },
+    );
+  }),
+
+  http.post('http://*/api/v1/households/:householdId/caretaker-unlock', async ({ params, request }) => {
+    await applyDelay();
+    if (params.householdId !== DEMO_HOUSEHOLD_ID) {
+      return problem(404, 'Resource unavailable in this household.');
+    }
+    const body = (await request.json()) as CaretakerUnlockRequest;
+    if (body.passcode.trim() !== 'care2026') {
+      return problem(401, 'Incorrect caretaker password. Access to caretaker & elder data remains locked.');
+    }
+    return HttpResponse.json(
+      {
+        unlocked: true,
+        caretaker_token: 'ct.demo.unlocked',
+        expires_in_seconds: 14400,
+        detail: 'Caretaker access unlocked for this session.',
+      },
+      { status: 200 },
+    );
+  }),
+
+  http.post('http://*/api/v1/households/:householdId/push-tokens', async ({ params, request }) => {
+    const actorId = resolveActorId(request) ?? 'mem-1';
+    const body = (await request.json()) as DeviceTokenRegisterRequest;
+    return HttpResponse.json(
+      {
+        id: 'fcm-demo-1',
+        household_id: params.householdId,
+        member_id: body.member_id ?? actorId,
+        role: DEMO_ACTORS[actorId].role,
+        platform: body.platform ?? 'web',
+        token_preview: body.token.slice(0, 12),
+        created_at: new Date().toISOString(),
+      },
+      { status: 201 },
+    );
+  }),
+
+  http.get('http://*/api/v1/households/:householdId/emergencies', async () => {
+    await applyDelay();
+    return HttpResponse.json(getDemoEmergencies(), { status: 200 });
+  }),
+
+  http.post('http://*/api/v1/households/:householdId/emergencies', async ({ request }) => {
+    await applyDelay();
+    const actorId = resolveActorId(request) ?? 'mem-1';
+    const actor = DEMO_ACTORS[actorId];
+    const body = (await request.json()) as EmergencyTriggerRequest;
+    return HttpResponse.json(triggerDemoEmergency({ id: actor.id, name: actor.name }, body), { status: 201 });
+  }),
+
+  http.post('http://*/api/v1/households/:householdId/emergencies/:emergencyId/silence', async ({ params, request }) => {
+    const actorId = resolveActorId(request) ?? 'mem-1';
+    const actor = DEMO_ACTORS[actorId];
+    const out = silenceDemoEmergency({ id: actor.id, name: actor.name }, String(params.emergencyId));
+    return out ? HttpResponse.json(out, { status: 200 }) : problem(404, 'Emergency not found');
+  }),
+
+  http.post('http://*/api/v1/households/:householdId/emergencies/:emergencyId/acknowledge', async ({ params, request }) => {
+    const actorId = resolveActorId(request) ?? 'mem-1';
+    const actor = DEMO_ACTORS[actorId];
+    if (actor.role !== 'caregiver') return problem(403, 'Only a caregiver may acknowledge an emergency.');
+    const body = (await request.json()) as EmergencyActionRequest;
+    const out = acknowledgeDemoEmergency({ id: actor.id, name: actor.name }, String(params.emergencyId), body);
+    return out ? HttpResponse.json(out, { status: 200 }) : problem(404, 'Emergency not found');
+  }),
+
+  http.post('http://*/api/v1/households/:householdId/emergencies/:emergencyId/resolve', async ({ params, request }) => {
+    const actorId = resolveActorId(request) ?? 'mem-1';
+    const actor = DEMO_ACTORS[actorId];
+    if (actor.role !== 'caregiver') return problem(403, 'Only a caregiver may mark safe.');
+    const body = (await request.json()) as EmergencyActionRequest;
+    const out = resolveDemoEmergency({ id: actor.id, name: actor.name }, String(params.emergencyId), body);
+    return out ? HttpResponse.json(out, { status: 200 }) : problem(404, 'Emergency not found');
   }),
 ];

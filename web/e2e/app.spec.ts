@@ -7,6 +7,7 @@ const ROUTES_TO_AUDIT = [
   '/today',
   '/schedule',
   '/handovers',
+  '/emergencies',
   '/wellness',
   '/my-day',
   '/family',
@@ -15,6 +16,7 @@ const ROUTES_TO_AUDIT = [
   '/login',
   '/register',
   '/showcase',
+  '/consumer',
 ];
 
 test.describe('Elder Care AI E2E, Responsive & Accessibility Checks', () => {
@@ -42,7 +44,8 @@ test.describe('Elder Care AI E2E, Responsive & Accessibility Checks', () => {
   }
 
   test('passes axe WCAG 2.2 AA scans on core routes', async ({ page }) => {
-    for (const route of ['/', '/dashboard', '/today', '/schedule', '/handovers', '/wellness', '/my-day', '/family', '/history', '/database', '/login', '/register']) {
+    test.setTimeout(90_000);
+    for (const route of ['/', '/dashboard', '/today', '/schedule', '/handovers', '/emergencies', '/wellness', '/my-day', '/family', '/history', '/database', '/login', '/register', '/consumer']) {
       await page.goto(route);
       await page.waitForSelector('h1');
 
@@ -159,6 +162,7 @@ test.describe('Elder Care AI E2E, Responsive & Accessibility Checks', () => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/dashboard');
 
+    await page.getByRole('tab', { name: /Setup & Security/i }).click();
     const elderField = page.getByLabel(/Elder name \/ greeting/i);
     await elderField.fill('Dadaji');
     await page.getByLabel(/Household name/i).fill('Dadaji Care Villa');
@@ -168,5 +172,26 @@ test.describe('Elder Care AI E2E, Responsive & Accessibility Checks', () => {
     await page.getByRole('link', { name: /My Day/i }).first().click();
 
     await expect(page.getByRole('heading', { name: /Hello, Dadaji/i })).toBeVisible();
+  });
+
+  test('enforces Consumer Portal isolation and Caretaker Password gate + Emergency simulation', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/consumer');
+    await expect(page.getByRole('heading', { name: /Public Health & Service Directory/i })).toBeVisible();
+
+    await page.goto('/dashboard');
+    await expect(page.getByRole('heading', { name: /Caretaker Password Required/i })).toBeVisible();
+
+    await page.getByLabel(/Caretaker Passcode/i).fill('care2026');
+    await page.getByRole('button', { name: /Unlock Caretaker Data/i }).click();
+    await expect(page.getByRole('heading', { name: /Dashboard/i })).toBeVisible();
+
+    await page.goto('/emergencies');
+    await page.getByRole('button', { name: /Simulate Fall Detected/i }).click();
+    await expect(page.getByRole('heading', { name: /^EMERGENCY ALERT$/i })).toBeVisible();
+    await page.getByRole('button', { name: /MARK AS SAFE/i }).click();
+    await expect(page.getByRole('heading', { name: /^EMERGENCY ALERT$/i })).toBeHidden();
   });
 });

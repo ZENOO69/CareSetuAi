@@ -1,18 +1,22 @@
 import * as React from 'react';
-import { CheckCircle2, Clock, PhoneCall, RefreshCw, UserCheck } from 'lucide-react';
+import { CalendarPlus, CheckCircle2, Clock, PhoneCall, RefreshCw, UserCheck } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
 import { Container } from '@/components/ui/Container';
+import { Input } from '@/components/ui/Input';
+import { Label } from '@/components/ui/Label';
 import { Modal } from '@/components/ui/Modal';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { CareSetuLogo } from '@/components/shared/CareSetuLogo';
 import { LanguageSwitcher } from '@/components/shared/LanguageSwitcher';
 import {
   DEFAULT_HOUSEHOLD_ID,
+  useEmergencyMutations,
   useTaskMutations,
   useTodayPlan,
 } from '@/features/tasks/useTodayPlan';
+import { unlockEmergencyAudio } from '@/features/safety/useEmergencyAudio';
 import { useI18n } from '@/i18n/useI18n';
 import { useUIStore } from '@/stores/uiStore';
 import type { Task } from '@/types/domain';
@@ -53,12 +57,18 @@ function ElderStatusLabel({ task, nowIso }: { task: Task; nowIso: string }) {
 export function MyDayView() {
   const { data, isLoading, isError, error, isFetching, refetch } =
     useTodayPlan(DEFAULT_HOUSEHOLD_ID);
-  const { triggerSos } = useTaskMutations(DEFAULT_HOUSEHOLD_ID);
+  const { createTaskMutation, triggerSos } = useTaskMutations(DEFAULT_HOUSEHOLD_ID);
+  const { triggerEmergencyMut } = useEmergencyMutations(DEFAULT_HOUSEHOLD_ID);
   const { t, locale, language } = useI18n();
   const demoClockIso = useUIStore((s) => s.demoClockIso);
   const elderLargeText = useUIStore((s) => s.elderLargeText);
   const setElderLargeText = useUIStore((s) => s.setElderLargeText);
   const [sosModalOpen, setSosModalOpen] = React.useState(false);
+  const [addReminderOpen, setAddReminderOpen] = React.useState(false);
+  const [reminderTitle, setReminderTitle] = React.useState('');
+  const [reminderDate, setReminderDate] = React.useState('');
+  const [reminderTime, setReminderTime] = React.useState('18:30');
+  const effectiveReminderDate = reminderDate || data?.local_date || demoClockIso.slice(0, 10);
 
   const elderName = data?.elder_name ?? 'Family Elder';
   const dynamicGreeting =
@@ -76,8 +86,29 @@ export function MyDayView() {
   const nextTask = openTasks[1] ?? null;
 
   const handleConfirmSos = async () => {
-    await triggerSos.mutateAsync({ reason: 'Older adult requested urgent family help (My Day)' });
+    void unlockEmergencyAudio();
+    await Promise.allSettled([
+      triggerEmergencyMut.mutateAsync({
+        emergency_type: 'manual_sos',
+        reason: `${elderName} pressed Urgent Family Help (SOS) from My Day`,
+        is_simulation: false,
+      }),
+      triggerSos.mutateAsync({ reason: 'Older adult requested urgent family help (My Day)' }),
+    ]);
     setSosModalOpen(false);
+  };
+
+  const handleCreateSelfReminder = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!reminderTitle.trim()) return;
+    await createTaskMutation.mutateAsync({
+      title: reminderTitle.trim(),
+      kind: 'routine',
+      due_at: `${effectiveReminderDate}T${reminderTime}:00+05:30`,
+      owner_id: data?.viewer.id ?? 'mem-3',
+    });
+    setReminderTitle('');
+    setAddReminderOpen(false);
   };
 
   return (
@@ -129,8 +160,66 @@ export function MyDayView() {
             <PhoneCall className="h-5 w-5" aria-hidden="true" />
             <span>{t.elder.needHelpBtn}</span>
           </Button>
+          <Button variant="secondary" size="elder" onClick={() => setAddReminderOpen(true)}>
+            <CalendarPlus className="h-5 w-5" aria-hidden="true" />
+            <span>Add Personal Reminder</span>
+          </Button>
         </div>
       </div>
+
+      <Modal
+        open={addReminderOpen}
+        onOpenChange={(open) => setAddReminderOpen(open)}
+        title="Add My Personal Reminder"
+        description="Schedule your own upcoming reminder without changing caregiver-assigned tasks."
+      >
+        <form onSubmit={(e) => void handleCreateSelfReminder(e)} className="space-y-4">
+          <div className="space-y-1.5">
+            <Label htmlFor="elder-rem-title">What would you like to remember?</Label>
+            <Input
+              id="elder-rem-title"
+              placeholder="e.g. Evening prayer or glass of warm water"
+              value={reminderTitle}
+              onChange={(e) => setReminderTitle(e.target.value)}
+              className="min-h-[48px] text-base"
+              required
+            />
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-1.5">
+              <Label htmlFor="elder-rem-date">Date</Label>
+              <Input
+                id="elder-rem-date"
+                type="date"
+                min={data?.local_date ?? demoClockIso.slice(0, 10)}
+                value={effectiveReminderDate}
+                onChange={(e) => setReminderDate(e.target.value)}
+                className="min-h-[48px]"
+                required
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="elder-rem-time">Time (IST)</Label>
+              <Input
+                id="elder-rem-time"
+                type="time"
+                value={reminderTime}
+                onChange={(e) => setReminderTime(e.target.value)}
+                className="min-h-[48px]"
+                required
+              />
+            </div>
+          </div>
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="outline" size="elder" onClick={() => setAddReminderOpen(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" size="elder" isLoading={createTaskMutation.isPending}>
+              Save Reminder
+            </Button>
+          </div>
+        </form>
+      </Modal>
 
       {isLoading && (
         <div className="space-y-4">

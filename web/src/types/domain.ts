@@ -35,6 +35,17 @@ export type AssistantChatResponse = components['schemas']['AssistantChatResponse
 export type HouseholdSetupRequest = components['schemas']['HouseholdSetupRequest'];
 export type HouseholdSetupOut = components['schemas']['HouseholdSetupOut'];
 
+export type MumbaiTimeOut = components['schemas']['MumbaiTimeOut'];
+export type CaretakerUnlockRequest = components['schemas']['CaretakerUnlockRequest'];
+export type CaretakerUnlockOut = components['schemas']['CaretakerUnlockOut'];
+export type DeviceTokenRegisterRequest = components['schemas']['DeviceTokenRegisterRequest'];
+export type DeviceTokenOut = components['schemas']['DeviceTokenOut'];
+export type EmergencyTriggerRequest = components['schemas']['EmergencyTriggerRequest'];
+export type EmergencyActionRequest = components['schemas']['EmergencyActionRequest'];
+export type EmergencyOut = components['schemas']['EmergencyOut'];
+export type EmergencyType = EmergencyOut['emergency_type'];
+export type EmergencyStatus = EmergencyOut['status'];
+
 export type HouseholdRole = DayPlan['role'];
 export type TaskKind = Task['kind'];
 export type TaskStatus = Task['status'];

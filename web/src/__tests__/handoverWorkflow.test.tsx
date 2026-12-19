@@ -8,8 +8,9 @@ import { AppRoutes } from '@/App';
 import { ApiError, fetchToday } from '@/api/client';
 import { AuthProvider } from '@/features/auth/AuthProvider';
 import { HealthAssistantWidget } from '@/features/ai/HealthAssistantWidget';
+import { EmergencyOverlay } from '@/features/safety/EmergencyOverlay';
 import { resetDemoDb, simulateExternalVersionBump } from '@/mocks/state';
-import { useUIStore } from '@/stores/uiStore';
+import { DEMO_DEFAULT_CLOCK, useUIStore } from '@/stores/uiStore';
 import { server } from '@/test/setup';
 
 function renderAtRoute(initialPath: string) {
@@ -33,14 +34,22 @@ function renderAtRoute(initialPath: string) {
 
 describe('Elder Care AI Handover Workflow & Accessibility Views', () => {
   beforeEach(() => {
+    window.sessionStorage?.clear();
     resetDemoDb();
     useUIStore.setState({
       demoActorId: 'mem-1',
+      demoClockIso: DEMO_DEFAULT_CLOCK,
       language: 'en',
       elderLargeText: false,
       toasts: [],
       sessionToken: null,
       sessionAccount: null,
+      consumerMode: false,
+      caretakerToken: null,
+      emergencies: [],
+      localSilencedIds: [],
+      soundEnabled: false,
+      soundBlockedReason: null,
     });
   });
 
@@ -284,6 +293,7 @@ describe('Elder Care AI Handover Workflow & Accessibility Views', () => {
     const user = userEvent.setup();
     const dashView = renderAtRoute('/dashboard');
 
+    await user.click(await screen.findByRole('tab', { name: /Setup & Security/i }));
     const elderInput = await screen.findByLabelText(/Elder name \/ greeting/i);
     const homeInput = screen.getByLabelText(/Household name/i);
 
@@ -322,5 +332,86 @@ describe('Elder Care AI Handover Workflow & Accessibility Views', () => {
     await user.click(screen.getByRole('button', { name: 'English' }));
     await user.click(screen.getByRole('button', { name: /Elder Care AI Health/i }));
     await screen.findByRole('button', { name: /What tasks or medicines are open for Dadaji/i });
+  });
+
+  it('isolates Web Consumer Portal and requires Caretaker Password to unlock household data', async () => {
+    const user = userEvent.setup();
+    const consumerView = renderAtRoute('/consumer');
+
+    await screen.findByRole('heading', { name: /Public Health & Service Directory/i });
+    expect(useUIStore.getState().consumerMode).toBe(true);
+    expect(screen.queryByText('Pick up groceries')).not.toBeInTheDocument();
+    consumerView.unmount();
+
+    // Attempting to open Caregiver Dashboard while in Consumer Mode renders the Password Gate
+    const gatedView = renderAtRoute('/dashboard');
+    await screen.findByRole('heading', { name: /Caretaker Password Required/i });
+
+    // Wrong password stays locked
+    const pwInput = screen.getByLabelText(/Caretaker Passcode/i);
+    await user.type(pwInput, 'wrongpass');
+    await user.click(screen.getByRole('button', { name: /Unlock Caretaker Data/i }));
+    await screen.findByText(/Incorrect caretaker password/i);
+
+    // Correct password unlocks the Care Dashboard
+    await user.clear(pwInput);
+    await user.type(pwInput, 'care2026');
+    await user.click(screen.getByRole('button', { name: /Unlock Caretaker Data/i }));
+    await screen.findByRole('heading', { name: /Dashboard/i });
+    expect(screen.getAllByText(/Pick up groceries/i).length).toBeGreaterThan(0);
+    gatedView.unmount();
+  });
+
+  it('simulates fall emergency, silences without resolving, acknowledges, and marks as safe', async () => {
+    const user = userEvent.setup();
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+    });
+    render(
+      <QueryClientProvider client={queryClient}>
+        <AuthProvider>
+          <MemoryRouter initialEntries={['/emergencies']}>
+            <EmergencyOverlay />
+            <AppRoutes />
+          </MemoryRouter>
+        </AuthProvider>
+      </QueryClientProvider>,
+    );
+
+    const simBtn = await screen.findByRole('button', { name: /Simulate Fall Detected/i });
+    await user.click(simBtn);
+
+    // Full-screen overlay appears immediately above routes
+    await screen.findByRole('heading', { name: /^EMERGENCY ALERT$/i });
+
+    // Silencing alarm mutes audio only, emergency remains ACTIVE
+    await user.click(screen.getByRole('button', { name: /SILENCE ALARM/i }));
+    await screen.findByRole('button', { name: /ALARM SILENCED/i });
+    expect(screen.getByRole('heading', { name: /^EMERGENCY ALERT$/i })).toBeInTheDocument();
+
+    // Acknowledge transitions to ACKNOWLEDGED
+    await user.click(screen.getByRole('button', { name: /ACKNOWLEDGE ALERT/i }));
+    await screen.findByText(/ACKNOWLEDGED \(Prajwalit\)/i);
+
+    // Mark as Safe resolves emergency & clears overlay
+    await user.click(screen.getByRole('button', { name: /MARK AS SAFE/i }));
+    await waitFor(() => {
+      expect(screen.queryByRole('heading', { name: /^EMERGENCY ALERT$/i })).not.toBeInTheDocument();
+    });
+    await screen.findByText('RESOLVED');
+  });
+
+  it('schedules custom upcoming tasks with real dates separated by Caregiver vs Adult', async () => {
+    const user = userEvent.setup();
+    renderAtRoute('/schedule');
+
+    await screen.findByRole('heading', { name: /^Schedule$/i });
+    await user.type(screen.getByLabelText(/Task or event title/i), 'Physiotherapy session');
+    await user.clear(screen.getByLabelText(/Event date/i));
+    await user.type(screen.getByLabelText(/Event date/i), '2027-01-15');
+    await user.click(screen.getByRole('button', { name: /Add to schedule/i }));
+
+    await screen.findByText('Physiotherapy session');
+    expect(screen.getByText(/Upcoming · 2027-01-15/i)).toBeInTheDocument();
   });
 });

@@ -10,8 +10,10 @@ from app.core.security import (
     decrypt_text,
     encrypt_json,
     encrypt_text,
+    hash_password,
     verify_sha256_chain,
 )
+from app.services.time_service import get_india_now
 from app.db.models import (
     HandoverRecord,
     Household,
@@ -39,7 +41,8 @@ from app.schemas.care import (
 
 
 def now_in_zone(time_zone: str) -> str:
-    return datetime.now(ZoneInfo(time_zone)).isoformat(timespec="seconds")
+    dt, _ = get_india_now(sync_google=False, zone_name=time_zone or "Asia/Kolkata")
+    return dt.isoformat(timespec="seconds")
 
 
 def append_record_book_entry(
@@ -136,11 +139,8 @@ def get_day_plan(db: Session, household: Household, actor: HouseholdMember) -> D
         .order_by(HouseholdMember.created_at.desc())
         .limit(1)
     )
-    local_date = (
-        tasks[0].due_at[:10]
-        if tasks
-        else datetime.now(ZoneInfo(household.time_zone)).date().isoformat()
-    )
+    local_dt, _ = get_india_now(sync_google=False, zone_name=household.time_zone or "Asia/Kolkata")
+    local_date = local_dt.date().isoformat()
     return DayPlan(
         household_id=household.id,
         household_name=household.name,
@@ -159,16 +159,22 @@ def create_task(
     actor: HouseholdMember,
     body: CreateTaskRequest,
 ) -> Task:
+    if actor.role == "older_adult" and body.owner_id != actor.id:
+        raise HTTPException(
+            status_code=403,
+            detail="Older adults can schedule personal reminders assigned to themselves; caregiver tasks are scheduled by caregivers.",
+        )
+
     owner = db.scalar(
         select(HouseholdMember).where(
             HouseholdMember.id == body.owner_id,
             HouseholdMember.household_id == household.id,
-            HouseholdMember.role == "caregiver",
+            HouseholdMember.role.in_(("caregiver", "older_adult")),
             HouseholdMember.active.is_(True),
         )
     )
     if not owner:
-        raise HTTPException(status_code=422, detail="Select an active caregiver in this household.")
+        raise HTTPException(status_code=422, detail="Select an active caregiver or family elder in this household.")
 
     task = TaskRecord(
         id=f"task-{uuid4().hex[:8]}",
@@ -606,6 +612,16 @@ def update_household_setup(
 ) -> HouseholdSetupOut:
     ts = now_in_zone(household.time_zone)
     household.name = body.household_name.strip()
+    if body.address_label is not None:
+        household.address_label = body.address_label.strip() or None
+    if body.latitude is not None:
+        household.latitude = body.latitude
+    if body.longitude is not None:
+        household.longitude = body.longitude
+    if body.caretaker_passcode and body.caretaker_passcode.strip():
+        p_hash, p_salt = hash_password(body.caretaker_passcode.strip())
+        household.caretaker_passcode_hash = p_hash
+        household.caretaker_passcode_salt = p_salt
 
     elder = db.scalar(
         select(HouseholdMember)

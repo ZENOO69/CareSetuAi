@@ -52,6 +52,10 @@ class HouseholdSetupRequest(BaseModel):
     primary_caregiver_name: str | None = Field(default=None, min_length=2, max_length=100)
     secondary_caregiver_name: str | None = Field(default=None, min_length=2, max_length=100)
     elder_phone: str | None = Field(default=None, max_length=32)
+    address_label: str | None = Field(default=None, max_length=240)
+    latitude: float | None = None
+    longitude: float | None = None
+    caretaker_passcode: str | None = Field(default=None, min_length=4, max_length=64)
     clear_sample_tasks: bool = False
 
 
@@ -277,6 +281,7 @@ class AssistantChatRequest(BaseModel):
     message: str = Field(min_length=1, max_length=1000)
     language: Literal["en", "hi", "mr"] = "en"
     via_voice: bool = False
+    history: list[dict[str, str]] = Field(default_factory=list, max_length=12)
 
 
 class AssistantChatResponse(BaseModel):
@@ -287,4 +292,110 @@ class AssistantChatResponse(BaseModel):
     referenced_tasks: list[str]
     suggested_prompts: list[str]
     disclaimer: str
-    provider: Literal["gemini", "care-engine"]
+    provider: Literal["nvidia", "gemini", "care-engine"]
+    model_used: str | None = None
+
+
+class MumbaiTimeOut(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    iso_timestamp: str
+    local_date: str
+    formatted_date: str
+    formatted_time: str
+    day_of_week: str
+    time_zone: str
+    source: Literal["google-ist", "server-ist"]
+    epoch_ms: int
+
+
+class CaretakerUnlockRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    passcode: str = Field(min_length=4, max_length=64)
+
+
+class CaretakerUnlockOut(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    unlocked: bool
+    caretaker_token: str
+    expires_in_seconds: int
+    detail: str
+
+
+class DeviceTokenRegisterRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    token: str = Field(min_length=10, max_length=1024)
+    platform: str = Field(default="web", max_length=32)
+    member_id: str | None = None
+
+
+class DeviceTokenOut(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    id: str
+    household_id: str
+    member_id: str | None
+    role: str
+    platform: str
+    token_preview: str
+    created_at: str
+
+
+EmergencyType = Literal[
+    "fall_detected",
+    "manual_sos",
+    "medical_emergency",
+    "no_response",
+    "mobile_app_sos",
+    "monitoring_critical",
+    "caregiver_manual",
+]
+EmergencyStatus = Literal["ACTIVE", "ACKNOWLEDGED", "RESOLVED"]
+
+
+class EmergencyTriggerRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    emergency_type: EmergencyType = "manual_sos"
+    reason: str = Field(default="Emergency SOS alert triggered", min_length=2, max_length=300)
+    is_simulation: bool = False
+    elderly_person_id: str | None = None
+    elderly_photo_url: str | None = Field(default=None, max_length=500)
+    location_label: str | None = Field(default=None, max_length=240)
+    latitude: float | None = None
+    longitude: float | None = None
+    notify_phone: str | None = Field(default=None, max_length=32)
+
+
+class EmergencyActionRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    note: str | None = Field(default=None, max_length=240)
+
+
+class EmergencyOut(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    id: str
+    household_id: str
+    elderly_person_id: str
+    elderly_person_name: str
+    elderly_photo_url: str | None
+    triggered_by_id: str
+    triggered_by_name: str
+    emergency_type: EmergencyType
+    is_simulation: bool
+    reason: str
+    location_label: str
+    latitude: float | None
+    longitude: float | None
+    maps_url: str | None
+    emergency_contact_phone: str | None
+    status: EmergencyStatus
+    escalation_stage: int
+    escalation_log: list[str]
+    silenced_at: str | None
+    acknowledged_by_id: str | None
+    acknowledged_by_name: str | None
+    acknowledged_at: str | None
+    response_time_seconds: int | None
+    resolved_by_name: str | None
+    resolved_at: str | None
+    resolution_time_seconds: int | None
+    sha256_hash: str
+    created_at: str
