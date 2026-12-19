@@ -16,6 +16,7 @@ import {
   respondToHandoverRequest,
   revokeMemberAccess,
   saveProfileIntake,
+  syncFirestoreDatabase,
   testFcmDispatch,
   triggerSosAlert,
 } from '@/api/client';
@@ -295,6 +296,21 @@ export function useTaskMutations(householdId: string = DEFAULT_HOUSEHOLD_ID) {
     onError: (err) => handleWriteError(err, 'FCM check failed'),
   });
 
+  const syncFirestore = useMutation({
+    mutationFn: () => syncFirestoreDatabase(householdId),
+    retry: false,
+    onSuccess: async (res) => {
+      await queryClient.invalidateQueries({ queryKey: ['system', 'firebase-status'] });
+      await invalidateHousehold();
+      addToast({
+        title: res.synced ? 'Firestore synchronized' : 'Firestore sync skipped',
+        description: res.detail,
+        variant: res.synced ? 'success' : 'warning',
+      });
+    },
+    onError: (err) => handleWriteError(err, 'Firestore sync failed'),
+  });
+
   return {
     createTaskMutation,
     requestHandover,
@@ -306,6 +322,7 @@ export function useTaskMutations(householdId: string = DEFAULT_HOUSEHOLD_ID) {
     triggerSos,
     saveProfile,
     probeFcm,
+    syncFirestore,
     invalidateHousehold,
   };
 }

@@ -20,6 +20,7 @@ from app.db.models import (
     TaskRecord,
     WellnessEntry,
 )
+from app.services.firebase_service import sync_doc_to_firestore
 from app.schemas.care import (
     CreateTaskRequest,
     DayPlan,
@@ -71,6 +72,20 @@ def append_record_book_entry(
         created_at=timestamp_iso,
     )
     db.add(entry)
+    sync_doc_to_firestore(
+        f"households/{household_id}/record_book/{entry.id}",
+        {
+            "id": entry.id,
+            "seq": entry.seq,
+            "event_type": entry.event_type,
+            "actor_id": entry.actor_id,
+            "actor_name": entry.actor_name,
+            "encrypted_payload": entry.encrypted_payload,
+            "prev_hash": entry.prev_hash,
+            "entry_hash": entry.entry_hash,
+            "created_at": entry.created_at,
+        },
+    )
     return entry
 
 
@@ -162,7 +177,9 @@ def create_task(
     )
     db.commit()
     db.refresh(task)
-    return _serialize_task(db, task)
+    out = _serialize_task(db, task)
+    sync_doc_to_firestore(f"households/{household.id}/tasks/{task.id}", out.model_dump())
+    return out
 
 
 def request_handover(
@@ -236,7 +253,9 @@ def request_handover(
     )
     db.commit()
     db.refresh(task)
-    return _serialize_task(db, task)
+    out = _serialize_task(db, task)
+    sync_doc_to_firestore(f"households/{household.id}/tasks/{task.id}", out.model_dump())
+    return out
 
 
 def respond_to_handover(
@@ -299,7 +318,9 @@ def respond_to_handover(
     )
     db.commit()
     db.refresh(task)
-    return _serialize_task(db, task)
+    out = _serialize_task(db, task)
+    sync_doc_to_firestore(f"households/{household.id}/tasks/{task.id}", out.model_dump())
+    return out
 
 
 def complete_task(
@@ -347,7 +368,9 @@ def complete_task(
     )
     db.commit()
     db.refresh(task)
-    return _serialize_task(db, task)
+    out = _serialize_task(db, task)
+    sync_doc_to_firestore(f"households/{household.id}/tasks/{task.id}", out.model_dump())
+    return out
 
 
 def list_members(db: Session, household_id: str) -> list[MemberDetail]:
@@ -394,6 +417,17 @@ def invite_caregiver(
     )
     db.commit()
     db.refresh(member)
+    sync_doc_to_firestore(
+        f"households/{household.id}/members/{member.id}",
+        {
+            "id": member.id,
+            "name": member.name,
+            "role": member.role,
+            "phone_e164": member.phone_e164,
+            "active": member.active,
+            "created_at": member.created_at,
+        },
+    )
     return MemberDetail(
         id=member.id,
         name=member.name,
@@ -432,6 +466,16 @@ def revoke_member_access(
     )
     db.commit()
     db.refresh(target)
+    sync_doc_to_firestore(
+        f"households/{household.id}/members/{target.id}",
+        {
+            "id": target.id,
+            "name": target.name,
+            "role": target.role,
+            "phone_e164": target.phone_e164,
+            "active": target.active,
+        },
+    )
     return MemberDetail(
         id=target.id,
         name=target.name,
@@ -470,6 +514,17 @@ def add_wellness_entry(
     )
     db.commit()
     db.refresh(entry)
+    sync_doc_to_firestore(
+        f"households/{household.id}/wellness/{entry.id}",
+        {
+            "id": entry.id,
+            "author_id": actor.id,
+            "mood": entry.mood,
+            "encrypted_note": entry.encrypted_note,
+            "sha256_hash": entry.sha256_hash,
+            "recorded_at": entry.recorded_at,
+        },
+    )
     return WellnessEntryOut(
         id=entry.id,
         author=Member(id=actor.id, name=actor.name),

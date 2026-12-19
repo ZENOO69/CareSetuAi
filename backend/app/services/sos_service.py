@@ -7,6 +7,7 @@ from app.core.security import compute_sha256_chain
 from app.db.models import Household, HouseholdMember, SosAlert
 from app.schemas.care import Member, SosAlertOut, SosTriggerRequest
 from app.services.care_service import append_record_book_entry, now_in_zone
+from app.services.firebase_service import sync_doc_to_firestore
 
 
 def _dispatch_sos_webhook(payload: dict) -> bool:
@@ -89,6 +90,18 @@ def trigger_sos_alert(
     )
     db.commit()
     db.refresh(alert)
+    sync_doc_to_firestore(
+        f"households/{household.id}/sos_alerts/{alert.id}",
+        {
+            "id": alert.id,
+            "triggered_by_id": actor.id,
+            "reason": alert.reason,
+            "delivery_status": alert.delivery_status,
+            "recipients_summary": alert.recipients_summary,
+            "sha256_hash": alert.sha256_hash,
+            "created_at": alert.created_at,
+        },
+    )
 
     return SosAlertOut(
         id=alert.id,

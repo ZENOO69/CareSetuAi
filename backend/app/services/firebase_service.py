@@ -1,8 +1,18 @@
 import os
 from typing import Any
-from sqlalchemy import text
+from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 from app.core.config import get_settings
+from app.db.models import (
+    CareProfile,
+    Household,
+    HouseholdMember,
+    RecordBookEntry,
+    SosAlert,
+    TaskRecord,
+    UserAccount,
+    WellnessEntry,
+)
 from app.schemas.care import FcmTestOut, FirebaseStatusOut, ServiceCheck
 
 _app_init_attempted = False
@@ -36,18 +46,182 @@ def get_initialized_firebase_app():
     return None
 
 
-def sync_profile_to_firestore(collection_name: str, doc_id: str, data: dict[str, Any]) -> tuple[bool, str | None]:
+def sync_doc_to_firestore(doc_path: str, data: dict[str, Any]) -> bool:
     app = get_initialized_firebase_app()
     if not app:
-        return False, None
+        return False
     try:
         from firebase_admin import firestore
 
         client = firestore.client(app=app)
-        client.collection(collection_name).document(doc_id).set(data, merge=True)
-        return True, f"{collection_name}/{doc_id}"
+        client.document(doc_path).set(data, merge=True)
+        return True
     except Exception:
-        return False, None
+        return False
+
+
+def sync_profile_to_firestore(
+    collection_name: str, doc_id: str, data: dict[str, Any]
+) -> tuple[bool, str | None]:
+    path = f"{collection_name}/{doc_id}"
+    ok = sync_doc_to_firestore(path, data)
+    return (True, path) if ok else (False, None)
+
+
+def sync_household_to_firestore(db: Session, household_id: str = "home-1") -> dict[str, Any]:
+    app = get_initialized_firebase_app()
+    if not app:
+        return {"synced": False, "documents_written": 0, "detail": "Firebase Admin not configured."}
+
+    household = db.get(Household, household_id)
+    if not household:
+        return {"synced": False, "documents_written": 0, "detail": "Household not found."}
+
+    written = 0
+    if sync_doc_to_firestore(
+        f"households/{household.id}",
+        {
+            "id": household.id,
+            "name": household.name,
+            "time_zone": household.time_zone,
+            "created_at": household.created_at,
+        },
+    ):
+        written += 1
+
+    for member in db.scalars(
+        select(HouseholdMember).where(HouseholdMember.household_id == household.id)
+    ).all():
+        if sync_doc_to_firestore(
+            f"households/{household.id}/members/{member.id}",
+            {
+                "id": member.id,
+                "name": member.name,
+                "role": member.role,
+                "phone_e164": member.phone_e164,
+                "active": member.active,
+                "created_at": member.created_at,
+            },
+        ):
+            written += 1
+
+    for task in db.scalars(
+        select(TaskRecord).where(TaskRecord.household_id == household.id)
+    ).all():
+        if sync_doc_to_firestore(
+            f"households/{household.id}/tasks/{task.id}",
+            {
+                "id": task.id,
+                "title": task.title,
+                "kind": task.kind,
+                "due_at": task.due_at,
+                "owner_id": task.owner_id,
+                "status": task.status,
+                "version": task.version,
+                "completed_at": task.completed_at,
+            },
+        ):
+            written += 1
+
+    for entry in db.scalars(
+        select(WellnessEntry).where(WellnessEntry.household_id == household.id)
+    ).all():
+        if sync_doc_to_firestore(
+            f"households/{household.id}/wellness/{entry.id}",
+            {
+                "id": entry.id,
+                "author_id": entry.author_id,
+                "mood": entry.mood,
+                "encrypted_note": entry.encrypted_note,
+                "sha256_hash": entry.sha256_hash,
+                "recorded_at": entry.recorded_at,
+            },
+        ):
+            written += 1
+
+    for rec in db.scalars(
+        select(RecordBookEntry).where(RecordBookEntry.household_id == household.id)
+    ).all():
+        if sync_doc_to_firestore(
+            f"households/{household.id}/record_book/{rec.id}",
+            {
+                "id": rec.id,
+                "seq": rec.seq,
+                "event_type": rec.event_type,
+                "actor_id": rec.actor_id,
+                "actor_name": rec.actor_name,
+                "encrypted_payload": rec.encrypted_payload,
+                "prev_hash": rec.prev_hash,
+                "entry_hash": rec.entry_hash,
+                "created_at": rec.created_at,
+            },
+        ):
+            written += 1
+
+    for sos in db.scalars(
+        select(SosAlert).where(SosAlert.household_id == household.id)
+    ).all():
+        if sync_doc_to_firestore(
+            f"households/{household.id}/sos_alerts/{sos.id}",
+            {
+                "id": sos.id,
+                "triggered_by_id": sos.triggered_by_id,
+                "reason": sos.reason,
+                "delivery_status": sos.delivery_status,
+                "recipients_summary": sos.recipients_summary,
+                "sha256_hash": sos.sha256_hash,
+                "created_at": sos.created_at,
+            },
+        ):
+            written += 1
+
+    for acct in db.scalars(
+        select(UserAccount).where(UserAccount.household_id == household.id)
+    ).all():
+        if sync_doc_to_firestore(
+            f"user_accounts/{acct.id}",
+            {
+                "id": acct.id,
+                "email": acct.email,
+                "full_name": acct.full_name,
+                "role": acct.role,
+                "organization_name": acct.organization_name,
+                "household_id": acct.household_id,
+                "preferred_language": acct.preferred_language,
+                "created_at": acct.created_at,
+            },
+        ):
+            acct.firestore_synced = True
+            written += 1
+
+    for prof in db.scalars(
+        select(CareProfile).where(CareProfile.household_id == household.id)
+    ).all():
+        path = f"care_profiles/{prof.id}"
+        if sync_doc_to_firestore(
+            path,
+            {
+                "id": prof.id,
+                "full_name": prof.full_name,
+                "email": prof.email,
+                "role": prof.role,
+                "organization_name": prof.organization_name,
+                "household_id": prof.household_id,
+                "encrypted_care_notes": prof.encrypted_care_notes,
+                "sha256_hash": prof.sha256_hash,
+                "created_at": prof.created_at,
+            },
+        ):
+            prof.firestore_synced = True
+            prof.firestore_doc_path = path
+            written += 1
+
+    db.commit()
+    return {
+        "synced": written > 0,
+        "documents_written": written,
+        "detail": f"Synced {written} CareSetu documents to Cloud Firestore.",
+    }
 
 
 def send_fcm_notification(device_token: str | None, dry_run: bool = True) -> FcmTestOut:
@@ -83,14 +257,12 @@ def check_firebase_status(db: Session) -> FirebaseStatusOut:
     settings = get_settings()
     project_id = settings.firebase_project_id or None
 
-    # 1. Local SQL database check
     try:
         db.execute(text("SELECT 1"))
         sql_check = ServiceCheck(connected=True, detail="SQLAlchemy database connected and ready.")
     except Exception as exc:
         sql_check = ServiceCheck(connected=False, detail=f"SQL database error: {exc}")
 
-    # 2. Firebase Admin SDK check
     cred_path = settings.google_application_credentials.strip()
     app = get_initialized_firebase_app()
     if not app:
@@ -114,7 +286,6 @@ def check_firebase_status(db: Session) -> FirebaseStatusOut:
         detail=f"Firebase Admin SDK initialized for project '{project_id or app.project_id}'.",
     )
 
-    # 3. Firebase Auth check
     try:
         from firebase_admin import auth as fb_auth
 
@@ -131,15 +302,14 @@ def check_firebase_status(db: Session) -> FirebaseStatusOut:
         else:
             auth_check = ServiceCheck(connected=False, detail=msg[:220])
 
-    # 4. Cloud Firestore check
     try:
         from firebase_admin import firestore
 
         client = firestore.client(app=app)
-        list(client.collections())
+        cols = [c.id for c in client.collections()]
         firestore_check = ServiceCheck(
             connected=True,
-            detail="Cloud Firestore database connected.",
+            detail=f"Cloud Firestore database connected ({len(cols)} root collections).",
         )
     except Exception as exc:
         msg = str(exc)
@@ -152,7 +322,6 @@ def check_firebase_status(db: Session) -> FirebaseStatusOut:
         else:
             firestore_check = ServiceCheck(connected=False, detail=msg[:220])
 
-    # 5. FCM check
     fcm_result = send_fcm_notification(device_token=None, dry_run=True)
     fcm_check = ServiceCheck(
         connected=fcm_result.success,

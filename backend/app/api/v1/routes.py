@@ -12,6 +12,7 @@ from app.schemas.care import (
     FcmTestOut,
     FcmTestRequest,
     FirebaseStatusOut,
+    FirestoreSyncOut,
     InviteCaregiverRequest,
     LoginRequest,
     MemberDetail,
@@ -107,6 +108,19 @@ def get_firebase_status(db: Session = Depends(get_db)) -> FirebaseStatusOut:
 )
 def test_fcm_dispatch(body: FcmTestRequest) -> FcmTestOut:
     return firebase_service.send_fcm_notification(body.device_token, dry_run=body.dry_run)
+
+
+@router.post(
+    "/system/sync-firestore",
+    response_model=FirestoreSyncOut,
+    operation_id="syncFirestoreDatabase",
+)
+def sync_firestore_database(
+    household_id: str = "home-1",
+    db: Session = Depends(get_db),
+) -> FirestoreSyncOut:
+    result = firebase_service.sync_household_to_firestore(db, household_id)
+    return FirestoreSyncOut(**result)
 
 
 @router.get(

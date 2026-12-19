@@ -9,6 +9,7 @@ import type {
   FcmTestOut,
   FcmTestRequest,
   FirebaseStatusOut,
+  FirestoreSyncOut,
   InviteCaregiverRequest,
   LoginRequest,
   MemberDetail,
@@ -170,6 +171,15 @@ export function fetchFirebaseStatus(): Promise<FirebaseStatusOut> {
 export function testFcmDispatch(body: FcmTestRequest): Promise<FcmTestOut> {
   return withTimeoutSignal((signal) =>
     apiClient.POST('/api/v1/system/fcm-test', { body, signal }),
+  );
+}
+
+export function syncFirestoreDatabase(householdId = 'home-1'): Promise<FirestoreSyncOut> {
+  return withTimeoutSignal((signal) =>
+    apiClient.POST('/api/v1/system/sync-firestore', {
+      params: { query: { household_id: householdId } },
+      signal,
+    }),
   );
 }
 

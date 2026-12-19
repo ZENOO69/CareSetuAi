@@ -304,6 +304,46 @@
         }
       }
     },
+    "/api/v1/system/sync-firestore": {
+      "post": {
+        "summary": "Sync Firestore Database",
+        "operationId": "syncFirestoreDatabase",
+        "parameters": [
+          {
+            "name": "household_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "home-1",
+              "title": "Household Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FirestoreSyncOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/profiles": {
       "get": {
         "summary": "List Profiles",
@@ -2419,6 +2459,30 @@
           "sql_database"
         ],
         "title": "FirebaseStatusOut"
+      },
+      "FirestoreSyncOut": {
+        "properties": {
+          "synced": {
+            "type": "boolean",
+            "title": "Synced"
+          },
+          "documents_written": {
+            "type": "integer",
+            "title": "Documents Written"
+          },
+          "detail": {
+            "type": "string",
+            "title": "Detail"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "synced",
+          "documents_written",
+          "detail"
+        ],
+        "title": "FirestoreSyncOut"
       },
       "HTTPValidationError": {
         "properties": {

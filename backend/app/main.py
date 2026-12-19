@@ -5,6 +5,7 @@ from app.api.v1.routes import router as v1_router
 from app.core.config import get_settings
 from app.db.seed import seed_demo_household
 from app.db.session import Base, SessionLocal, engine
+from app.services.firebase_service import sync_household_to_firestore
 
 
 @asynccontextmanager
@@ -13,6 +14,7 @@ async def lifespan(_app: FastAPI):
     if get_settings().is_development:
         with SessionLocal() as db:
             seed_demo_household(db)
+            sync_household_to_firestore(db, "home-1")
     yield
 
 

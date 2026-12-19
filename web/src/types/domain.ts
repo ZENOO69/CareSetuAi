@@ -29,6 +29,7 @@ export type ServiceCheck = components['schemas']['ServiceCheck'];
 export type FirebaseStatusOut = components['schemas']['FirebaseStatusOut'];
 export type FcmTestRequest = components['schemas']['FcmTestRequest'];
 export type FcmTestOut = components['schemas']['FcmTestOut'];
+export type FirestoreSyncOut = components['schemas']['FirestoreSyncOut'];
 
 export type HouseholdRole = DayPlan['role'];
 export type TaskKind = Task['kind'];

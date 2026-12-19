@@ -413,6 +413,18 @@ export const handlers = [
     );
   }),
 
+  http.post('http://*/api/v1/system/sync-firestore', async () => {
+    await applyDelay();
+    return HttpResponse.json(
+      {
+        synced: true,
+        documents_written: 6,
+        detail: 'Simulated Firestore sync in MSW mode.',
+      },
+      { status: 200 },
+    );
+  }),
+
   http.get('http://*/api/v1/profiles', async () => {
     await applyDelay();
     return HttpResponse.json(getDemoProfiles(), { status: 200 });

@@ -239,3 +239,10 @@ class FcmTestOut(BaseModel):
     success: bool
     message_id: str | None = None
     detail: str
+
+
+class FirestoreSyncOut(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    synced: bool
+    documents_written: int
+    detail: str
