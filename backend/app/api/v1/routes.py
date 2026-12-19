@@ -5,6 +5,8 @@ from app.db.models import Household, HouseholdMember, UserAccount
 from app.db.session import get_db
 from app.schemas.care import (
     AccountSummaryOut,
+    AssistantChatRequest,
+    AssistantChatResponse,
     AuthResponse,
     Change,
     CreateTaskRequest,
@@ -29,7 +31,13 @@ from app.schemas.care import (
     WellnessCreateRequest,
     WellnessEntryOut,
 )
-from app.services import account_service, care_service, firebase_service, sos_service
+from app.services import (
+    account_service,
+    assistant_service,
+    care_service,
+    firebase_service,
+    sos_service,
+)
 from app.services.auth import get_optional_actor, get_verified_actor, require_caregiver
 
 router = APIRouter(prefix="/api/v1")
@@ -383,3 +391,25 @@ def trigger_sos_alert(
 ) -> SosAlertOut:
     household = _require_household(db, household_id)
     return sos_service.trigger_sos_alert(db, household, actor, body)
+
+
+@router.post(
+    "/households/{household_id}/assistant/chat",
+    response_model=AssistantChatResponse,
+    operation_id="chatHealthAssistant",
+    responses=PROBLEM_RESPONSES,
+)
+def chat_health_assistant(
+    household_id: str,
+    body: AssistantChatRequest,
+    actor: HouseholdMember = Depends(get_verified_actor),
+    db: Session = Depends(get_db),
+) -> AssistantChatResponse:
+    household = _require_household(db, household_id)
+    return assistant_service.answer_health_query(
+        db=db,
+        household=household,
+        actor=actor,
+        message=body.message,
+        language=body.language,
+    )

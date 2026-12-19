@@ -24,6 +24,9 @@ const NotFoundPage = React.lazy(() =>
 const OnboardingPage = React.lazy(() =>
   import('@/pages/OnboardingPage').then((m) => ({ default: m.OnboardingPage })),
 );
+const DashboardPage = React.lazy(() =>
+  import('@/features/caregiver/DashboardPage').then((m) => ({ default: m.DashboardPage })),
+);
 const TodayView = React.lazy(() =>
   import('@/features/caregiver/TodayView').then((m) => ({ default: m.TodayView })),
 );
@@ -86,6 +89,7 @@ export function AppRoutes() {
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
         <Route path="/onboarding" element={<OnboardingPage />} />
+        <Route path="/dashboard" element={<DashboardPage />} />
         <Route path="/elder" element={<MyDayView />} />
         <Route path="/my-day" element={<MyDayView />} />
         <Route path="/family" element={<FamilyHubPage />} />

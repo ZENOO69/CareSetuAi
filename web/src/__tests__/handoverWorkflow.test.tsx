@@ -7,6 +7,7 @@ import { describe, expect, it, beforeEach } from 'vitest';
 import { AppRoutes } from '@/App';
 import { ApiError, fetchToday } from '@/api/client';
 import { AuthProvider } from '@/features/auth/AuthProvider';
+import { HealthAssistantWidget } from '@/features/ai/HealthAssistantWidget';
 import { resetDemoDb, simulateExternalVersionBump } from '@/mocks/state';
 import { useUIStore } from '@/stores/uiStore';
 import { server } from '@/test/setup';
@@ -232,5 +233,50 @@ describe('CareSetu ElderCare Handover Workflow & Accessibility Views', () => {
     await user.click(screen.getByRole('button', { name: /Save Information to Database/i }));
 
     await screen.findByText(/Dr\. Deshmukh/i);
+  });
+
+  it('supports login paging into Care Dashboard and top-right Health AI chat + voice fallback', async () => {
+    const user = userEvent.setup();
+    const authView = renderAtRoute('/login');
+
+    await screen.findByText(/Page 1 of 2/i);
+    await user.click(screen.getByRole('button', { name: /Next: Create Account/i }));
+    await screen.findByText(/Page 2 of 2/i);
+    await user.click(screen.getByRole('button', { name: /Back: Sign In/i }));
+    await screen.findByText(/Page 1 of 2/i);
+    authView.unmount();
+
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+    });
+    render(
+      <QueryClientProvider client={queryClient}>
+        <AuthProvider>
+          <MemoryRouter initialEntries={['/dashboard']}>
+            <HealthAssistantWidget />
+            <AppRoutes />
+          </MemoryRouter>
+        </AuthProvider>
+      </QueryClientProvider>,
+    );
+
+    await screen.findByRole('heading', { name: /Dashboard/i });
+    await screen.findAllByText('Pick up groceries');
+
+    // Open top-right Health Assistant chatbot
+    await user.click(screen.getByRole('button', { name: /CareSetu AI Health Assistant/i }));
+    await screen.findByRole('dialog', { name: /CareSetu AI Health Assistant/i });
+
+    // Trigger Speech-to-Text voice button (in JSDOM falls back gracefully without crashing)
+    await user.click(screen.getByRole('button', { name: /Voice input/i }));
+    await screen.findByText(/Speech-to-Text is not supported/i);
+
+    // Send urgent symptom query and verify SOS escalation
+    const input = screen.getByLabelText(/Ask about medicines/i);
+    await user.type(input, 'Chest pain right now');
+    await user.click(screen.getByRole('button', { name: /Send/i }));
+
+    await screen.findByText(/Urgent Care Escalation/i);
+    expect(screen.getByRole('button', { name: /Trigger One-Tap SOS Now/i })).toBeInTheDocument();
   });
 });

@@ -23,6 +23,8 @@ class Settings(BaseSettings):
 
     sos_webhook_url: str = ""
     default_emergency_authority_phone: str = ""
+    gemini_api_key: str = ""
+    gemini_model: str = "gemini-2.5-flash"
 
     @property
     def is_development(self) -> bool:

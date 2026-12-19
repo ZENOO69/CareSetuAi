@@ -1,5 +1,7 @@
 import { delay, http, HttpResponse } from 'msw';
 import type {
+  AssistantChatRequest,
+  AssistantChatResponse,
   Change,
   CreateTaskRequest,
   DemoActorId,
@@ -435,4 +437,90 @@ export const handlers = [
     const body = (await request.json()) as ProfileIntakeRequest;
     return HttpResponse.json(saveDemoProfile(body), { status: 201 });
   }),
+
+  http.post(
+    'http://*/api/v1/households/:householdId/assistant/chat',
+    async ({ params, request }) => {
+      await applyDelay();
+      const actorId = resolveActorId(request);
+      if (!actorId) return problem(401, 'Missing or invalid sign-in.');
+      if (params.householdId !== DEMO_HOUSEHOLD_ID) {
+        return problem(404, 'Resource unavailable in this household.');
+      }
+
+      const body = (await request.json()) as AssistantChatRequest;
+      const language = body.language ?? 'en';
+      const lowered = body.message.toLowerCase();
+      const openTasks = getDemoTasks().filter((task) => task.status === 'open');
+      const referencedTasks = openTasks
+        .slice(0, 3)
+        .map((task) => `${task.title} (${task.owner.name})`);
+      const latestWellness = getDemoWellness()[0];
+
+      const isUrgent =
+        /chest pain|chest discomfort|can't breathe|cannot breathe|breathing|unconscious|faint|collapse|stroke|bleeding|severe fall|सीने में दर्द|सांस|बेहोश|छातीत|श्वास|बेशुद्ध/.test(
+          lowered,
+        );
+
+      const disclaimers = {
+        en: 'General wellness & care coordination guidance — not a medical diagnosis. In an emergency, use One-Tap SOS or call 108/112.',
+        hi: 'यह केवल सामान्य स्वास्थ्य और देखभाल मार्गदर्शन है — चिकित्सकीय निदान नहीं। आपात स्थिति में One-Tap SOS उपयोग करें या 108/112 पर कॉल करें।',
+        mr: 'ही केवळ सामान्य आरोग्य व काळजी माहिती आहे — वैद्यकीय निदान नाही. आणीबाणीत One-Tap SOS वापरा किंवा 108/112 वर कॉल करा.',
+      } as const;
+
+      const promptsByLang = {
+        en: [
+          'What tasks or medicines are open today?',
+          "How is Meera's recent wellness diary?",
+          'Share hydration and fall-safety tips',
+        ],
+        hi: [
+          'आज कौन सी दवाइयाँ या कार्य बाकी हैं?',
+          'हाल की स्वास्थ्य डायरी कैसी है?',
+          'पानी पीने और सुरक्षित चलने के सुझाव दें',
+        ],
+        mr: [
+          'आज कोणती औषधे किंवा कामे बाकी आहेत?',
+          'अलीकडील आरोग्य डायरी कशी आहे?',
+          'पाणी पिणे आणि सुरक्षित चालण्याचे सल्ले द्या',
+        ],
+      } as const;
+
+      let reply: string;
+      if (isUrgent) {
+        reply =
+          language === 'hi'
+            ? 'ये लक्षण गंभीर हो सकते हैं। कृपया नीचे दिए गए One-Tap SOS बटन से तुरंत परिवार और आपात सेवा (108/112) को सूचित करें।'
+            : language === 'mr'
+              ? 'ही लक्षणे तातडीची असू शकतात. कृपया खालील One-Tap SOS बटणाने तात्काळ कुटुंब व आपत्कालीन सेवेला (108/112) कळवा.'
+              : 'These symptoms may require urgent medical attention. Please trigger One-Tap SOS right below or call emergency services (108 / 112) immediately.';
+      } else if (/wellness|diary|mood|स्वास्थ्य|आरोग्य/.test(lowered) && latestWellness) {
+        reply =
+          language === 'hi'
+            ? `नवीनतम स्वास्थ्य डायरी प्रविष्टि: [${latestWellness.mood}] ${latestWellness.note}।`
+            : language === 'mr'
+              ? `ताज्या आरोग्य डायरीची नोंद: [${latestWellness.mood}] ${latestWellness.note}.`
+              : `Latest wellness diary update: [${latestWellness.mood}] ${latestWellness.note}.`;
+      } else {
+        const tasksText = referencedTasks.join('; ') || 'All tasks done for today.';
+        reply =
+          language === 'hi'
+            ? `आज के बाकी कार्य और जिम्मेदार देखभालकर्ता: ${tasksText}। आप मुझसे स्वास्थ्य, दवा समय या दिनचर्या के बारे में पूछ सकते हैं।`
+            : language === 'mr'
+              ? `आजची प्रलंबित कामे व जबाबदार सदस्य: ${tasksText}. तुम्ही मला आरोग्य, औषध वेळ किंवा दिनचर्येबद्दल विचारू शकता.`
+              : `Today's open schedule items: ${tasksText}. Ask me about daily routines, hydration, wellness notes, or urgent symptoms anytime.`;
+      }
+
+      const payload: AssistantChatResponse = {
+        reply,
+        triage_level: isUrgent ? 'urgent' : 'routine',
+        suggest_sos: isUrgent,
+        referenced_tasks: referencedTasks,
+        suggested_prompts: [...promptsByLang[language]],
+        disclaimer: disclaimers[language],
+        provider: 'care-engine',
+      };
+      return HttpResponse.json(payload, { status: 200 });
+    },
+  ),
 ];

@@ -297,6 +297,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/households/{household_id}/assistant/chat": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Chat Health Assistant */
+        post: operations["chatHealthAssistant"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -350,6 +367,45 @@ export interface components {
             firestore_synced: boolean;
             /** Created At */
             created_at: string;
+        };
+        /** AssistantChatRequest */
+        AssistantChatRequest: {
+            /** Message */
+            message: string;
+            /**
+             * Language
+             * @default en
+             * @enum {string}
+             */
+            language: "en" | "hi" | "mr";
+            /**
+             * Via Voice
+             * @default false
+             */
+            via_voice: boolean;
+        };
+        /** AssistantChatResponse */
+        AssistantChatResponse: {
+            /** Reply */
+            reply: string;
+            /**
+             * Triage Level
+             * @enum {string}
+             */
+            triage_level: "routine" | "caution" | "urgent";
+            /** Suggest Sos */
+            suggest_sos: boolean;
+            /** Referenced Tasks */
+            referenced_tasks: string[];
+            /** Suggested Prompts */
+            suggested_prompts: string[];
+            /** Disclaimer */
+            disclaimer: string;
+            /**
+             * Provider
+             * @enum {string}
+             */
+            provider: "gemini" | "care-engine";
         };
         /** AuthResponse */
         AuthResponse: {
@@ -2066,6 +2122,80 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SosAlertOut"];
+                };
+            };
+            /** @description Missing or invalid sign-in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Action outside viewer permissions. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Resource unavailable in this household. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description State changed or request already resolved. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    chatHealthAssistant: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-demo-actor"?: string | null;
+            };
+            path: {
+                household_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssistantChatRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantChatResponse"];
                 };
             };
             /** @description Missing or invalid sign-in. */

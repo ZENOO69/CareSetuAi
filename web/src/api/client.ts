@@ -2,6 +2,8 @@ import createClient from 'openapi-fetch';
 import type { paths } from '@/api/schema';
 import type {
   AccountSummaryOut,
+  AssistantChatRequest,
+  AssistantChatResponse,
   AuthResponse,
   Change,
   CreateTaskRequest,
@@ -336,6 +338,19 @@ export function triggerSosAlert(
 ): Promise<SosAlertOut> {
   return withTimeoutSignal((signal) =>
     apiClient.POST('/api/v1/households/{household_id}/sos', {
+      params: { path: { household_id: householdId } },
+      body,
+      signal,
+    }),
+  );
+}
+
+export function chatHealthAssistant(
+  householdId: string,
+  body: AssistantChatRequest,
+): Promise<AssistantChatResponse> {
+  return withTimeoutSignal((signal) =>
+    apiClient.POST('/api/v1/households/{household_id}/assistant/chat', {
       params: { path: { household_id: householdId } },
       body,
       signal,

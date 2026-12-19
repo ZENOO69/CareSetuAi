@@ -7,6 +7,7 @@ import {
   CalendarCheck2,
   Database,
   Home,
+  LayoutDashboard,
   Lock,
   LogIn,
   Menu,
@@ -20,6 +21,7 @@ import { Link, NavLink, useLocation } from 'react-router-dom';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Container } from '@/components/ui/Container';
+import { HealthAssistantWidget } from '@/features/ai/HealthAssistantWidget';
 import { CareSetuLogo } from '@/components/shared/CareSetuLogo';
 import { DemoActorBar } from '@/components/shared/DemoActorBar';
 import { LanguageSwitcher } from '@/components/shared/LanguageSwitcher';
@@ -49,12 +51,14 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
   const isAuthPortalRoute =
     location.pathname === '/' || location.pathname === '/login' || location.pathname === '/register';
   const showSidebar = !isElderRoute && !isAuthPortalRoute;
+  const showMobileBottomNav = showSidebar;
 
   const navGroups: NavGroup[] = [
     {
       heading: 'Care Operations',
       items: [
         { to: '/', label: t.nav.home, icon: Home },
+        { to: '/dashboard', label: t.nav.dashboard, icon: LayoutDashboard },
         { to: '/today', label: t.nav.today, icon: CalendarCheck2 },
         { to: '/schedule', label: t.nav.schedule, icon: Calendar },
         { to: '/handovers', label: t.nav.handovers, icon: ArrowRightLeft },
@@ -109,12 +113,15 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
 
           <div className="flex items-center gap-2">
             {isElderRoute ? (
-              <Button asChild variant="outline" size="elder">
-                <Link to="/today">
-                  <CalendarCheck2 className="h-5 w-5" aria-hidden="true" />
-                  <span>{t.nav.caregiverView}</span>
-                </Link>
-              </Button>
+              <>
+                <Button asChild variant="outline" size="elder">
+                  <Link to="/dashboard">
+                    <LayoutDashboard className="h-5 w-5" aria-hidden="true" />
+                    <span className="hidden sm:inline">{t.nav.caregiverView}</span>
+                  </Link>
+                </Button>
+                <HealthAssistantWidget elderSize />
+              </>
             ) : (
               <>
                 <div className="hidden lg:block">
@@ -124,7 +131,12 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                   <ThemeToggle />
                 </div>
                 {isAuthenticated ? (
-                  <Button variant="outline" size="sm" onClick={() => void logout()}>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="hidden sm:inline-flex"
+                    onClick={() => void logout()}
+                  >
                     <ShieldCheck className="h-4 w-4" aria-hidden="true" />
                     <span>{t.nav.signOut}</span>
                   </Button>
@@ -136,6 +148,8 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                     </Link>
                   </Button>
                 )}
+
+                <HealthAssistantWidget />
 
                 <button
                   type="button"
@@ -232,12 +246,57 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
           </aside>
         )}
 
-        <main id="main-content" className="min-w-0 flex-1 py-6 sm:py-8">
+        <main
+          id="main-content"
+          className={cn('min-w-0 flex-1 py-6 sm:py-8', showMobileBottomNav && 'pb-24 lg:pb-8')}
+        >
           {children}
         </main>
       </div>
 
-      <footer className="border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] py-5 text-sm text-[var(--text-secondary)]">
+      {showMobileBottomNav && (
+        <nav
+          aria-label="Phone quick navigation"
+          className="fixed inset-x-0 bottom-0 z-30 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)]/95 px-2 py-1.5 backdrop-blur lg:hidden"
+        >
+          <ul className="grid grid-cols-5 gap-1">
+            {[
+              { to: '/dashboard', label: t.nav.dashboard, icon: LayoutDashboard },
+              { to: '/today', label: t.nav.today, icon: CalendarCheck2 },
+              { to: '/my-day', label: t.nav.myDay, icon: UserRoundCheck },
+              { to: '/handovers', label: t.nav.handovers, icon: ArrowRightLeft },
+              { to: '/family', label: t.nav.family, icon: Users },
+            ].map((item) => {
+              const Icon = item.icon;
+              return (
+                <li key={item.to}>
+                  <NavLink
+                    to={item.to}
+                    className={({ isActive }) =>
+                      cn(
+                        'flex min-h-[48px] flex-col items-center justify-center gap-0.5 rounded-[var(--radius-md)] px-1 text-[11px] font-semibold',
+                        isActive
+                          ? 'bg-[var(--brand-primary-soft)] text-[var(--brand-primary)]'
+                          : 'text-[var(--text-secondary)]',
+                      )
+                    }
+                  >
+                    <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    <span className="truncate max-w-full">{item.label}</span>
+                  </NavLink>
+                </li>
+              );
+            })}
+          </ul>
+        </nav>
+      )}
+
+      <footer
+        className={cn(
+          'border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] py-5 text-sm text-[var(--text-secondary)]',
+          showMobileBottomNav && 'pb-24 lg:pb-5',
+        )}
+      >
         <Container size="wide" className="flex flex-wrap items-center justify-between gap-2">
           <p>{t.common.footerLeft}</p>
           <p>{t.common.footerRight}</p>

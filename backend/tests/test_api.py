@@ -287,3 +287,43 @@ def test_profile_intake_and_firebase_status():
     listed = client.get("/api/v1/profiles", headers={"X-Demo-Actor": "mem-1"})
     assert listed.status_code == 200
     assert any(p["email"] == "deshmukh@clinic.org" for p in listed.json())
+
+
+def test_health_assistant_chat_grounding_and_triage():
+    routine = client.post(
+        "/api/v1/households/home-1/assistant/chat",
+        headers={"X-Demo-Actor": "mem-1"},
+        json={
+            "message": "What medicines or tasks are open today?",
+            "language": "en",
+            "via_voice": False,
+        },
+    )
+    assert routine.status_code == 200
+    routine_data = routine.json()
+    assert routine_data["triage_level"] == "routine"
+    assert routine_data["suggest_sos"] is False
+    assert len(routine_data["referenced_tasks"]) > 0
+    assert "not a medical diagnosis" in routine_data["disclaimer"].lower()
+
+    urgent_hi = client.post(
+        "/api/v1/households/home-1/assistant/chat",
+        headers={"X-Demo-Actor": "mem-3"},
+        json={
+            "message": "मुझे सीने में दर्द और सांस लेने में दिक्कत है",
+            "language": "hi",
+            "via_voice": True,
+        },
+    )
+    assert urgent_hi.status_code == 200
+    urgent_data = urgent_hi.json()
+    assert urgent_data["triage_level"] == "urgent"
+    assert urgent_data["suggest_sos"] is True
+    assert "SOS" in urgent_data["reply"]
+
+    unknown = client.post(
+        "/api/v1/households/other-home/assistant/chat",
+        headers={"X-Demo-Actor": "mem-1"},
+        json={"message": "Hello", "language": "en"},
+    )
+    assert unknown.status_code == 404

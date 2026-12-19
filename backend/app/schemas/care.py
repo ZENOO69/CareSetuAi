@@ -246,3 +246,21 @@ class FirestoreSyncOut(BaseModel):
     synced: bool
     documents_written: int
     detail: str
+
+
+class AssistantChatRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    message: str = Field(min_length=1, max_length=1000)
+    language: Literal["en", "hi", "mr"] = "en"
+    via_voice: bool = False
+
+
+class AssistantChatResponse(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    reply: str
+    triage_level: Literal["routine", "caution", "urgent"]
+    suggest_sos: bool
+    referenced_tasks: list[str]
+    suggested_prompts: list[str]
+    disclaimer: str
+    provider: Literal["gemini", "care-engine"]

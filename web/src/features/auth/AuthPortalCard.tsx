@@ -1,8 +1,16 @@
 import * as React from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { AlertCircle, CheckCircle2, LogIn, UserPlus } from 'lucide-react';
+import {
+  AlertCircle,
+  ArrowLeft,
+  ArrowRight,
+  CheckCircle2,
+  LayoutDashboard,
+  LogIn,
+  UserPlus,
+} from 'lucide-react';
 import { useForm } from 'react-hook-form';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { z } from 'zod';
 import { Button } from '@/components/ui/Button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/Card';
@@ -35,12 +43,27 @@ const registerSchema = z
 type LoginValues = z.infer<typeof loginSchema>;
 type RegisterValues = z.infer<typeof registerSchema>;
 
-export function AuthPortalCard({ initialTab = 'login' }: { initialTab?: 'login' | 'register' }) {
+export function AuthPortalCard({
+  initialTab = 'login',
+  onPageRouteSync = false,
+}: {
+  initialTab?: 'login' | 'register';
+  onPageRouteSync?: boolean;
+}) {
   const [tab, setTab] = React.useState<'login' | 'register'>(initialTab);
+  const [loginDest, setLoginDest] = React.useState<'dashboard' | 'my-day'>('dashboard');
   const [authError, setAuthError] = React.useState<string | null>(null);
   const { signIn, register: registerUser, account, logout } = useAuth();
   const addToast = useUIStore((s) => s.addToast);
   const navigate = useNavigate();
+
+  const switchPage = (nextTab: 'login' | 'register') => {
+    setTab(nextTab);
+    setAuthError(null);
+    if (onPageRouteSync) {
+      navigate(nextTab === 'login' ? '/login' : '/register');
+    }
+  };
 
   const loginForm = useForm<LoginValues>({
     resolver: zodResolver(loginSchema),
@@ -64,7 +87,9 @@ export function AuthPortalCard({ initialTab = 'login' }: { initialTab?: 'login' 
         description: `${signedIn.organization_name} · ${signedIn.role}`,
         variant: 'success',
       });
-      navigate(signedIn.role === 'older_adult' ? '/my-day' : '/today');
+      const target =
+        signedIn.role === 'older_adult' || loginDest === 'my-day' ? '/my-day' : '/dashboard';
+      navigate(target);
     } catch (err) {
       setAuthError(err instanceof Error ? err.message : 'Sign in failed.');
     }
@@ -87,7 +112,7 @@ export function AuthPortalCard({ initialTab = 'login' }: { initialTab?: 'login' 
         description: `Stored with ${created.hash_algorithm}.`,
         variant: 'success',
       });
-      navigate(created.role === 'older_adult' ? '/my-day' : '/today');
+      navigate(created.role === 'older_adult' ? '/my-day' : '/dashboard');
     } catch (err) {
       setAuthError(err instanceof Error ? err.message : 'Registration failed.');
     }
@@ -105,10 +130,7 @@ export function AuthPortalCard({ initialTab = 'login' }: { initialTab?: 'login' 
             type="button"
             role="tab"
             aria-selected={tab === 'login'}
-            onClick={() => {
-              setTab('login');
-              setAuthError(null);
-            }}
+            onClick={() => switchPage('login')}
             className={`min-h-[44px] rounded-[var(--radius-sm)] px-3 text-sm font-semibold transition-colors cursor-pointer ${
               tab === 'login'
                 ? 'bg-[var(--brand-primary)] text-[var(--text-inverse)] shadow-xs'
@@ -121,10 +143,7 @@ export function AuthPortalCard({ initialTab = 'login' }: { initialTab?: 'login' 
             type="button"
             role="tab"
             aria-selected={tab === 'register'}
-            onClick={() => {
-              setTab('register');
-              setAuthError(null);
-            }}
+            onClick={() => switchPage('register')}
             className={`min-h-[44px] rounded-[var(--radius-sm)] px-3 text-sm font-semibold transition-colors cursor-pointer ${
               tab === 'register'
                 ? 'bg-[var(--brand-primary)] text-[var(--text-inverse)] shadow-xs'
@@ -135,15 +154,22 @@ export function AuthPortalCard({ initialTab = 'login' }: { initialTab?: 'login' 
           </button>
         </div>
 
-        <div>
-          <CardTitle className="text-xl">
-            {tab === 'login' ? 'Sign in to CareSetu' : 'Create organization or family account'}
-          </CardTitle>
-          <CardDescription>
-            {tab === 'login'
-              ? 'Access your household or care coordination workspace.'
-              : 'Credentials are salted and hashed (PBKDF2-SHA256) in the database.'}
-          </CardDescription>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <CardTitle className="text-xl">
+              {tab === 'login'
+                ? 'Sign in to CareSetu AI'
+                : 'Create organization or family account'}
+            </CardTitle>
+            <CardDescription>
+              {tab === 'login'
+                ? 'Sign in to open your responsive care dashboard on desktop or phone.'
+                : 'Credentials are salted and hashed (PBKDF2-SHA256) in the database.'}
+            </CardDescription>
+          </div>
+          <span className="rounded-full bg-[var(--bg-surface-muted)] px-3 py-1 text-xs font-bold text-[var(--text-secondary)]">
+            Page {tab === 'login' ? '1' : '2'} of 2
+          </span>
         </div>
       </CardHeader>
 
@@ -210,15 +236,28 @@ export function AuthPortalCard({ initialTab = 'login' }: { initialTab?: 'login' 
               )}
             </div>
 
+            <div className="space-y-1.5">
+              <Label htmlFor="auth-login-dest">Open after sign in</Label>
+              <select
+                id="auth-login-dest"
+                value={loginDest}
+                onChange={(e) => setLoginDest(e.target.value as 'dashboard' | 'my-day')}
+                className="flex h-11 w-full rounded-[var(--radius-md)] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 text-sm"
+              >
+                <option value="dashboard">CareSetu AI Dashboard (Caregiver &amp; Family)</option>
+                <option value="my-day">My Day View (Older Adult)</option>
+              </select>
+            </div>
+
             <Button
               type="submit"
               size="lg"
-              className="w-full"
+              className="min-h-[48px] w-full"
               isLoading={loginForm.formState.isSubmitting}
               loadingLabel="Signing in..."
             >
               <LogIn className="h-4 w-4" aria-hidden="true" />
-              <span>Sign In</span>
+              <span>Sign In &amp; Open Dashboard</span>
             </Button>
           </form>
         ) : (
@@ -349,7 +388,7 @@ export function AuthPortalCard({ initialTab = 'login' }: { initialTab?: 'login' 
             <Button
               type="submit"
               size="lg"
-              className="w-full"
+              className="min-h-[48px] w-full"
               isLoading={registerForm.formState.isSubmitting}
               loadingLabel="Creating account..."
             >
@@ -358,6 +397,42 @@ export function AuthPortalCard({ initialTab = 'login' }: { initialTab?: 'login' 
             </Button>
           </form>
         )}
+
+        <nav
+          aria-label="Login paging controls"
+          className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)] pt-3"
+        >
+          {tab === 'login' ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="min-h-[44px]"
+              onClick={() => switchPage('register')}
+            >
+              <span>Next: Create Account</span>
+              <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </Button>
+          ) : (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="min-h-[44px]"
+              onClick={() => switchPage('login')}
+            >
+              <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+              <span>Back: Sign In</span>
+            </Button>
+          )}
+
+          <Button asChild variant="ghost" size="sm" className="min-h-[44px]">
+            <Link to="/dashboard">
+              <LayoutDashboard className="h-4 w-4" aria-hidden="true" />
+              <span>Open Dashboard</span>
+            </Link>
+          </Button>
+        </nav>
       </CardContent>
     </Card>
   );

@@ -18,6 +18,7 @@ export interface Translations {
   skipToContent: string;
   nav: {
     home: string;
+    dashboard: string;
     myDay: string;
     today: string;
     schedule: string;
@@ -150,15 +151,33 @@ export interface Translations {
     goHome: string;
     openToday: string;
   };
+  assistant: {
+    triggerLabel: string;
+    title: string;
+    subtitle: string;
+    voiceLabel: string;
+    listeningLabel: string;
+    stopVoiceLabel: string;
+    autoSendVoice: string;
+    unsupportedVoice: string;
+    placeholder: string;
+    sendLabel: string;
+    sendingLabel: string;
+    closeLabel: string;
+    welcomeReply: string;
+    urgentActionLabel: string;
+    disclaimer: string;
+  };
 }
 
 export const TRANSLATIONS: Record<AppLanguage, Translations> = {
   en: {
-    brandName: 'CareSetu',
+    brandName: 'CareSetu AI',
     brandTagline: 'Home Elder Care',
     skipToContent: 'Skip to main content',
     nav: {
       home: 'Home',
+      dashboard: 'Dashboard',
       myDay: 'My Day',
       today: 'Today',
       schedule: 'Schedule',
@@ -292,20 +311,40 @@ export const TRANSLATIONS: Record<AppLanguage, Translations> = {
         'Care notes are encrypted on the server and cleared from memory on sign-out.',
     },
     common: {
-      footerLeft: 'CareSetu · Simple, privacy-conscious home elder care',
+      footerLeft: 'CareSetu AI · Simple, privacy-conscious home elder care',
       footerRight: 'Accessible in English, हिन्दी, and मराठी',
       notFoundTitle: '404 — Page not found',
-      notFoundDesc: 'The CareSetu page you requested does not exist or has moved.',
+      notFoundDesc: 'The CareSetu AI page you requested does not exist or has moved.',
       goHome: 'Go to Home',
-      openToday: 'Open Today',
+      openToday: 'Open Dashboard',
+    },
+    assistant: {
+      triggerLabel: 'Health AI',
+      title: 'CareSetu AI Health Assistant',
+      subtitle: 'Routine guidance, wellness notes, and voice help',
+      voiceLabel: 'Voice input',
+      listeningLabel: 'Listening...',
+      stopVoiceLabel: 'Stop listening',
+      autoSendVoice: 'Auto-send speech',
+      unsupportedVoice: 'Voice speech-to-text is not supported in this browser. You can type or tap a quick prompt.',
+      placeholder: 'Ask about medicines, hydration, wellness notes, or symptoms...',
+      sendLabel: 'Send',
+      sendingLabel: 'Thinking...',
+      closeLabel: 'Close assistant',
+      welcomeReply:
+        'Hello! I am the CareSetu AI Health Assistant. Ask about today’s medicines, routines, wellness notes, or tap the top-right microphone to speak.',
+      urgentActionLabel: 'Trigger One-Tap SOS Now',
+      disclaimer:
+        'General wellness & care coordination guidance — not a medical diagnosis. In an emergency, use SOS or call 108/112.',
     },
   },
   hi: {
-    brandName: 'केयरसेतु',
+    brandName: 'केयरसेतु AI',
     brandTagline: 'घरेलू वरिष्ठ देखभाल',
     skipToContent: 'मुख्य सामग्री पर जाएँ',
     nav: {
       home: 'होम',
+      dashboard: 'डैशबोर्ड',
       myDay: 'मेरा दिन',
       today: 'आज',
       schedule: 'समय-सारणी',
@@ -434,20 +473,40 @@ export const TRANSLATIONS: Record<AppLanguage, Translations> = {
       privacyDesc: 'सभी स्वास्थ्य नोट्स सर्वर पर एन्क्रिप्ट किए जाते हैं।',
     },
     common: {
-      footerLeft: 'केयरसेतु · सरल और सुरक्षित घरेलू वरिष्ठ देखभाल',
+      footerLeft: 'केयरसेतु AI · सरल और सुरक्षित घरेलू वरिष्ठ देखभाल',
       footerRight: 'English, हिन्दी और मराठी में उपलब्ध',
       notFoundTitle: '404 — पृष्ठ नहीं मिला',
       notFoundDesc: 'आप जो पृष्ठ खोज रहे हैं वह उपलब्ध नहीं है।',
       goHome: 'होम पर जाएँ',
-      openToday: 'आज खोलें',
+      openToday: 'डैशबोर्ड खोलें',
+    },
+    assistant: {
+      triggerLabel: 'स्वास्थ्य AI',
+      title: 'केयरसेतु AI स्वास्थ्य सहायक',
+      subtitle: 'दैनिक देखभाल सलाह व आवाज़ (Speech-to-Text) सहायता',
+      voiceLabel: 'आवाज़ से लिखें',
+      listeningLabel: 'सुन रहा है...',
+      stopVoiceLabel: 'बोलना रोकें',
+      autoSendVoice: 'बोलने पर स्वतः भेजें',
+      unsupportedVoice: 'इस ब्राउज़र में स्पीच-टू-टेक्स्ट समर्थित नहीं है। कृपया टाइप करें या सुझाव चुनें।',
+      placeholder: 'दवाइयों, पानी पीने, स्वास्थ्य डायरी या लक्षणों के बारे में पूछें...',
+      sendLabel: 'भेजें',
+      sendingLabel: 'उत्तर तैयार हो रहा है...',
+      closeLabel: 'सहायक बंद करें',
+      welcomeReply:
+        'नमस्ते! मैं केयरसेतु AI स्वास्थ्य सहायक हूँ। आज की दवाइयों, दिनचर्या या स्वास्थ्य नोट्स के बारे में पूछें, या ऊपर दाईं ओर माइक दबाकर बोलें।',
+      urgentActionLabel: 'तुरंत One-Tap SOS भेजें',
+      disclaimer:
+        'यह केवल सामान्य देखभाल मार्गदर्शन है — चिकित्सकीय निदान नहीं। आपात स्थिति में SOS या 108/112 उपयोग करें।',
     },
   },
   mr: {
-    brandName: 'केअरसेतू',
+    brandName: 'केअरसेतू AI',
     brandTagline: 'घरगुती ज्येष्ठ काळजी',
     skipToContent: 'मुख्य मजकुरावर जा',
     nav: {
       home: 'मुख्यपृष्ठ',
+      dashboard: 'डॅशबोर्ड',
       myDay: 'माझा दिवस',
       today: 'आज',
       schedule: 'वेळापत्रक',
@@ -576,12 +635,31 @@ export const TRANSLATIONS: Record<AppLanguage, Translations> = {
       privacyDesc: 'सर्व आरोग्य नोंदी सर्व्हरवर एनक्रिप्टेड ठेवल्या जातात.',
     },
     common: {
-      footerLeft: 'केअरसेतू · सोपी, गोपनीय घरगुती ज्येष्ठ काळजी',
+      footerLeft: 'केअरसेतू AI · सोपी, गोपनीय घरगुती ज्येष्ठ काळजी',
       footerRight: 'English, हिन्दी आणि मराठी भाषेत उपलब्ध',
       notFoundTitle: '404 — पृष्ठ सापडले नाही',
       notFoundDesc: 'तुम्ही शोधत असलेले पृष्ठ उपलब्ध नाही.',
       goHome: 'मुख्यपृष्ठावर जा',
-      openToday: 'आज उघडा',
+      openToday: 'डॅशबोर्ड उघडा',
+    },
+    assistant: {
+      triggerLabel: 'आरोग्य AI',
+      title: 'केअरसेतू AI आरोग्य सहाय्यक',
+      subtitle: 'दैनंदिन काळजी माहिती व आवाज (Speech-to-Text) मदत',
+      voiceLabel: 'आवाजाने बोला',
+      listeningLabel: 'ऐकत आहे...',
+      stopVoiceLabel: 'बोलणे थांबवा',
+      autoSendVoice: 'बोलल्यावर लगेच पाठवा',
+      unsupportedVoice: 'या ब्राउझरमध्ये स्पीच-टू-टेक्स्ट उपलब्ध नाही. कृपया टाइप करा किंवा सूचना निवडा.',
+      placeholder: 'औषधे, पाणी, आरोग्य डायरी किंवा लक्षणांबद्दल विचारा...',
+      sendLabel: 'पाठवा',
+      sendingLabel: 'उत्तर तयार होत आहे...',
+      closeLabel: 'सहाय्यक बंद करा',
+      welcomeReply:
+        'नमस्कार! मी केअरसेतू AI आरोग्य सहाय्यक आहे. आजची औषधे, दिनचर्या किंवा आरोग्य नोंदींबद्दल विचारा, किंवा वर उजव्या कोपऱ्यातील माइक दाबून बोला.',
+      urgentActionLabel: 'तातडीचा One-Tap SOS पाठवा',
+      disclaimer:
+        'ही केवळ सामान्य काळजी माहिती आहे — वैद्यकीय निदान नाही. आणीबाणीत SOS किंवा 108/112 वापरा.',
     },
   },
 };

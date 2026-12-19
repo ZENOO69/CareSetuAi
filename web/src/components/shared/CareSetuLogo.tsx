@@ -15,7 +15,7 @@ export function CareSetuLogo({ size = 'sm', className }: CareSetuLogoProps) {
   return (
     <img
       src="/caresetu-logo.jpg"
-      alt="CareSetu logo"
+      alt="CareSetu AI logo"
       className={cn(
         'shrink-0 border border-[var(--border-subtle)] bg-[#061214] object-cover shadow-xs',
         SIZE_CLASSES[size],

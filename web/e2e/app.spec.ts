@@ -3,6 +3,7 @@ import { expect, test } from '@playwright/test';
 
 const ROUTES_TO_AUDIT = [
   '/',
+  '/dashboard',
   '/today',
   '/schedule',
   '/handovers',
@@ -12,6 +13,7 @@ const ROUTES_TO_AUDIT = [
   '/history',
   '/database',
   '/login',
+  '/register',
   '/showcase',
 ];
 
@@ -40,7 +42,7 @@ test.describe('CareSetu AI E2E, Responsive & Accessibility Checks', () => {
   }
 
   test('passes axe WCAG 2.2 AA scans on core routes', async ({ page }) => {
-    for (const route of ['/', '/today', '/schedule', '/handovers', '/wellness', '/my-day', '/family', '/history', '/database', '/login']) {
+    for (const route of ['/', '/dashboard', '/today', '/schedule', '/handovers', '/wellness', '/my-day', '/family', '/history', '/database', '/login', '/register']) {
       await page.goto(route);
       await page.waitForSelector('h1');
 
@@ -113,5 +115,41 @@ test.describe('CareSetu AI E2E, Responsive & Accessibility Checks', () => {
 
     await page.getByRole('button', { name: 'मराठी' }).click();
     await expect(page.getByRole('heading', { name: /नमस्कार, मीराबाई/i })).toBeVisible();
+  });
+
+  test('navigates login paging to dashboard and opens top-right Health AI chatbot with voice module on mobile', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/login');
+    await expect(page.getByText(/Page 1 of 2/i)).toBeVisible();
+
+    await page.getByRole('button', { name: /Next: Create Account/i }).click();
+    await expect(page.getByText(/Page 2 of 2/i)).toBeVisible();
+
+    await page.getByRole('link', { name: /Open Dashboard/i }).first().click();
+    await expect(page.getByRole('heading', { name: /Dashboard/i })).toBeVisible();
+
+    // Open top-right Health Assistant chatbot and inspect top-right box + voice module
+    const trigger = page.getByRole('button', { name: /CareSetu AI Health Assistant/i });
+    const triggerBox = await trigger.boundingBox();
+    expect(triggerBox?.x ?? 0).toBeGreaterThan(200);
+    await trigger.click();
+
+    const dialog = page.getByRole('dialog', { name: /CareSetu AI Health Assistant/i });
+    await expect(dialog).toBeVisible();
+
+    const voiceBtn = dialog.getByRole('button', { name: /Voice input/i });
+    await expect(voiceBtn).toBeVisible();
+
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
+    );
+    expect(overflow).toBe(false);
+
+    const results = await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])
+      .analyze();
+    expect(results.violations).toEqual([]);
   });
 });
