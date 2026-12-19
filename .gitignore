@@ -1,0 +1,28 @@
+# Environment & secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*serviceAccount*.json
+*firebase-adminsdk*.json
+
+# Dependencies & build artifacts
+node_modules/
+dist/
+dist-ssr/
+build/
+coverage/
+playwright-report/
+test-results/
+
+# Logs & OS
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/*
+!.vscode/extensions.json
+.idea/
