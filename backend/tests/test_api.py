@@ -1,3 +1,8 @@
+import os
+from pathlib import Path
+
+os.environ["DATABASE_URL"] = "sqlite:///./test_suite.db"
+
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import select
@@ -15,6 +20,13 @@ def clean_db():
     with SessionLocal() as db:
         seed_demo_household(db)
     yield
+
+
+@pytest.fixture(scope="session", autouse=True)
+def remove_test_db():
+    yield
+    engine.dispose()
+    Path("test_suite.db").unlink(missing_ok=True)
 
 
 client = TestClient(app)
