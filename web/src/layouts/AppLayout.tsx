@@ -6,7 +6,6 @@ import {
   Calendar,
   CalendarCheck2,
   Database,
-  HeartHandshake,
   Home,
   Lock,
   LogIn,
@@ -21,6 +20,7 @@ import { Link, NavLink, useLocation } from 'react-router-dom';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Container } from '@/components/ui/Container';
+import { CareSetuLogo } from '@/components/shared/CareSetuLogo';
 import { DemoActorBar } from '@/components/shared/DemoActorBar';
 import { LanguageSwitcher } from '@/components/shared/LanguageSwitcher';
 import { ThemeToggle } from '@/components/shared/ThemeToggle';
@@ -94,9 +94,9 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
           <div className="flex items-center gap-3">
             <Link
               to="/"
-              className="flex shrink-0 items-center gap-2 text-lg font-bold tracking-tight text-[var(--brand-primary)]"
+              className="flex shrink-0 items-center gap-2.5 text-lg font-bold tracking-tight text-[var(--brand-primary)]"
             >
-              <HeartHandshake className="h-6 w-6 shrink-0" aria-hidden="true" />
+              <CareSetuLogo size="sm" />
               <span>{t.brandName}</span>
             </Link>
             {account && (

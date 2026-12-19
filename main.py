@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 import shutil
 import signal
+import socket
 import subprocess
 import sys
 import time
@@ -35,6 +36,12 @@ def resolve_python() -> str:
     return sys.executable
 
 
+def is_port_in_use(host: str, port: int) -> bool:
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+        sock.settimeout(0.4)
+        return sock.connect_ex((host, port)) == 0
+
+
 def load_env_file(env_path: Path) -> dict[str, str]:
     loaded: dict[str, str] = {}
     if not env_path.exists():
@@ -53,26 +60,45 @@ def main() -> int:
     python_bin = resolve_python()
     npm_bin = "npm.cmd" if os.name == "nt" else "npm"
 
-    backend_env = {**os.environ, **load_env_file(BACKEND_DIR / ".env")}
-    backend_proc = subprocess.Popen(
-        [python_bin, "-m", "uvicorn", "app.main:app", "--host", "127.0.0.1", "--port", "8000"],
-        cwd=str(BACKEND_DIR),
-        env=backend_env,
-    )
+    procs: list[subprocess.Popen[bytes]] = []
 
-    web_env = {**os.environ, "VITE_USE_LIVE_API": "true", "VITE_API_BASE_URL": "http://127.0.0.1:8000"}
-    web_proc = subprocess.Popen(
-        [npm_bin, "run", "dev", "--", "--host", "127.0.0.1", "--port", "5173"],
-        cwd=str(WEB_DIR),
-        env=web_env,
-    )
+    if is_port_in_use("127.0.0.1", 8000):
+        print("FastAPI backend already running on http://127.0.0.1:8000")
+    else:
+        backend_env = {**os.environ, **load_env_file(BACKEND_DIR / ".env")}
+        procs.append(
+            subprocess.Popen(
+                [python_bin, "-m", "uvicorn", "app.main:app", "--host", "127.0.0.1", "--port", "8000"],
+                cwd=str(BACKEND_DIR),
+                env=backend_env,
+            )
+        )
 
-    print("CareSetu Website running:")
+    if is_port_in_use("127.0.0.1", 5173):
+        print("Vite frontend already running on http://127.0.0.1:5173")
+    else:
+        web_env = {
+            **os.environ,
+            "VITE_USE_LIVE_API": "true",
+            "VITE_API_BASE_URL": "http://127.0.0.1:8000",
+        }
+        procs.append(
+            subprocess.Popen(
+                [npm_bin, "run", "dev", "--", "--host", "127.0.0.1", "--port", "5173", "--bypass-lock"],
+                cwd=str(WEB_DIR),
+                env=web_env,
+            )
+        )
+
+    print("CareSetu Website ready:")
     print("  Web app : http://127.0.0.1:5173")
     print("  API docs: http://127.0.0.1:8000/docs")
 
+    if not procs:
+        return 0
+
     def shutdown(_signum=None, _frame=None) -> None:
-        for proc in (web_proc, backend_proc):
+        for proc in procs:
             if proc.poll() is None:
                 proc.terminate()
 
@@ -80,11 +106,11 @@ def main() -> int:
     signal.signal(signal.SIGTERM, shutdown)
 
     try:
-        while backend_proc.poll() is None and web_proc.poll() is None:
+        while all(proc.poll() is None for proc in procs):
             time.sleep(0.5)
     finally:
         shutdown()
-        for proc in (web_proc, backend_proc):
+        for proc in procs:
             try:
                 proc.wait(timeout=5)
             except subprocess.TimeoutExpired:

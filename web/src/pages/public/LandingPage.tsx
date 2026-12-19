@@ -2,7 +2,6 @@ import {
   ArrowRight,
   CalendarCheck2,
   Database,
-  HeartHandshake,
   Lock,
   UserRoundCheck,
 } from 'lucide-react';
@@ -11,6 +10,7 @@ import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/Card';
 import { Container } from '@/components/ui/Container';
+import { CareSetuLogo } from '@/components/shared/CareSetuLogo';
 import { LanguageSwitcher } from '@/components/shared/LanguageSwitcher';
 import { AuthPortalCard } from '@/features/auth/AuthPortalCard';
 import { FirebaseStatusWidget } from '@/features/system/FirebaseStatusWidget';
@@ -24,10 +24,12 @@ export function LandingPage() {
       <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-12">
         <div className="space-y-6 lg:col-span-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <Badge variant="primary">
-              <HeartHandshake className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>{t.landing.eyebrow}</span>
-            </Badge>
+            <div className="flex items-center gap-3">
+              <CareSetuLogo size="md" />
+              <Badge variant="primary">
+                <span>{t.landing.eyebrow}</span>
+              </Badge>
+            </div>
             <LanguageSwitcher />
           </div>
 

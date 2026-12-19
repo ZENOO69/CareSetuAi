@@ -6,6 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
 import { Container } from '@/components/ui/Container';
 import { Modal } from '@/components/ui/Modal';
 import { Skeleton } from '@/components/ui/Skeleton';
+import { CareSetuLogo } from '@/components/shared/CareSetuLogo';
 import { LanguageSwitcher } from '@/components/shared/LanguageSwitcher';
 import {
   DEFAULT_HOUSEHOLD_ID,
@@ -76,14 +77,17 @@ export function MyDayView() {
     >
       <div className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <p className="text-base font-bold text-[var(--brand-primary)]">{t.elder.eyebrow}</p>
-            <h1 className="mt-1 text-3xl font-bold tracking-tight text-[var(--text-primary)]">
-              {t.elder.greeting}
-            </h1>
-            <p className="mt-1 text-base text-[var(--text-secondary)]">
-              {data ? formatLocalDate(data.local_date, data.time_zone, locale) : ''}
-            </p>
+          <div className="flex items-center gap-3.5">
+            <CareSetuLogo size="md" />
+            <div>
+              <p className="text-base font-bold text-[var(--brand-primary)]">{t.elder.eyebrow}</p>
+              <h1 className="mt-0.5 text-3xl font-bold tracking-tight text-[var(--text-primary)]">
+                {t.elder.greeting}
+              </h1>
+              <p className="mt-0.5 text-base text-[var(--text-secondary)]">
+                {data ? formatLocalDate(data.local_date, data.time_zone, locale) : ''}
+              </p>
+            </div>
           </div>
 
           <LanguageSwitcher elderSize />
