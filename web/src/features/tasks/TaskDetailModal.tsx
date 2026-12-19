@@ -82,31 +82,13 @@ function TaskDetailBody({
   const isSaving =
     requestHandover.isPending || respondHandover.isPending || completeTask.isPending;
 
-  const handleOfferSubmit = handleSubmit(async (values) => {
+  const runAction = async (action: () => Promise<unknown>, closeOnSuccess = false) => {
     setConflictDetail(null);
     try {
-      await requestHandover.mutateAsync({
-        taskId: task.id,
-        body: {
-          recipient_id: values.recipient_id,
-          expected_version: task.version,
-        },
-      });
-    } catch (err) {
-      if (err instanceof ApiError) {
-        setConflictDetail(err.detail);
+      await action();
+      if (closeOnSuccess) {
+        onClose();
       }
-    }
-  });
-
-  const handleComplete = async () => {
-    setConflictDetail(null);
-    try {
-      await completeTask.mutateAsync({
-        taskId: task.id,
-        body: { expected_version: task.version },
-      });
-      onClose();
     } catch (err) {
       if (err instanceof ApiError) {
         setConflictDetail(err.detail);
@@ -114,24 +96,34 @@ function TaskDetailBody({
     }
   };
 
-  const handleRespond = async (decision: 'accept' | 'decline') => {
-    if (!task.pending_handover) {
-      return;
-    }
-    setConflictDetail(null);
-    try {
-      await respondHandover.mutateAsync({
-        handoverId: task.pending_handover.id,
-        body: {
-          decision,
-          expected_version: task.version,
-        },
-      });
-    } catch (err) {
-      if (err instanceof ApiError) {
-        setConflictDetail(err.detail);
-      }
-    }
+  const handleOfferSubmit = handleSubmit((values) =>
+    runAction(() =>
+      requestHandover.mutateAsync({
+        taskId: task.id,
+        body: { recipient_id: values.recipient_id, expected_version: task.version },
+      }),
+    ),
+  );
+
+  const handleComplete = () =>
+    runAction(
+      () =>
+        completeTask.mutateAsync({
+          taskId: task.id,
+          body: { expected_version: task.version },
+        }),
+      true,
+    );
+
+  const handleRespond = (decision: 'accept' | 'decline') => {
+    if (!task.pending_handover) return;
+    const handoverId = task.pending_handover.id;
+    return runAction(() =>
+      respondHandover.mutateAsync({
+        handoverId,
+        body: { decision, expected_version: task.version },
+      }),
+    );
   };
 
   return (

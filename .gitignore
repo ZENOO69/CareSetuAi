@@ -22,6 +22,15 @@ npm-debug.log*
 .DS_Store
 Thumbs.db
 
+# Python & Backend
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+*.db
+*.sqlite3
+
 # IDE
 .vscode/*
 !.vscode/extensions.json

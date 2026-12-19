@@ -29,8 +29,8 @@ export function AdherenceChart() {
         </CardDescription>
       </CardHeader>
       <CardContent>
-        <div className="h-64 w-full" aria-label="Weekly care coordination chart">
-          <ResponsiveContainer width="100%" height="100%">
+        <div role="img" className="h-64 w-full" aria-label="Weekly care coordination chart">
+          <ResponsiveContainer width="100%" height="100%" minWidth={0}>
             <BarChart data={SAMPLE_WEEKLY_DATA} margin={{ top: 8, right: 12, left: -16, bottom: 0 }}>
               <CartesianGrid strokeDasharray="3 3" stroke="var(--border-subtle)" />
               <XAxis dataKey="day" stroke="var(--text-secondary)" fontSize={12} />
