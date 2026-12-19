@@ -25,6 +25,8 @@ from app.schemas.care import (
     CreateTaskRequest,
     DayPlan,
     Handover,
+    HouseholdSetupOut,
+    HouseholdSetupRequest,
     InviteCaregiverRequest,
     Member,
     MemberDetail,
@@ -124,9 +126,25 @@ def get_day_plan(db: Session, household: Household, actor: HouseholdMember) -> D
         .where(TaskRecord.household_id == household.id)
         .order_by(TaskRecord.due_at.asc())
     ).all()
-    local_date = tasks[0].due_at[:10] if tasks else datetime.now(ZoneInfo(household.time_zone)).date().isoformat()
+    elder_member = db.scalar(
+        select(HouseholdMember)
+        .where(
+            HouseholdMember.household_id == household.id,
+            HouseholdMember.role == "older_adult",
+            HouseholdMember.active.is_(True),
+        )
+        .order_by(HouseholdMember.created_at.desc())
+        .limit(1)
+    )
+    local_date = (
+        tasks[0].due_at[:10]
+        if tasks
+        else datetime.now(ZoneInfo(household.time_zone)).date().isoformat()
+    )
     return DayPlan(
         household_id=household.id,
+        household_name=household.name,
+        elder_name=elder_member.name if elder_member else "Family Elder",
         local_date=local_date,
         time_zone=household.time_zone,
         viewer=Member(id=actor.id, name=actor.name),
@@ -578,3 +596,114 @@ def get_record_book(db: Session, household_id: str) -> RecordBookResponse:
             )
         )
     return RecordBookResponse(household_id=household_id, chain_valid=chain_valid, entries=items)
+
+
+def update_household_setup(
+    db: Session,
+    household: Household,
+    actor: HouseholdMember,
+    body: HouseholdSetupRequest,
+) -> HouseholdSetupOut:
+    ts = now_in_zone(household.time_zone)
+    household.name = body.household_name.strip()
+
+    elder = db.scalar(
+        select(HouseholdMember)
+        .where(
+            HouseholdMember.household_id == household.id,
+            HouseholdMember.role == "older_adult",
+            HouseholdMember.active.is_(True),
+        )
+        .order_by(HouseholdMember.created_at.desc())
+        .limit(1)
+    )
+    if elder:
+        elder.name = body.elder_name.strip()
+        if body.elder_phone is not None:
+            elder.phone_e164 = body.elder_phone.strip() or None
+    else:
+        elder = HouseholdMember(
+            id=f"mem-{uuid4().hex[:8]}",
+            household_id=household.id,
+            firebase_uid=None,
+            name=body.elder_name.strip(),
+            role="older_adult",
+            phone_e164=body.elder_phone.strip() if body.elder_phone else None,
+            active=True,
+            created_at=ts,
+        )
+        db.add(elder)
+        db.flush()
+
+    caregivers = db.scalars(
+        select(HouseholdMember)
+        .where(
+            HouseholdMember.household_id == household.id,
+            HouseholdMember.role == "caregiver",
+            HouseholdMember.active.is_(True),
+        )
+        .order_by(HouseholdMember.created_at.asc())
+    ).all()
+
+    primary_caregiver = caregivers[0] if len(caregivers) > 0 else None
+    secondary_caregiver = caregivers[1] if len(caregivers) > 1 else None
+
+    if body.primary_caregiver_name and primary_caregiver:
+        primary_caregiver.name = body.primary_caregiver_name.strip()
+    if body.secondary_caregiver_name and secondary_caregiver:
+        secondary_caregiver.name = body.secondary_caregiver_name.strip()
+
+    cleared_tasks = 0
+    if body.clear_sample_tasks:
+        sample_tasks = db.scalars(
+            select(TaskRecord).where(
+                TaskRecord.household_id == household.id,
+                TaskRecord.id.in_(("task-1", "task-2", "task-3")),
+            )
+        ).all()
+        for stask in sample_tasks:
+            for ho in db.scalars(
+                select(HandoverRecord).where(HandoverRecord.task_id == stask.id)
+            ).all():
+                db.delete(ho)
+            db.delete(stask)
+            cleared_tasks += 1
+
+    append_record_book_entry(
+        db,
+        household.id,
+        "household.setup_updated",
+        actor,
+        {
+            "summary": f"Updated household '{household.name}' for {elder.name}",
+            "elder_name": elder.name,
+        },
+        ts,
+    )
+    db.commit()
+
+    synced = sync_doc_to_firestore(
+        f"households/{household.id}",
+        {
+            "id": household.id,
+            "name": household.name,
+            "elder_name": elder.name,
+            "time_zone": household.time_zone,
+        },
+    )
+    for m in [elder, primary_caregiver, secondary_caregiver]:
+        if m:
+            sync_doc_to_firestore(
+                f"households/{household.id}/members/{m.id}",
+                {"id": m.id, "name": m.name, "role": m.role, "phone_e164": m.phone_e164, "active": m.active},
+            )
+
+    return HouseholdSetupOut(
+        household_id=household.id,
+        household_name=household.name,
+        elder_name=elder.name,
+        primary_caregiver_name=primary_caregiver.name if primary_caregiver else actor.name,
+        secondary_caregiver_name=secondary_caregiver.name if secondary_caregiver else "",
+        cleared_tasks=cleared_tasks,
+        firestore_synced=synced,
+    )

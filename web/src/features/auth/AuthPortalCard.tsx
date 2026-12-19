@@ -32,6 +32,7 @@ const registerSchema = z
     confirmPassword: z.string(),
     role: z.enum(['caregiver', 'coordinator', 'older_adult']),
     organization_name: z.string().min(2, 'Enter your household or company name.'),
+    elder_name: z.string().optional(),
     phone_e164: z.string().optional(),
     preferred_language: z.enum(['en', 'hi', 'mr']),
   })
@@ -112,6 +113,7 @@ export function AuthPortalCard({
         password: values.password,
         role: values.role,
         organization_name: values.organization_name.trim(),
+        elder_name: values.elder_name?.trim() || null,
         phone_e164: values.phone_e164?.trim() || null,
         preferred_language: values.preferred_language,
       });
@@ -357,6 +359,15 @@ export function AuthPortalCard({
                   <option value="mr">मराठी (Marathi)</option>
                 </select>
               </div>
+            </div>
+
+            <div className="space-y-1">
+              <Label htmlFor="auth-reg-elder">Older adult name (optional, e.g. Dadaji)</Label>
+              <Input
+                id="auth-reg-elder"
+                placeholder="Dadaji"
+                {...registerForm.register('elder_name')}
+              />
             </div>
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">

@@ -18,9 +18,11 @@ import { Skeleton } from '@/components/ui/Skeleton';
 import { LastUpdatedBar } from '@/components/shared/LastUpdatedBar';
 import { StatusBadge } from '@/components/shared/StatusBadge';
 import { useAuth } from '@/features/auth/useAuth';
+import { HouseholdSetupCard } from '@/features/family/HouseholdSetupCard';
 import { TaskDetailModal } from '@/features/tasks/TaskDetailModal';
 import {
   DEFAULT_HOUSEHOLD_ID,
+  useMembers,
   useSosAlerts,
   useTaskMutations,
   useTodayPlan,
@@ -36,6 +38,7 @@ export function DashboardPage() {
     useTodayPlan(DEFAULT_HOUSEHOLD_ID);
   const { data: wellnessEntries } = useWellnessEntries(DEFAULT_HOUSEHOLD_ID);
   const { data: sosAlerts } = useSosAlerts(DEFAULT_HOUSEHOLD_ID);
+  const { data: members } = useMembers(DEFAULT_HOUSEHOLD_ID);
   const { triggerSos } = useTaskMutations(DEFAULT_HOUSEHOLD_ID);
   const { account } = useAuth();
   const { t, locale } = useI18n();
@@ -68,7 +71,7 @@ export function DashboardPage() {
       <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[var(--border-subtle)] pb-5">
         <div className="space-y-1">
           <p className="text-xs font-semibold uppercase tracking-widest text-[var(--brand-primary)]">
-            {t.brandName} · {account?.organization_name ?? 'Prajwalit & Roshan Home'}
+            {t.brandName} · {data?.household_name ?? account?.organization_name ?? 'Care Home'}
           </p>
           <h1 className="text-2xl font-semibold tracking-tight text-[var(--text-primary)] sm:text-3xl">
             {t.nav.dashboard}
@@ -77,8 +80,9 @@ export function DashboardPage() {
             {data ? formatLocalDate(data.local_date, data.time_zone, locale) : t.today.fallbackTitle}{' '}
             ·{' '}
             <strong className="font-semibold text-[var(--text-primary)]">
-              {account?.full_name ?? data?.viewer.name ?? 'Prajwalit'}
+              {account?.full_name ?? data?.viewer.name ?? 'Caregiver'}
             </strong>
+            {data?.elder_name ? ` · Caring for ${data.elder_name}` : ''}
           </p>
         </div>
 
@@ -307,6 +311,8 @@ export function DashboardPage() {
             </div>
 
             <div className="space-y-5 lg:col-span-4">
+              <HouseholdSetupCard compact />
+
               <Card>
                 <CardHeader className="pb-2">
                   <CardTitle className="flex items-center gap-2 text-base">
@@ -357,8 +363,12 @@ export function DashboardPage() {
                     </div>
                   ) : (
                     <p className="text-[var(--text-secondary)]">
-                      No SOS alerts triggered today. Emergency dispatch ready for Prajwalit &amp;
-                      Roshan.
+                      No SOS alerts triggered today. Emergency dispatch ready for{' '}
+                      {(members ?? [])
+                        .filter((m) => m.active && m.role === 'caregiver')
+                        .map((m) => m.name)
+                        .join(' & ') || 'active caregivers'}
+                      .
                     </p>
                   )}
                   <div className="flex flex-wrap gap-3 text-xs font-semibold">

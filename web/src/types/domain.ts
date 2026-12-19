@@ -32,6 +32,8 @@ export type FcmTestOut = components['schemas']['FcmTestOut'];
 export type FirestoreSyncOut = components['schemas']['FirestoreSyncOut'];
 export type AssistantChatRequest = components['schemas']['AssistantChatRequest'];
 export type AssistantChatResponse = components['schemas']['AssistantChatResponse'];
+export type HouseholdSetupRequest = components['schemas']['HouseholdSetupRequest'];
+export type HouseholdSetupOut = components['schemas']['HouseholdSetupOut'];
 
 export type HouseholdRole = DayPlan['role'];
 export type TaskKind = Task['kind'];

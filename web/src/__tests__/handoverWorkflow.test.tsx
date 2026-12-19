@@ -279,4 +279,48 @@ describe('CareSetu ElderCare Handover Workflow & Accessibility Views', () => {
     await screen.findByText(/Urgent Care Escalation/i);
     expect(screen.getByRole('button', { name: /Trigger One-Tap SOS Now/i })).toBeInTheDocument();
   });
+
+  it('personalizes household and greets Hello, Dadaji dynamically across views after user input', async () => {
+    const user = userEvent.setup();
+    const dashView = renderAtRoute('/dashboard');
+
+    const elderInput = await screen.findByLabelText(/Elder name \/ greeting/i);
+    const homeInput = screen.getByLabelText(/Household name/i);
+
+    await user.clear(elderInput);
+    await user.type(elderInput, 'Dadaji');
+    await user.clear(homeInput);
+    await user.type(homeInput, 'Dadaji Care Home');
+    await user.click(screen.getByRole('button', { name: /Apply Setup Across App/i }));
+
+    await screen.findByText(/Caring for Dadaji/i);
+    expect(screen.getByText(/Dadaji Care Home/i)).toBeInTheDocument();
+    dashView.unmount();
+
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+    });
+    render(
+      <QueryClientProvider client={queryClient}>
+        <AuthProvider>
+          <MemoryRouter initialEntries={['/my-day']}>
+            <HealthAssistantWidget />
+            <AppRoutes />
+          </MemoryRouter>
+        </AuthProvider>
+      </QueryClientProvider>,
+    );
+
+    await screen.findByRole('heading', { name: /Hello, Dadaji/i });
+
+    await user.click(screen.getByRole('button', { name: 'हिन्दी' }));
+    await screen.findByRole('heading', { name: /नमस्ते, Dadaji/i });
+
+    await user.click(screen.getByRole('button', { name: 'मराठी' }));
+    await screen.findByRole('heading', { name: /नमस्कार, Dadaji/i });
+
+    await user.click(screen.getByRole('button', { name: 'English' }));
+    await user.click(screen.getByRole('button', { name: /CareSetu Health AI/i }));
+    await screen.findByRole('button', { name: /What tasks or medicines are open for Dadaji/i });
+  });
 });

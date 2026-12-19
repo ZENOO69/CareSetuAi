@@ -19,6 +19,7 @@ import {
   syncFirestoreDatabase,
   testFcmDispatch,
   triggerSosAlert,
+  updateHouseholdSetup,
 } from '@/api/client';
 import { useAuth } from '@/features/auth/useAuth';
 import { useUIStore } from '@/stores/uiStore';
@@ -26,6 +27,7 @@ import type {
   Change,
   CreateTaskRequest,
   FcmTestRequest,
+  HouseholdSetupRequest,
   InviteCaregiverRequest,
   Offer,
   ProfileIntakeRequest,
@@ -311,6 +313,20 @@ export function useTaskMutations(householdId: string = DEFAULT_HOUSEHOLD_ID) {
     onError: (err) => handleWriteError(err, 'Firestore sync failed'),
   });
 
+  const updateSetup = useMutation({
+    mutationFn: (body: HouseholdSetupRequest) => updateHouseholdSetup(householdId, body),
+    retry: false,
+    onSuccess: async (res) => {
+      await invalidateHousehold();
+      addToast({
+        title: `Personalized for ${res.elder_name}`,
+        description: `${res.household_name} updated across all care screens.`,
+        variant: 'success',
+      });
+    },
+    onError: (err) => handleWriteError(err, 'Could not save household setup'),
+  });
+
   return {
     createTaskMutation,
     requestHandover,
@@ -323,6 +339,7 @@ export function useTaskMutations(householdId: string = DEFAULT_HOUSEHOLD_ID) {
     saveProfile,
     probeFcm,
     syncFirestore,
+    updateSetup,
     invalidateHousehold,
   };
 }

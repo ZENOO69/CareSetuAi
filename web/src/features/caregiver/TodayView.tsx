@@ -53,6 +53,7 @@ export function TodayView() {
         <div>
           <p className="text-xs font-semibold uppercase tracking-widest text-[var(--brand-primary)]">
             {t.today.eyebrow}
+            {data?.household_name ? ` · ${data.household_name}` : ''}
           </p>
           <h1 className="mt-1 text-2xl font-semibold tracking-tight sm:text-3xl">
             {data ? formatLocalDate(data.local_date, data.time_zone, locale) : t.today.fallbackTitle}
@@ -62,6 +63,7 @@ export function TodayView() {
             <strong className="font-semibold text-[var(--text-primary)]">
               {data ? `${data.viewer.name} (${data.role.replace('_', ' ')})` : 'Caregiver'}
             </strong>
+            {data?.elder_name ? ` · Caring for ${data.elder_name}` : ''}
             {data ? ` · ${data.time_zone}` : ''}
           </p>
         </div>

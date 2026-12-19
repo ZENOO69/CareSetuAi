@@ -13,7 +13,11 @@ import { chatHealthAssistant } from '@/api/client';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
-import { DEFAULT_HOUSEHOLD_ID, useTaskMutations } from '@/features/tasks/useTodayPlan';
+import {
+  DEFAULT_HOUSEHOLD_ID,
+  useTaskMutations,
+  useTodayPlan,
+} from '@/features/tasks/useTodayPlan';
 import { useSpeechToText } from '@/hooks/useSpeechToText';
 import { LANGUAGE_LOCALES } from '@/i18n/translations';
 import { useI18n } from '@/i18n/useI18n';
@@ -48,7 +52,9 @@ const DEFAULT_PROMPTS_BY_LANG = {
 
 export function HealthAssistantWidget({ elderSize = false }: { elderSize?: boolean }) {
   const { t, language } = useI18n();
+  const { data: plan } = useTodayPlan(DEFAULT_HOUSEHOLD_ID);
   const { triggerSos } = useTaskMutations(DEFAULT_HOUSEHOLD_ID);
+  const elderName = plan?.elder_name ?? 'Family Elder';
   const [open, setOpen] = React.useState(false);
   const [draft, setDraft] = React.useState('');
   const [isSending, setIsSending] = React.useState(false);
@@ -175,7 +181,24 @@ export function HealthAssistantWidget({ elderSize = false }: { elderSize?: boole
   };
 
   const quickPrompts =
-    turns[turns.length - 1]?.meta?.suggested_prompts ?? DEFAULT_PROMPTS_BY_LANG[language];
+    turns[turns.length - 1]?.meta?.suggested_prompts ??
+    (language === 'hi'
+      ? [
+          `${elderName} की कौन सी दवाइयाँ या कार्य बाकी हैं?`,
+          `${elderName} की हाल की स्वास्थ्य डायरी कैसी है?`,
+          ...DEFAULT_PROMPTS_BY_LANG.hi.slice(2),
+        ]
+      : language === 'mr'
+        ? [
+            `${elderName} यांची कोणती औषधे किंवा कामे बाकी आहेत?`,
+            `${elderName} यांची अलीकडील आरोग्य डायरी कशी आहे?`,
+            ...DEFAULT_PROMPTS_BY_LANG.mr.slice(2),
+          ]
+        : [
+            `What tasks or medicines are open for ${elderName}?`,
+            `How is ${elderName}'s recent wellness diary?`,
+            ...DEFAULT_PROMPTS_BY_LANG.en.slice(2),
+          ]);
 
   return (
     <div className="relative">

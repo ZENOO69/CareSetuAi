@@ -3,6 +3,8 @@ import type {
   DayPlan,
   DemoActor,
   DemoActorId,
+  HouseholdSetupOut,
+  HouseholdSetupRequest,
   Member,
   MemberDetail,
   ProfileIntakeRequest,
@@ -45,6 +47,7 @@ interface DemoAccountRecord {
 }
 
 interface DemoDbState {
+  householdName: string;
   items: Task[];
   members: MemberDetail[];
   wellness: WellnessEntryOut[];
@@ -69,6 +72,7 @@ function pseudoSha256(seed: string): string {
 function createInitialState(): DemoDbState {
   const genesisHash = pseudoSha256('GENESIS|task.completed|mem-1');
   return {
+    householdName: 'Prajwalit & Roshan Home',
     items: [
       {
         id: 'task-1',
@@ -186,13 +190,20 @@ export function appendDemoRecordBook(event_type: string, actor_name: string, sum
 }
 
 export function getDemoDayPlan(actorId: DemoActorId): DayPlan {
-  const actor = DEMO_ACTORS[actorId];
+  const liveMember = db.members.find((m) => m.id === actorId);
+  const fallbackActor = DEMO_ACTORS[actorId];
+  const elder = db.members.find((m) => m.role === 'older_adult' && m.active);
   return {
     household_id: DEMO_HOUSEHOLD_ID,
+    household_name: db.householdName,
+    elder_name: elder?.name ?? 'Family Elder',
     local_date: DEMO_LOCAL_DATE,
     time_zone: DEMO_TIME_ZONE,
-    viewer: { id: actor.id, name: actor.name },
-    role: actor.role,
+    viewer: {
+      id: liveMember?.id ?? fallbackActor.id,
+      name: liveMember?.name ?? fallbackActor.name,
+    },
+    role: liveMember?.role ?? fallbackActor.role,
     items: structuredClone(db.items),
   };
 }
@@ -299,12 +310,24 @@ export function registerDemoAccount(body: RegisterRequest) {
   const exists = db.accounts.find((a) => a.account.email === email);
   if (exists) return null;
 
+  if (body.organization_name?.trim()) {
+    db.householdName = body.organization_name.trim();
+  }
+  const requestedElder =
+    body.role === 'older_adult'
+      ? body.full_name.trim()
+      : body.elder_name?.trim() || null;
+  if (requestedElder) {
+    const elder = db.members.find((m) => m.role === 'older_adult' && m.active);
+    if (elder) elder.name = requestedElder;
+  }
+
   const account: AccountSummaryOut = {
     id: `acc-${db.accounts.length + 1}`,
     email,
     full_name: body.full_name.trim(),
     role: body.role ?? 'caregiver',
-    organization_name: body.organization_name ?? 'Prajwalit & Roshan Home',
+    organization_name: body.organization_name ?? db.householdName,
     household_id: DEMO_HOUSEHOLD_ID,
     member_id: 'mem-1',
     phone_e164: body.phone_e164 ?? null,
@@ -348,12 +371,19 @@ export function getDemoProfiles(): ProfileRecordOut[] {
 }
 
 export function saveDemoProfile(body: ProfileIntakeRequest): ProfileRecordOut {
+  if (body.organization_name?.trim()) {
+    db.householdName = body.organization_name.trim();
+  }
+  if (body.role === 'older_adult') {
+    const elder = db.members.find((m) => m.role === 'older_adult' && m.active);
+    if (elder) elder.name = body.full_name.trim();
+  }
   const record: ProfileRecordOut = {
     id: `prof-${db.profiles.length + 1}`,
     full_name: body.full_name.trim(),
     email: body.email.trim().toLowerCase(),
     role: body.role ?? 'caregiver',
-    organization_name: body.organization_name ?? 'Prajwalit & Roshan Home',
+    organization_name: body.organization_name ?? db.householdName,
     household_id: DEMO_HOUSEHOLD_ID,
     phone_e164: body.phone_e164 ?? null,
     emergency_contact_name: body.emergency_contact_name ?? null,
@@ -398,4 +428,54 @@ export function simulateExternalVersionBump(taskId: string): Task | null {
     at: '2027-01-10T15:10:00+05:30',
     version: bumped.version,
   });
+}
+
+export function updateDemoHouseholdSetup(body: HouseholdSetupRequest): HouseholdSetupOut {
+  db.householdName = body.household_name.trim();
+  const elder = db.members.find((m) => m.role === 'older_adult' && m.active);
+  if (elder) {
+    elder.name = body.elder_name.trim();
+    if (body.elder_phone !== undefined) {
+      elder.phone_e164 = body.elder_phone?.trim() || null;
+    }
+  }
+
+  const caregivers = db.members.filter((m) => m.role === 'caregiver' && m.active);
+  const primary = caregivers[0];
+  const secondary = caregivers[1];
+  if (body.primary_caregiver_name?.trim() && primary) {
+    primary.name = body.primary_caregiver_name.trim();
+  }
+  if (body.secondary_caregiver_name?.trim() && secondary) {
+    secondary.name = body.secondary_caregiver_name.trim();
+  }
+
+  db.items = db.items.map((t) => {
+    const updatedOwner = db.members.find((m) => m.id === t.owner.id);
+    return updatedOwner ? { ...t, owner: { id: updatedOwner.id, name: updatedOwner.name } } : t;
+  });
+
+  let clearedTasks = 0;
+  if (body.clear_sample_tasks) {
+    const before = db.items.length;
+    db.items = db.items.filter((t) => !['task-1', 'task-2', 'task-3'].includes(t.id));
+    clearedTasks = before - db.items.length;
+  }
+
+  appendDemoRecordBook(
+    'household.setup_updated',
+    primary?.name ?? 'Caregiver',
+    `Updated household '${db.householdName}' for ${elder?.name ?? body.elder_name}`,
+    '2027-01-10T15:40:00+05:30',
+  );
+
+  return {
+    household_id: DEMO_HOUSEHOLD_ID,
+    household_name: db.householdName,
+    elder_name: elder?.name ?? body.elder_name.trim(),
+    primary_caregiver_name: primary?.name ?? 'Prajwalit',
+    secondary_caregiver_name: secondary?.name ?? '',
+    cleared_tasks: clearedTasks,
+    firestore_synced: false,
+  };
 }

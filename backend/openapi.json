@@ -681,6 +681,127 @@
         }
       }
     },
+    "/api/v1/households/{household_id}/setup": {
+      "put": {
+        "summary": "Update Household Setup",
+        "operationId": "updateHouseholdSetup",
+        "parameters": [
+          {
+            "name": "household_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Household Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "x-demo-actor",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Demo-Actor"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HouseholdSetupRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HouseholdSetupOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid sign-in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Action outside viewer permissions.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource unavailable in this household.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "State changed or request already resolved.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/households/{household_id}/tasks": {
       "post": {
         "summary": "Create Task",
@@ -2537,6 +2658,14 @@
             "type": "string",
             "title": "Household Id"
           },
+          "household_name": {
+            "type": "string",
+            "title": "Household Name"
+          },
+          "elder_name": {
+            "type": "string",
+            "title": "Elder Name"
+          },
           "local_date": {
             "type": "string",
             "title": "Local Date"
@@ -2568,6 +2697,8 @@
         "type": "object",
         "required": [
           "household_id",
+          "household_name",
+          "elder_name",
           "local_date",
           "time_zone",
           "viewer",
@@ -2730,6 +2861,116 @@
           "requested_at"
         ],
         "title": "Handover"
+      },
+      "HouseholdSetupOut": {
+        "properties": {
+          "household_id": {
+            "type": "string",
+            "title": "Household Id"
+          },
+          "household_name": {
+            "type": "string",
+            "title": "Household Name"
+          },
+          "elder_name": {
+            "type": "string",
+            "title": "Elder Name"
+          },
+          "primary_caregiver_name": {
+            "type": "string",
+            "title": "Primary Caregiver Name"
+          },
+          "secondary_caregiver_name": {
+            "type": "string",
+            "title": "Secondary Caregiver Name"
+          },
+          "cleared_tasks": {
+            "type": "integer",
+            "title": "Cleared Tasks"
+          },
+          "firestore_synced": {
+            "type": "boolean",
+            "title": "Firestore Synced"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "household_id",
+          "household_name",
+          "elder_name",
+          "primary_caregiver_name",
+          "secondary_caregiver_name",
+          "cleared_tasks",
+          "firestore_synced"
+        ],
+        "title": "HouseholdSetupOut"
+      },
+      "HouseholdSetupRequest": {
+        "properties": {
+          "household_name": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 2,
+            "title": "Household Name"
+          },
+          "elder_name": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 2,
+            "title": "Elder Name"
+          },
+          "primary_caregiver_name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100,
+                "minLength": 2
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Primary Caregiver Name"
+          },
+          "secondary_caregiver_name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100,
+                "minLength": 2
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Secondary Caregiver Name"
+          },
+          "elder_phone": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 32
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Elder Phone"
+          },
+          "clear_sample_tasks": {
+            "type": "boolean",
+            "title": "Clear Sample Tasks",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "household_name",
+          "elder_name"
+        ],
+        "title": "HouseholdSetupRequest"
       },
       "InviteCaregiverRequest": {
         "properties": {
@@ -3228,6 +3469,18 @@
             "minLength": 2,
             "title": "Organization Name",
             "default": "Prajwalit & Roshan Home"
+          },
+          "elder_name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Elder Name"
           },
           "phone_e164": {
             "anyOf": [

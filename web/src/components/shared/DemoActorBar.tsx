@@ -1,6 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { RotateCcw, Zap } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+import { DEFAULT_HOUSEHOLD_ID, useMembers } from '@/features/tasks/useTodayPlan';
 import { DEMO_ACTORS, resetDemoDb, simulateExternalVersionBump } from '@/mocks/state';
 import { useUIStore } from '@/stores/uiStore';
 import type { DemoActorId } from '@/types/domain';
@@ -11,6 +12,7 @@ const ACTOR_IDS: DemoActorId[] = ['mem-1', 'mem-2', 'mem-3'];
 export function DemoActorBar() {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
+  const { data: members } = useMembers(DEFAULT_HOUSEHOLD_ID);
   const demoActorId = useUIStore((s) => s.demoActorId);
   const setDemoActorId = useUIStore((s) => s.setDemoActorId);
   const addToast = useUIStore((s) => s.addToast);
@@ -19,15 +21,21 @@ export function DemoActorBar() {
     return null;
   }
 
+  const resolveMember = (id: DemoActorId) => {
+    const live = members?.find((m) => m.id === id);
+    return live ?? DEMO_ACTORS[id];
+  };
+
   const handleSwitchActor = async (actorId: DemoActorId) => {
     setDemoActorId(actorId);
     await queryClient.invalidateQueries();
     if (actorId === 'mem-3') {
       navigate('/my-day');
     }
+    const actor = resolveMember(actorId);
     addToast({
-      title: `Viewing as ${DEMO_ACTORS[actorId].name}`,
-      description: `Role: ${DEMO_ACTORS[actorId].role.replace('_', ' ')}`,
+      title: `Viewing as ${actor.name}`,
+      description: `Role: ${actor.role.replace('_', ' ')}`,
       variant: 'info',
     });
   };
@@ -38,7 +46,7 @@ export function DemoActorBar() {
     await queryClient.invalidateQueries();
     addToast({
       title: 'Demo schedule reset',
-      description: 'Restored initial fixtures (Prajwalit, Roshan, Family Elder · 10 Jan 2027).',
+      description: 'Restored default workspace state.',
       variant: 'info',
     });
   };
@@ -54,7 +62,7 @@ export function DemoActorBar() {
     } else {
       addToast({
         title: 'Cannot simulate conflict',
-        description: 'Reset demo first so "Pick up groceries" is open.',
+        description: 'Open or create "Pick up groceries" first.',
         variant: 'info',
       });
     }
@@ -74,7 +82,7 @@ export function DemoActorBar() {
           </span>
           <div className="flex flex-wrap items-center gap-1" role="group" aria-label="Demo actor switcher">
             {ACTOR_IDS.map((id) => {
-              const actor = DEMO_ACTORS[id];
+              const actor = resolveMember(id);
               const isSelected = demoActorId === id;
               return (
                 <button

@@ -12,6 +12,8 @@ import type {
   FcmTestRequest,
   FirebaseStatusOut,
   FirestoreSyncOut,
+  HouseholdSetupOut,
+  HouseholdSetupRequest,
   InviteCaregiverRequest,
   LoginRequest,
   MemberDetail,
@@ -351,6 +353,19 @@ export function chatHealthAssistant(
 ): Promise<AssistantChatResponse> {
   return withTimeoutSignal((signal) =>
     apiClient.POST('/api/v1/households/{household_id}/assistant/chat', {
+      params: { path: { household_id: householdId } },
+      body,
+      signal,
+    }),
+  );
+}
+
+export function updateHouseholdSetup(
+  householdId: string,
+  body: HouseholdSetupRequest,
+): Promise<HouseholdSetupOut> {
+  return withTimeoutSignal((signal) =>
+    apiClient.PUT('/api/v1/households/{household_id}/setup', {
       params: { path: { household_id: householdId } },
       body,
       signal,

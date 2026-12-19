@@ -327,3 +327,38 @@ def test_health_assistant_chat_grounding_and_triage():
         json={"message": "Hello", "language": "en"},
     )
     assert unknown.status_code == 404
+
+
+def test_dynamic_household_setup_updates_elder_name_and_assistant():
+    setup_res = client.put(
+        "/api/v1/households/home-1/setup",
+        headers={"X-Demo-Actor": "mem-1"},
+        json={
+            "household_name": "Dadaji Care Villa",
+            "elder_name": "Dadaji",
+            "primary_caregiver_name": "Prajwalit",
+            "secondary_caregiver_name": "Roshan",
+            "elder_phone": "+919877776666",
+            "clear_sample_tasks": False,
+        },
+    )
+    assert setup_res.status_code == 200
+    payload = setup_res.json()
+    assert payload["household_name"] == "Dadaji Care Villa"
+    assert payload["elder_name"] == "Dadaji"
+
+    today_res = client.get("/api/v1/households/home-1/today", headers={"X-Demo-Actor": "mem-3"})
+    assert today_res.status_code == 200
+    today = today_res.json()
+    assert today["household_name"] == "Dadaji Care Villa"
+    assert today["elder_name"] == "Dadaji"
+    assert today["viewer"]["name"] == "Dadaji"
+
+    chat_res = client.post(
+        "/api/v1/households/home-1/assistant/chat",
+        headers={"X-Demo-Actor": "mem-1"},
+        json={"message": "Summary please", "language": "en"},
+    )
+    assert chat_res.status_code == 200
+    assert "Dadaji" in chat_res.json()["reply"]
+    assert any("Dadaji" in p for p in chat_res.json()["suggested_prompts"])

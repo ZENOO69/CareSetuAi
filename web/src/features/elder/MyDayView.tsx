@@ -54,11 +54,21 @@ export function MyDayView() {
   const { data, isLoading, isError, error, isFetching, refetch } =
     useTodayPlan(DEFAULT_HOUSEHOLD_ID);
   const { triggerSos } = useTaskMutations(DEFAULT_HOUSEHOLD_ID);
-  const { t, locale } = useI18n();
+  const { t, locale, language } = useI18n();
   const demoClockIso = useUIStore((s) => s.demoClockIso);
   const elderLargeText = useUIStore((s) => s.elderLargeText);
   const setElderLargeText = useUIStore((s) => s.setElderLargeText);
   const [sosModalOpen, setSosModalOpen] = React.useState(false);
+
+  const elderName = data?.elder_name ?? 'Family Elder';
+  const dynamicGreeting =
+    language === 'en'
+      ? `Hello, ${elderName}`
+      : elderName === 'Family Elder'
+        ? t.elder.greeting
+        : language === 'hi'
+          ? `नमस्ते, ${elderName}`
+          : `नमस्कार, ${elderName}`;
 
   const sortedTasks = data ? sortTasksForToday(data.items, demoClockIso) : [];
   const openTasks = sortedTasks.filter((task) => task.status === 'open');
@@ -80,9 +90,12 @@ export function MyDayView() {
           <div className="flex items-center gap-3.5">
             <CareSetuLogo size="md" />
             <div>
-              <p className="text-base font-bold text-[var(--brand-primary)]">{t.elder.eyebrow}</p>
+              <p className="text-base font-bold text-[var(--brand-primary)]">
+                {t.elder.eyebrow}
+                {data?.household_name ? ` · ${data.household_name}` : ''}
+              </p>
               <h1 className="mt-0.5 text-3xl font-bold tracking-tight text-[var(--text-primary)]">
-                {t.elder.greeting}
+                {dynamicGreeting}
               </h1>
               <p className="mt-0.5 text-base text-[var(--text-secondary)]">
                 {data ? formatLocalDate(data.local_date, data.time_zone, locale) : ''}

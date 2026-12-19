@@ -1,3 +1,4 @@
+import * as React from 'react';
 import {
   Bar,
   BarChart,
@@ -8,32 +9,51 @@ import {
   YAxis,
 } from 'recharts';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/Card';
-
-const SAMPLE_WEEKLY_DATA = [
-  { day: 'Mon', completed: 5, handedOver: 1 },
-  { day: 'Tue', completed: 6, handedOver: 0 },
-  { day: 'Wed', completed: 4, handedOver: 2 },
-  { day: 'Thu', completed: 6, handedOver: 1 },
-  { day: 'Fri', completed: 5, handedOver: 1 },
-  { day: 'Sat', completed: 7, handedOver: 0 },
-  { day: 'Sun', completed: 3, handedOver: 1 },
-];
+import {
+  DEFAULT_HOUSEHOLD_ID,
+  useSosAlerts,
+  useTodayPlan,
+  useWellnessEntries,
+} from '@/features/tasks/useTodayPlan';
 
 export function AdherenceChart() {
+  const { data: plan } = useTodayPlan(DEFAULT_HOUSEHOLD_ID);
+  const { data: wellness } = useWellnessEntries(DEFAULT_HOUSEHOLD_ID);
+  const { data: sos } = useSosAlerts(DEFAULT_HOUSEHOLD_ID);
+
+  const chartData = React.useMemo(() => {
+    const items = plan?.items ?? [];
+    const byKind = (kind: 'routine' | 'household' | 'appointment') => {
+      const subset = items.filter((item) => item.kind === kind);
+      return {
+        completed: subset.filter((item) => item.status === 'done').length,
+        open: subset.filter((item) => item.status === 'open').length,
+      };
+    };
+
+    return [
+      { category: 'Routine', ...byKind('routine') },
+      { category: 'Household', ...byKind('household') },
+      { category: 'Clinic', ...byKind('appointment') },
+      { category: 'Wellness', completed: wellness?.length ?? 0, open: 0 },
+      { category: 'SOS', completed: 0, open: sos?.length ?? 0 },
+    ];
+  }, [plan, wellness, sos]);
+
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Weekly Care Coordination Snapshot</CardTitle>
+        <CardTitle>Live Care Coordination Breakdown</CardTitle>
         <CardDescription>
-          Completed daily routines and verified family handovers.
+          Live counts from {plan?.household_name ?? 'your household'} for {plan?.elder_name ?? 'your elder'}.
         </CardDescription>
       </CardHeader>
       <CardContent>
-        <div role="img" className="h-60 w-full min-w-[240px]" aria-label="Weekly care coordination chart">
+        <div role="img" className="h-60 w-full min-w-[240px]" aria-label="Live care coordination breakdown chart">
           <ResponsiveContainer width="100%" height={240}>
-            <BarChart data={SAMPLE_WEEKLY_DATA} margin={{ top: 8, right: 12, left: -16, bottom: 0 }}>
+            <BarChart data={chartData} margin={{ top: 8, right: 12, left: -16, bottom: 0 }}>
               <CartesianGrid strokeDasharray="3 3" stroke="var(--border-subtle)" />
-              <XAxis dataKey="day" stroke="var(--text-secondary)" fontSize={12} />
+              <XAxis dataKey="category" stroke="var(--text-secondary)" fontSize={12} />
               <YAxis stroke="var(--text-secondary)" fontSize={12} allowDecimals={false} />
               <Tooltip
                 contentStyle={{
@@ -45,13 +65,13 @@ export function AdherenceChart() {
               />
               <Bar
                 dataKey="completed"
-                name="Completed tasks"
+                name="Completed / Logged"
                 fill="var(--brand-primary)"
                 radius={[6, 6, 0, 0]}
               />
               <Bar
-                dataKey="handedOver"
-                name="Handovers"
+                dataKey="open"
+                name="Open / Pending"
                 fill="var(--accent-warm)"
                 radius={[6, 6, 0, 0]}
               />

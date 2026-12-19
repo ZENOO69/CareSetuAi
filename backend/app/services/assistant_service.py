@@ -127,6 +127,8 @@ def _try_gemini_reply(
     message: str,
     language: LanguageCode,
     viewer_name: str,
+    elder_name: str,
+    household_name: str,
     tasks_summary: str,
     wellness_summary: str,
     triage_level: Literal["routine", "caution", "urgent"],
@@ -144,6 +146,8 @@ def _try_gemini_reply(
         "Use the household facts provided below accurately."
     )
     user_context = (
+        f"Household: {household_name}\n"
+        f"Older adult: {elder_name}\n"
         f"Viewer: {viewer_name}\n"
         f"Triage screen: {triage_level}\n"
         f"Today tasks: {tasks_summary}\n"
@@ -178,6 +182,8 @@ def _build_local_reply(
     *,
     message: str,
     language: LanguageCode,
+    elder_name: str,
+    household_name: str,
     triage_level: Literal["routine", "caution", "urgent"],
     open_tasks_lines: list[str],
     wellness_lines: list[str],
@@ -267,21 +273,41 @@ def _build_local_reply(
         )
 
     # General balanced summary grounded in current household state
-    open_summary = "; ".join(open_tasks_lines[:2]) if open_tasks_lines else "all daily tasks completed"
+    open_summary = "; ".join(open_tasks_lines[:2]) if open_tasks_lines else "no open items yet"
     if language == "hi":
         return (
-            f"आज की देखभाल स्थिति: {open_summary}। "
+            f"{elder_name} ({household_name}) की आज की देखभाल स्थिति: {open_summary}। "
             "आप मुझसे आज की दवाइयाँ, स्वास्थ्य डायरी, ब्लड प्रेशर/शुगर देखभाल टिप्स या किसी लक्षण के बारे में पूछ सकते हैं।"
         )
     if language == "mr":
         return (
-            f"आजची काळजी स्थिती: {open_summary}. "
+            f"{elder_name} ({household_name}) यांची आजची काळजी स्थिती: {open_summary}. "
             "तुम्ही मला आजची औषधे, आरोग्य डायरी, बीपी/शुगर काळजी किंवा लक्षणांबद्दल विचारू शकता."
         )
     return (
-        f"CareSetu AI is tracking your household plan ({open_summary}). "
+        f"CareSetu AI is tracking {household_name} for {elder_name} ({open_summary}). "
         "Ask about today's medicines, who is helping next, wellness diary notes, hydration tips, or symptom guidance."
     )
+
+
+def _prompts_for_elder(language: LanguageCode, elder_name: str) -> list[str]:
+    if language == "hi":
+        return [
+            f"{elder_name} की कौन सी दवाइयाँ या कार्य बाकी हैं?",
+            f"{elder_name} की हाल की स्वास्थ्य डायरी कैसी है?",
+            "पानी पीने और सुरक्षित चलने के सुझाव दें",
+        ]
+    if language == "mr":
+        return [
+            f"{elder_name} यांची कोणती औषधे किंवा कामे बाकी आहेत?",
+            f"{elder_name} यांची अलीकडील आरोग्य डायरी कशी आहे?",
+            "पाणी पिणे आणि सुरक्षित चालण्याचे सल्ले द्या",
+        ]
+    return [
+        f"What tasks or medicines are open for {elder_name}?",
+        f"How is {elder_name}'s recent wellness diary?",
+        "Share hydration and fall-safety tips",
+    ]
 
 
 def answer_health_query(
@@ -310,6 +336,8 @@ def answer_health_query(
         message=message,
         language=language,
         viewer_name=actor.name,
+        elder_name=day_plan.elder_name,
+        household_name=day_plan.household_name,
         tasks_summary="; ".join(referenced_tasks) or "All tasks done",
         wellness_summary="; ".join(wellness_lines) or "No wellness notes logged yet",
         triage_level=triage_level,
@@ -322,6 +350,8 @@ def answer_health_query(
         reply = _build_local_reply(
             message=message,
             language=language,
+            elder_name=day_plan.elder_name,
+            household_name=day_plan.household_name,
             triage_level=triage_level,
             open_tasks_lines=referenced_tasks,
             wellness_lines=wellness_lines,
@@ -333,7 +363,7 @@ def answer_health_query(
         triage_level=triage_level,
         suggest_sos=suggest_sos,
         referenced_tasks=referenced_tasks,
-        suggested_prompts=DEFAULT_PROMPTS[language],
+        suggested_prompts=_prompts_for_elder(language, day_plan.elder_name),
         disclaimer=DISCLAIMERS[language],
         provider=provider,
     )

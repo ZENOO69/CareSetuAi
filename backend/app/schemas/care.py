@@ -36,11 +36,34 @@ class Task(BaseModel):
 class DayPlan(BaseModel):
     model_config = ConfigDict(extra="forbid")
     household_id: str
+    household_name: str
+    elder_name: str
     local_date: str
     time_zone: str
     viewer: Member
     role: Literal["caregiver", "older_adult"]
     items: list[Task]
+
+
+class HouseholdSetupRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    household_name: str = Field(min_length=2, max_length=120)
+    elder_name: str = Field(min_length=2, max_length=100)
+    primary_caregiver_name: str | None = Field(default=None, min_length=2, max_length=100)
+    secondary_caregiver_name: str | None = Field(default=None, min_length=2, max_length=100)
+    elder_phone: str | None = Field(default=None, max_length=32)
+    clear_sample_tasks: bool = False
+
+
+class HouseholdSetupOut(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    household_id: str
+    household_name: str
+    elder_name: str
+    primary_caregiver_name: str
+    secondary_caregiver_name: str
+    cleared_tasks: int
+    firestore_synced: bool
 
 
 class Offer(BaseModel):
@@ -142,6 +165,7 @@ class RegisterRequest(BaseModel):
     password: str = Field(min_length=8, max_length=128)
     role: Literal["caregiver", "older_adult", "coordinator"] = "caregiver"
     organization_name: str = Field(default="Prajwalit & Roshan Home", min_length=2, max_length=120)
+    elder_name: str | None = Field(default=None, max_length=100)
     phone_e164: str | None = Field(default=None, max_length=32)
     preferred_language: Literal["en", "hi", "mr"] = "en"
     fcm_device_token: str | None = Field(default=None, max_length=512)

@@ -10,6 +10,7 @@ import { Container } from '@/components/ui/Container';
 import { Input } from '@/components/ui/Input';
 import { Label } from '@/components/ui/Label';
 import { AdherenceChart } from '@/features/analytics/AdherenceChart';
+import { HouseholdSetupCard } from '@/features/family/HouseholdSetupCard';
 import { SosPanel } from '@/features/safety/SosPanel';
 import {
   DEFAULT_HOUSEHOLD_ID,
@@ -70,6 +71,8 @@ export function FamilyHubPage() {
           </Button>
         </div>
       </div>
+
+      <HouseholdSetupCard />
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <Card>

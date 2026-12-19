@@ -6,6 +6,7 @@ import type {
   CreateTaskRequest,
   DemoActorId,
   FcmTestRequest,
+  HouseholdSetupRequest,
   InviteCaregiverRequest,
   LoginRequest,
   Offer,
@@ -37,6 +38,7 @@ import {
   registerDemoAccount,
   revokeDemoMember,
   saveDemoProfile,
+  updateDemoHouseholdSetup,
   updateDemoTask,
 } from './state';
 
@@ -451,6 +453,9 @@ export const handlers = [
       const body = (await request.json()) as AssistantChatRequest;
       const language = body.language ?? 'en';
       const lowered = body.message.toLowerCase();
+      const dayPlan = getDemoDayPlan(actorId ?? 'mem-1');
+      const elderName = dayPlan.elder_name;
+      const householdName = dayPlan.household_name;
       const openTasks = getDemoTasks().filter((task) => task.status === 'open');
       const referencedTasks = openTasks
         .slice(0, 3)
@@ -470,18 +475,18 @@ export const handlers = [
 
       const promptsByLang = {
         en: [
-          'What tasks or medicines are open today?',
-          'How is the recent wellness diary?',
+          `What tasks or medicines are open for ${elderName}?`,
+          `How is ${elderName}'s recent wellness diary?`,
           'Share hydration and fall-safety tips',
         ],
         hi: [
-          'आज कौन सी दवाइयाँ या कार्य बाकी हैं?',
-          'हाल की स्वास्थ्य डायरी कैसी है?',
+          `${elderName} की कौन सी दवाइयाँ या कार्य बाकी हैं?`,
+          `${elderName} की हाल की स्वास्थ्य डायरी कैसी है?`,
           'पानी पीने और सुरक्षित चलने के सुझाव दें',
         ],
         mr: [
-          'आज कोणती औषधे किंवा कामे बाकी आहेत?',
-          'अलीकडील आरोग्य डायरी कशी आहे?',
+          `${elderName} यांची कोणती औषधे किंवा कामे बाकी आहेत?`,
+          `${elderName} यांची अलीकडील आरोग्य डायरी कशी आहे?`,
           'पाणी पिणे आणि सुरक्षित चालण्याचे सल्ले द्या',
         ],
       } as const;
@@ -497,18 +502,18 @@ export const handlers = [
       } else if (/wellness|diary|mood|स्वास्थ्य|आरोग्य/.test(lowered) && latestWellness) {
         reply =
           language === 'hi'
-            ? `नवीनतम स्वास्थ्य डायरी प्रविष्टि: [${latestWellness.mood}] ${latestWellness.note}।`
+            ? `${elderName} की नवीनतम स्वास्थ्य डायरी प्रविष्टि: [${latestWellness.mood}] ${latestWellness.note}।`
             : language === 'mr'
-              ? `ताज्या आरोग्य डायरीची नोंद: [${latestWellness.mood}] ${latestWellness.note}.`
-              : `Latest wellness diary update: [${latestWellness.mood}] ${latestWellness.note}.`;
+              ? `${elderName} यांची ताजी आरोग्य डायरी नोंद: [${latestWellness.mood}] ${latestWellness.note}.`
+              : `Latest wellness diary update for ${elderName}: [${latestWellness.mood}] ${latestWellness.note}.`;
       } else {
-        const tasksText = referencedTasks.join('; ') || 'All tasks done for today.';
+        const tasksText = referencedTasks.join('; ') || 'No open items remaining today.';
         reply =
           language === 'hi'
-            ? `आज के बाकी कार्य और जिम्मेदार देखभालकर्ता: ${tasksText}। आप मुझसे स्वास्थ्य, दवा समय या दिनचर्या के बारे में पूछ सकते हैं।`
+            ? `${elderName} (${householdName}) के आज के बाकी कार्य: ${tasksText}।`
             : language === 'mr'
-              ? `आजची प्रलंबित कामे व जबाबदार सदस्य: ${tasksText}. तुम्ही मला आरोग्य, औषध वेळ किंवा दिनचर्येबद्दल विचारू शकता.`
-              : `Today's open schedule items: ${tasksText}. Ask me about daily routines, hydration, wellness notes, or urgent symptoms anytime.`;
+              ? `${elderName} (${householdName}) यांची आजची प्रलंबित कामे: ${tasksText}.`
+              : `Care plan for ${elderName} (${householdName}): ${tasksText}. Ask me about daily routines, hydration, wellness notes, or urgent symptoms anytime.`;
       }
 
       const payload: AssistantChatResponse = {
@@ -523,4 +528,15 @@ export const handlers = [
       return HttpResponse.json(payload, { status: 200 });
     },
   ),
+
+  http.put('http://*/api/v1/households/:householdId/setup', async ({ params, request }) => {
+    await applyDelay();
+    const actorId = resolveActorId(request);
+    if (!actorId) return problem(401, 'Missing or invalid sign-in.');
+    if (params.householdId !== DEMO_HOUSEHOLD_ID) {
+      return problem(404, 'Resource unavailable in this household.');
+    }
+    const body = (await request.json()) as HouseholdSetupRequest;
+    return HttpResponse.json(updateDemoHouseholdSetup(body), { status: 200 });
+  }),
 ];

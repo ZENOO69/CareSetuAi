@@ -152,4 +152,21 @@ test.describe('CareSetu AI E2E, Responsive & Accessibility Checks', () => {
       .analyze();
     expect(results.violations).toEqual([]);
   });
+
+  test('converts household data dynamically when user enters Dadaji and reflects it on My Day', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/dashboard');
+
+    const elderField = page.getByLabel(/Elder name \/ greeting/i);
+    await elderField.fill('Dadaji');
+    await page.getByLabel(/Household name/i).fill('Dadaji Care Villa');
+    await page.getByRole('button', { name: /Apply Setup Across App/i }).click();
+
+    await expect(page.getByText(/Caring for Dadaji/i)).toBeVisible();
+    await page.getByRole('link', { name: /My Day/i }).first().click();
+
+    await expect(page.getByRole('heading', { name: /Hello, Dadaji/i })).toBeVisible();
+  });
 });

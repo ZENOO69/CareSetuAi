@@ -62,7 +62,26 @@ def register_account(db: Session, body: RegisterRequest) -> AuthResponse:
         raise HTTPException(status_code=409, detail="An account with this email already exists.")
 
     household = _ensure_default_household(db, body.organization_name.strip())
+    household.name = body.organization_name.strip()
     ts = now_in_zone(household.time_zone)
+
+    requested_elder = (
+        body.full_name.strip()
+        if body.role == "older_adult"
+        else (body.elder_name.strip() if body.elder_name and body.elder_name.strip() else None)
+    )
+    if requested_elder:
+        existing_elder = db.scalar(
+            select(HouseholdMember)
+            .where(
+                HouseholdMember.household_id == household.id,
+                HouseholdMember.role == "older_adult",
+                HouseholdMember.active.is_(True),
+            )
+            .limit(1)
+        )
+        if existing_elder:
+            existing_elder.name = requested_elder
 
     member_role = "older_adult" if body.role == "older_adult" else "caregiver"
     member = HouseholdMember(
@@ -171,8 +190,22 @@ def save_profile_intake(
     body: ProfileIntakeRequest,
 ) -> ProfileRecordOut:
     household = _ensure_default_household(db, body.organization_name.strip())
+    household.name = body.organization_name.strip()
     ts = now_in_zone(household.time_zone)
     normalized_email = body.email.strip().lower()
+
+    if body.role == "older_adult":
+        existing_elder = db.scalar(
+            select(HouseholdMember)
+            .where(
+                HouseholdMember.household_id == household.id,
+                HouseholdMember.role == "older_adult",
+                HouseholdMember.active.is_(True),
+            )
+            .limit(1)
+        )
+        if existing_elder:
+            existing_elder.name = body.full_name.strip()
 
     account = db.scalar(select(UserAccount).where(UserAccount.email == normalized_email))
     if not account and body.password:

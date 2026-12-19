@@ -141,6 +141,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/households/{household_id}/setup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Update Household Setup */
+        put: operations["updateHouseholdSetup"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/households/{household_id}/tasks": {
         parameters: {
             query?: never;
@@ -441,6 +458,10 @@ export interface components {
         DayPlan: {
             /** Household Id */
             household_id: string;
+            /** Household Name */
+            household_name: string;
+            /** Elder Name */
+            elder_name: string;
             /** Local Date */
             local_date: string;
             /** Time Zone */
@@ -504,6 +525,41 @@ export interface components {
             recipient: components["schemas"]["Member"];
             /** Requested At */
             requested_at: string;
+        };
+        /** HouseholdSetupOut */
+        HouseholdSetupOut: {
+            /** Household Id */
+            household_id: string;
+            /** Household Name */
+            household_name: string;
+            /** Elder Name */
+            elder_name: string;
+            /** Primary Caregiver Name */
+            primary_caregiver_name: string;
+            /** Secondary Caregiver Name */
+            secondary_caregiver_name: string;
+            /** Cleared Tasks */
+            cleared_tasks: number;
+            /** Firestore Synced */
+            firestore_synced: boolean;
+        };
+        /** HouseholdSetupRequest */
+        HouseholdSetupRequest: {
+            /** Household Name */
+            household_name: string;
+            /** Elder Name */
+            elder_name: string;
+            /** Primary Caregiver Name */
+            primary_caregiver_name?: string | null;
+            /** Secondary Caregiver Name */
+            secondary_caregiver_name?: string | null;
+            /** Elder Phone */
+            elder_phone?: string | null;
+            /**
+             * Clear Sample Tasks
+             * @default false
+             */
+            clear_sample_tasks: boolean;
         };
         /** InviteCaregiverRequest */
         InviteCaregiverRequest: {
@@ -671,6 +727,8 @@ export interface components {
              * @default Prajwalit & Roshan Home
              */
             organization_name: string;
+            /** Elder Name */
+            elder_name?: string | null;
             /** Phone E164 */
             phone_e164?: string | null;
             /**
@@ -1250,6 +1308,80 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DayPlan"];
+                };
+            };
+            /** @description Missing or invalid sign-in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Action outside viewer permissions. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Resource unavailable in this household. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description State changed or request already resolved. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    updateHouseholdSetup: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-demo-actor"?: string | null;
+            };
+            path: {
+                household_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HouseholdSetupRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HouseholdSetupOut"];
                 };
             };
             /** @description Missing or invalid sign-in. */

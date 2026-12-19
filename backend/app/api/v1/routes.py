@@ -15,6 +15,8 @@ from app.schemas.care import (
     FcmTestRequest,
     FirebaseStatusOut,
     FirestoreSyncOut,
+    HouseholdSetupOut,
+    HouseholdSetupRequest,
     InviteCaregiverRequest,
     LoginRequest,
     MemberDetail,
@@ -175,6 +177,22 @@ def get_today(
 ) -> DayPlan:
     household = _require_household(db, household_id)
     return care_service.get_day_plan(db, household, actor)
+
+
+@router.put(
+    "/households/{household_id}/setup",
+    response_model=HouseholdSetupOut,
+    operation_id="updateHouseholdSetup",
+    responses=PROBLEM_RESPONSES,
+)
+def update_household_setup(
+    household_id: str,
+    body: HouseholdSetupRequest,
+    actor: HouseholdMember = Depends(require_caregiver),
+    db: Session = Depends(get_db),
+) -> HouseholdSetupOut:
+    household = _require_household(db, household_id)
+    return care_service.update_household_setup(db, household, actor, body)
 
 
 @router.post(
