@@ -999,3 +999,73 @@ def test_restore_active_escalations_recovery_skips_expired_and_restarts_pending(
     assert 18.0 <= rem <= 22.0
 
 
+def test_twilio_sms_and_escalation_dispatch(monkeypatch):
+    import asyncio
+    from types import SimpleNamespace
+    from app.services import emergency_service
+    from app.core.config import get_settings
+
+    posted_sync: list[tuple[str, dict]] = []
+    posted_async: list[tuple[str, dict]] = []
+
+    class FakeSyncClient:
+        def __init__(self, **_kwargs):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            return False
+
+        def post(self, url, data=None):
+            posted_sync.append((url, dict(data or {})))
+            status = 201 if "+919800000001" in str((data or {}).get("To")) else 400
+            return SimpleNamespace(status_code=status)
+
+    class FakeAsyncClient:
+        def __init__(self, **_kwargs):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *_args):
+            return False
+
+        async def post(self, url, data=None):
+            posted_async.append((url, dict(data or {})))
+            return SimpleNamespace(status_code=201)
+
+    monkeypatch.setenv("TWILIO_ACCOUNT_SID", "AC00000000000000000000000000000001")
+    monkeypatch.setenv("TWILIO_AUTH_TOKEN", "test_auth_token_value")
+    monkeypatch.setenv("TWILIO_FROM_NUMBER", "+15005550006")
+    monkeypatch.setattr(emergency_service.httpx, "Client", FakeSyncClient)
+    monkeypatch.setattr(emergency_service.httpx, "AsyncClient", FakeAsyncClient)
+    get_settings.cache_clear()
+    try:
+        status_partial = emergency_service._send_single_initial_twilio_sms(
+            ["+919800000001", "+919800000002"],
+            "EMERGENCY SOS - ELDER CARE AI",
+        )
+        assert status_partial == "partial:1/2"
+        assert len(posted_sync) == 2
+        assert posted_sync[0][1]["From"] == "+15005550006"
+
+        logs, stage3_status = asyncio.run(
+            emergency_service._send_twilio_alerts(
+                ["+919800000001"],
+                "Dadaji",
+                "Fall detected",
+                "https://www.google.com/maps/search/?api=1&query=19.076090,72.877426",
+            )
+        )
+        assert stage3_status == "sent"
+        assert len(posted_async) == 2
+        assert any("Confirmed fallback SMS" in line for line in logs)
+        assert any("Confirmed emergency call" in line for line in logs)
+    finally:
+        get_settings.cache_clear()
+
+
+

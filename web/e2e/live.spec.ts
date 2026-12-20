@@ -3,6 +3,7 @@ import path from 'node:path';
 import { expect, test } from '@playwright/test';
 
 const LIVE_API_URL = (process.env.LIVE_API_URL ?? '').trim().replace(/\/+$/, '');
+const ALLOW_LOCAL_LIVE = process.env.ALLOW_LOCAL_LIVE === 'true';
 const ARTIFACTS_DIR = path.resolve(import.meta.dirname, '../../verification_artifacts');
 
 function ensureArtifactsDir() {
@@ -12,7 +13,9 @@ function ensureArtifactsDir() {
 test.describe('Elder Care AI — Live Render API & Production E2E Verification', () => {
   test.beforeAll(() => {
     ensureArtifactsDir();
-    expect(LIVE_API_URL, 'LIVE_API_URL must be provided for live tests').toMatch(/^https:\/\//);
+    expect(LIVE_API_URL, 'LIVE_API_URL must be provided for live tests').toMatch(
+      ALLOW_LOCAL_LIVE ? /^https?:\/\// : /^https:\/\//,
+    );
   });
 
   test('verifies live Render health, CORS headers, and multilingual NVIDIA NIM chat', async ({
@@ -34,7 +37,7 @@ test.describe('Elder Care AI — Live Render API & Production E2E Verification',
     expect(chatInfoRes.status()).toBe(200);
     expect((await chatInfoRes.json()).status).toBe('online');
 
-    if (baseURL && baseURL.startsWith('https://')) {
+    if (baseURL && /^https?:\/\//.test(baseURL)) {
       const preflight = await request.fetch(`${LIVE_API_URL}/api/chat`, {
         method: 'OPTIONS',
         headers: {
@@ -78,10 +81,12 @@ test.describe('Elder Care AI — Live Render API & Production E2E Verification',
     });
     expect(unauthSos.status()).toBe(401);
 
-    const demoBlocked = await request.get(`${LIVE_API_URL}/api/v1/households/home-1/today`, {
-      headers: { 'X-Demo-Actor': 'mem-1' },
-    });
-    expect(demoBlocked.status()).toBe(401);
+    if (!ALLOW_LOCAL_LIVE) {
+      const demoBlocked = await request.get(`${LIVE_API_URL}/api/v1/households/home-1/today`, {
+        headers: { 'X-Demo-Actor': 'mem-1' },
+      });
+      expect(demoBlocked.status()).toBe(401);
+    }
   });
 
   test('verifies isolated registration, PostgreSQL persistence, RBAC & cross-household blocking', async ({
