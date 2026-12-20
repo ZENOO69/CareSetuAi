@@ -128,6 +128,12 @@ def get_verified_actor(
     x_caretaker_token: str | None = Header(default=None),
     db: Session = Depends(get_db),
 ) -> HouseholdMember:
+    settings = get_settings()
+    has_bearer = bool(authorization and authorization.lower().startswith("bearer "))
+    has_dev_demo = bool(settings.is_development and x_demo_actor)
+    if not has_bearer and not has_dev_demo:
+        raise HTTPException(status_code=401, detail="Missing or invalid sign-in.")
+
     household = db.get(Household, household_id)
     if not household:
         raise HTTPException(status_code=404, detail="Resource unavailable in this household.")
@@ -139,10 +145,9 @@ def get_verified_actor(
                 detail="Consumer mode is active. Enter the Caretaker Password to unlock household data.",
             )
 
-    settings = get_settings()
     member: HouseholdMember | None = None
 
-    if authorization and authorization.lower().startswith("bearer "):
+    if has_bearer and authorization:
         token = authorization.split(" ", 1)[1].strip()
         session_claims = verify_session_token(token)
         if session_claims:
@@ -162,7 +167,7 @@ def get_verified_actor(
         else:
             uid, email, _ = verify_firebase_jwt(token)
             member = _lookup_member_by_firebase(db, uid, email, household_id)
-    elif settings.is_development and x_demo_actor:
+    elif has_dev_demo and x_demo_actor:
         member = db.scalar(
             select(HouseholdMember).where(
                 HouseholdMember.household_id == household_id,
@@ -170,8 +175,6 @@ def get_verified_actor(
                 HouseholdMember.active.is_(True),
             )
         )
-    else:
-        raise HTTPException(status_code=401, detail="Missing or invalid sign-in.")
 
     if not member:
         raise HTTPException(status_code=403, detail="Action outside viewer permissions.")

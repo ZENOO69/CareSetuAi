@@ -201,6 +201,7 @@ def register_account(db: Session, body: RegisterRequest) -> AuthResponse:
         created_at=ts,
     )
     db.add(account)
+    db.flush()
 
     encrypted_notes = encrypt_text("Account created during registration.")
     profile_hash = compute_sha256_chain("PROFILE", normalized_email, ts, account_id, "account.created")
@@ -327,6 +328,7 @@ def authenticate_firebase_session(
         created_at=ts,
     )
     db.add(account)
+    db.flush()
     append_record_book_entry(
         db,
         household.id,

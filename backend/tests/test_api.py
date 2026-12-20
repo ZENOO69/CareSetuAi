@@ -1123,5 +1123,40 @@ def test_nvidia_timeout_falls_back_to_secondary_model(monkeypatch):
         get_settings.cache_clear()
 
 
+def test_production_register_with_fk_enforcement_and_401_before_404(monkeypatch):
+    from app.core.config import get_settings
+
+    monkeypatch.setenv("APP_ENV", "production")
+    monkeypatch.setenv("CARE_ENCRYPTION_KEY", os.environ["CARE_ENCRYPTION_KEY"])
+    monkeypatch.setenv("CARETAKER_ACCESS_CODE", "ProdSecret99!")
+    monkeypatch.setenv("ALLOWED_ORIGINS", "https://elder-care-ai-web.onrender.com")
+    get_settings.cache_clear()
+    try:
+        missing_hh = client.get(
+            "/api/v1/households/nonexistent-home-999/today",
+            headers={"X-Demo-Actor": "mem-1"},
+        )
+        assert missing_hh.status_code == 401
+
+        reg = client.post(
+            "/api/v1/auth/register",
+            json={
+                "full_name": "PG FK Caregiver",
+                "email": "pg.fk.caregiver@example.com",
+                "password": "StrongPassword123",
+                "role": "caregiver",
+                "organization_name": "PG Verification Home",
+                "preferred_language": "en",
+            },
+        )
+        assert reg.status_code == 201
+        data = reg.json()
+        assert data["account"]["household_id"].startswith("home-")
+        assert data["access_token"]
+    finally:
+        get_settings.cache_clear()
+
+
+
 
 
