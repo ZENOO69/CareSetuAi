@@ -434,7 +434,7 @@ test.describe('Elder Care AI — Live Render API & Production E2E Verification',
     });
 
     await caregiverPage.goto('/login/caregiver');
-    await caregiverPage.getByRole('button', { name: /Sign out/i }).click();
+    await caregiverPage.getByRole('button', { name: /Sign out/i }).first().click();
     await caregiverPage.fill('#auth-login-email-caregiver', cgEmail);
     await caregiverPage.fill('#auth-login-password-caregiver', password);
     await caregiverPage.getByRole('button', { name: /Sign In & Open Caregiver Dashboard/i }).click();

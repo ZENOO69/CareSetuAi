@@ -132,7 +132,7 @@ export function EmergencyOverlay({ householdId = 'home-1' }: { householdId?: str
                   </Badge>
                   <Badge variant="info" className="bg-sky-200 text-slate-950">
                     <Radio className="mr-1 h-3 w-3" aria-hidden="true" />
-                    GPS: {gpsState.trackingStatus || unresolved.location_status}
+                    GPS: {isSourceDevice ? gpsState.trackingStatus || unresolved.location_status : unresolved.location_status}
                   </Badge>
                 </div>
                 <h1
