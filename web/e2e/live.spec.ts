@@ -684,8 +684,8 @@ test.describe('Elder Care AI — Live Render API & Production E2E Verification',
     expect(patchRes.status()).toBe(200);
     const tUpdateCommitted = Date.now();
 
-    await expect(elderPage.getByText('Evening Walk').first()).toBeVisible({ timeout: 15_000 });
-    await expect(elderPage.getByText('Morning Walk')).toHaveCount(0, { timeout: 15_000 });
+    await expect(elderPage.getByText('Evening Walk', { exact: true }).first()).toBeVisible({ timeout: 15_000 });
+    await expect(elderPage.getByText('Morning Walk', { exact: true })).toHaveCount(0, { timeout: 15_000 });
     const syncUpdateMs = Date.now() - tUpdateCommitted;
     console.log(`[SYNC] TEST 2 UPDATE_MS=${syncUpdateMs}`);
 
@@ -763,7 +763,7 @@ test.describe('Elder Care AI — Live Render API & Production E2E Verification',
     expect((await delPromise).status()).toBe(200);
     const tDeleteCommitted = Date.now();
 
-    await expect(elderPage.getByText('Physio Stretch')).toHaveCount(0, { timeout: 15_000 });
+    await expect(elderPage.getByText('Physio Stretch', { exact: true })).toHaveCount(0, { timeout: 15_000 });
     await expect(elderStats).toContainText(/Upcoming \/ Tomorrow\s*0/, { timeout: 15_000 });
     const syncDeleteMs = Date.now() - tDeleteCommitted;
     console.log(`[SYNC] TEST 5 DELETE_MS=${syncDeleteMs}`);
@@ -790,6 +790,8 @@ test.describe('Elder Care AI — Live Render API & Production E2E Verification',
 
     await caregiverPage.getByRole('button', { name: /Sign out/i }).first().click();
     await elderPage.getByRole('button', { name: /Sign out/i }).first().click();
+    await expect(caregiverPage.getByRole('button', { name: /Sign out/i })).toHaveCount(0, { timeout: 10_000 });
+    await expect(elderPage.getByRole('button', { name: /Sign out/i })).toHaveCount(0, { timeout: 10_000 });
     await Promise.all([loginCaregiver(), loginElder()]);
     await caregiverPage.goto('/schedule');
     await expect(caregiverPage.getByText('Persistent Evening Tea').first()).toBeVisible({ timeout: 20_000 });
@@ -829,8 +831,8 @@ test.describe('Elder Care AI — Live Render API & Production E2E Verification',
     await expect(strangerPage.getByLabel('Consumer task statistics')).toContainText(/Total Tasks\s*0/, {
       timeout: 15_000,
     });
-    await expect(strangerPage.getByText('Persistent Evening Tea')).toHaveCount(0);
-    await expect(strangerPage.getByText('Reconnect Hydration Check')).toHaveCount(0);
+    await expect(strangerPage.getByText('Persistent Evening Tea', { exact: true })).toHaveCount(0);
+    await expect(strangerPage.getByText('Reconnect Hydration Check', { exact: true })).toHaveCount(0);
 
     const crossHouseholdGet = await request.get(`${LIVE_API_URL}/api/v1/households/${hhId}/today`, {
       headers: { Authorization: `Bearer ${strangerToken}` },
