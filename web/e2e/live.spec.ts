@@ -379,7 +379,9 @@ test.describe('Elder Care AI — Live Render API & Production E2E Verification',
     const simId: string = simRes.body.id;
 
     await elderPage.reload();
-    await expect(elderPage.getByText(/EMERGENCY ALERT/i).first()).toBeVisible({ timeout: 25_000 });
+    await expect(
+      elderPage.getByRole('heading', { name: /EMERGENCY ALERT/i }).first(),
+    ).toBeVisible({ timeout: 25_000 });
     await expect
       .poll(
         async () => {
@@ -410,7 +412,9 @@ test.describe('Elder Care AI — Live Render API & Production E2E Verification',
       .toBeCloseTo(19.0825, 3);
 
     await caregiverPage.goto('/emergencies');
-    await expect(caregiverPage.getByText(/EMERGENCY ALERT/i).first()).toBeVisible({ timeout: 25_000 });
+    await expect(
+      caregiverPage.getByRole('heading', { name: /EMERGENCY ALERT/i }).first(),
+    ).toBeVisible({ timeout: 25_000 });
     await caregiverPage.screenshot({
       path: path.join(ARTIFACTS_DIR, 'live-emergency-overlay.png'),
     });
@@ -422,7 +426,9 @@ test.describe('Elder Care AI — Live Render API & Production E2E Verification',
     await expect(caregiverPage.getByText(/ON THE WAY/i).first()).toBeVisible({ timeout: 15_000 });
 
     await caregiverPage.getByRole('button', { name: /MARK AS SAFE/i }).first().click();
-    await expect(caregiverPage.getByText(/EMERGENCY ALERT/i)).toHaveCount(0, { timeout: 20_000 });
+    await expect(caregiverPage.getByRole('heading', { name: /EMERGENCY ALERT/i })).toHaveCount(0, {
+      timeout: 20_000,
+    });
     await caregiverPage.screenshot({
       path: path.join(ARTIFACTS_DIR, 'live-emergency-control-center.png'),
     });

@@ -76,7 +76,8 @@ export function EmergencyOverlay({ householdId = 'home-1' }: { householdId?: str
 
   const isSourceDevice = Boolean(
     unresolved &&
-      (isElderRole || unresolved.is_simulation || unresolved.triggered_by_id === currentActorId),
+      (unresolved.elderly_person_id === currentActorId ||
+        unresolved.triggered_by_id === currentActorId),
   );
   const gpsState = useLiveGpsTracker({
     emergency: unresolved,
