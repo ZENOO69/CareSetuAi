@@ -26,7 +26,7 @@ services:
       - key: NVIDIA_BASE_URL
         value: https://integrate.api.nvidia.com/v1
       - key: NVIDIA_MODEL
-        value: qwen/qwen4-35b-a3b
+        value: thinkingmachines/inkling-2-mini
       - key: ALLOWED_ORIGINS
         sync: false
       - key: CARE_ENCRYPTION_KEY
@@ -65,10 +65,7 @@ services:
       - key: VITE_USE_LIVE_API
         value: "true"
       - key: VITE_API_BASE_URL
-        fromService:
-          type: web
-          name: elder-care-ai-backend
-          property: host
+        sync: false
       - key: VITE_GOOGLE_MAPS_API_KEY
         sync: false
       - key: VITE_FIREBASE_API_KEY

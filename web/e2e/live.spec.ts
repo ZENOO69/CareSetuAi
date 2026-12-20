@@ -22,6 +22,7 @@ test.describe('Elder Care AI — Live Render API & Production E2E Verification',
     request,
     baseURL,
   }) => {
+    test.setTimeout(180_000);
     const startRoot = Date.now();
     const rootRes = await request.get(`${LIVE_API_URL}/`);
     expect(rootRes.status()).toBe(200);
@@ -61,6 +62,7 @@ test.describe('Elder Care AI — Live Render API & Production E2E Verification',
       const t0 = Date.now();
       const chatRes = await request.post(`${LIVE_API_URL}/api/chat`, {
         data: { message: tc.message, language: tc.language },
+        timeout: 55_000,
       });
       expect(chatRes.status(), `POST /api/chat failed for ${tc.language}`).toBe(200);
       const chatJson = await chatRes.json();
@@ -102,6 +104,7 @@ test.describe('Elder Care AI — Live Render API & Production E2E Verification',
         password,
         role: 'caregiver',
         organization_name: `Live Test Villa ${stamp}`,
+        ...(ALLOW_LOCAL_LIVE ? { household_id: `home-iso-${stamp}` } : {}),
         elder_name: 'Live Elder Dadaji',
         preferred_language: 'en',
       },
@@ -166,6 +169,7 @@ test.describe('Elder Care AI — Live Render API & Production E2E Verification',
         password,
         role: 'caregiver',
         organization_name: `Other Villa ${stamp}`,
+        ...(ALLOW_LOCAL_LIVE ? { household_id: `home-other-${stamp}` } : {}),
         preferred_language: 'en',
       },
     });
@@ -189,7 +193,7 @@ test.describe('Elder Care AI — Live Render API & Production E2E Verification',
     request,
     baseURL,
   }) => {
-    test.setTimeout(180_000);
+    test.setTimeout(240_000);
     const stamp = Date.now();
     const password = `LiveE2E#${stamp}`;
     const cgEmail = `live.cg.${stamp}@example.com`;
@@ -202,6 +206,7 @@ test.describe('Elder Care AI — Live Render API & Production E2E Verification',
         password,
         role: 'caregiver',
         organization_name: `Prajwalit Live Home ${stamp}`,
+        ...(ALLOW_LOCAL_LIVE ? { household_id: `home-live-${stamp}` } : {}),
         elder_name: 'Dadaji Live',
         preferred_language: 'en',
       },
@@ -264,15 +269,38 @@ test.describe('Elder Care AI — Live Render API & Production E2E Verification',
       fullPage: false,
     });
 
-    await caregiverPage.getByRole('button', { name: /AI Health Assistant/i }).click();
-    const chatDialog = caregiverPage.getByRole('dialog', { name: /AI Health Assistant/i });
+    await caregiverPage.getByRole('button', { name: /Elder Care AI Health|Health AI/i }).click();
+    const chatDialog = caregiverPage.locator('section[role="dialog"]');
     await chatDialog.waitFor();
-    await chatDialog.locator('input[type="text"], textarea').first().fill(
-      'How can I maintain a healthy daily routine?',
-    );
-    await chatDialog.getByRole('button', { name: /Send/i }).click();
-    await expect(chatDialog).not.toContainText(/Network error contacting/i, { timeout: 45_000 });
-    await caregiverPage.waitForTimeout(4000);
+
+    const uiChatPrompts = [
+      { langButton: 'English', text: 'How can an elderly person maintain a healthy daily routine?' },
+      { langButton: 'हिन्दी', text: 'मुझे अपनी सेहत का ध्यान कैसे रखना चाहिए?' },
+      { langButton: 'मराठी', text: 'मला निरोगी राहण्यासाठी काय करावे?' },
+    ] as const;
+
+    for (const item of uiChatPrompts) {
+      await caregiverPage.getByRole('button', { name: item.langButton, exact: true }).click();
+      await chatDialog.locator('form input, form textarea').first().fill(item.text);
+      const chatRespPromise = caregiverPage.waitForResponse(
+        (res) => res.url().includes('/api/chat') && res.request().method() === 'POST',
+        { timeout: 55_000 },
+      );
+      await chatDialog.locator('form button[type="submit"]').click();
+      const chatResp = await chatRespPromise;
+      expect(chatResp.status()).toBe(200);
+      const chatPayload = (await chatResp.json()) as {
+        success?: boolean;
+        provider?: string;
+        reply?: string;
+      };
+      expect(chatPayload.success).toBe(true);
+      expect(chatPayload.provider).toBe('nvidia');
+      expect((chatPayload.reply ?? '').trim().length).toBeGreaterThan(15);
+      await expect(chatDialog.getByText(/NVIDIA AI Live/i).first()).toBeVisible({ timeout: 10_000 });
+    }
+    await caregiverPage.getByRole('button', { name: 'English', exact: true }).click();
+    await expect(chatDialog).not.toContainText(/Network error contacting/i);
     await caregiverPage.screenshot({
       path: path.join(ARTIFACTS_DIR, 'live-chatbot-desktop.png'),
     });
@@ -287,17 +315,35 @@ test.describe('Elder Care AI — Live Render API & Production E2E Verification',
       expect(overflow, `Desktop overflow on ${route}`).toBe(false);
     }
 
-    await caregiverPage.setViewportSize({ width: 390, height: 844 });
-    await caregiverPage.goto('/emergencies');
-    await caregiverPage.waitForSelector('h1');
-    const mobileOverflow = await caregiverPage.evaluate(
-      () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
-    );
-    expect(mobileOverflow, 'Mobile 390px overflow on /emergencies').toBe(false);
-    await caregiverPage.screenshot({
-      path: path.join(ARTIFACTS_DIR, 'live-emergencies-mobile.png'),
-    });
+    for (const vp of [
+      { width: 360, height: 800 },
+      { width: 390, height: 844 },
+      { width: 412, height: 915 },
+      { width: 768, height: 1024 },
+      { width: 1366, height: 768 },
+      { width: 1920, height: 1080 },
+      { width: 640, height: 400 },
+    ]) {
+      await caregiverPage.setViewportSize(vp);
+      await caregiverPage.goto('/emergencies');
+      await caregiverPage.waitForSelector('h1');
+      const vpOverflow = await caregiverPage.evaluate(
+        () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
+      );
+      expect(vpOverflow, `Overflow at ${vp.width}x${vp.height} on /emergencies`).toBe(false);
+      if (vp.width === 390) {
+        await caregiverPage.screenshot({
+          path: path.join(ARTIFACTS_DIR, 'live-emergencies-mobile.png'),
+        });
+      }
+    }
     await caregiverPage.setViewportSize({ width: 1440, height: 900 });
+
+    const syncTaskTitle = `Sync Evening Walk ${stamp}`;
+    await caregiverPage.goto('/schedule');
+    await caregiverPage.fill('#sched-title', syncTaskTitle);
+    await caregiverPage.getByRole('button', { name: /Add to schedule/i }).click();
+    await expect(caregiverPage.getByText(syncTaskTitle).first()).toBeVisible({ timeout: 20_000 });
 
     await elderPage.goto('/login/elder');
     await elderPage.fill('#auth-login-email-older_adult', elEmail);
@@ -305,6 +351,7 @@ test.describe('Elder Care AI — Live Render API & Production E2E Verification',
     await elderPage.getByRole('button', { name: /Sign In & Open My Day/i }).click();
     await elderPage.waitForURL('**/my-day', { timeout: 30_000 });
     await elderPage.waitForSelector('h1');
+    await expect(elderPage.getByText(syncTaskTitle).first()).toBeVisible({ timeout: 20_000 });
 
     const simRes = await elderPage.evaluate(
       async ({ apiUrl, fallbackToken }) => {
@@ -333,8 +380,35 @@ test.describe('Elder Care AI — Live Render API & Production E2E Verification',
 
     await elderPage.reload();
     await expect(elderPage.getByText(/EMERGENCY ALERT/i).first()).toBeVisible({ timeout: 25_000 });
+    await expect
+      .poll(
+        async () => {
+          const curRes = await request.get(`${LIVE_API_URL}/api/emergency/${simId}`, {
+            headers: { Authorization: `Bearer ${cgAuth.access_token}` },
+          });
+          if (!curRes.ok()) return null;
+          return ((await curRes.json()) as { latitude?: number | null }).latitude ?? null;
+        },
+        { timeout: 15_000, intervals: [1000] },
+      )
+      .toBeCloseTo(19.07609, 3);
 
+    await elderPage.waitForTimeout(5500);
     await elderContext.setGeolocation({ latitude: 19.0825, longitude: 72.8855, accuracy: 10 });
+    await expect
+      .poll(
+        async () => {
+          const curRes = await request.get(`${LIVE_API_URL}/api/emergency/${simId}`, {
+            headers: { Authorization: `Bearer ${cgAuth.access_token}` },
+          });
+          if (!curRes.ok()) return null;
+          const cur = (await curRes.json()) as { latitude?: number | null };
+          return cur.latitude ?? null;
+        },
+        { timeout: 20_000, intervals: [1000, 1500, 2000] },
+      )
+      .toBeCloseTo(19.0825, 3);
+
     await caregiverPage.goto('/emergencies');
     await expect(caregiverPage.getByText(/EMERGENCY ALERT/i).first()).toBeVisible({ timeout: 25_000 });
     await caregiverPage.screenshot({
@@ -349,6 +423,16 @@ test.describe('Elder Care AI — Live Render API & Production E2E Verification',
 
     await caregiverPage.getByRole('button', { name: /MARK AS SAFE/i }).first().click();
     await expect(caregiverPage.getByText(/EMERGENCY ALERT/i)).toHaveCount(0, { timeout: 20_000 });
+    await caregiverPage.screenshot({
+      path: path.join(ARTIFACTS_DIR, 'live-emergency-control-center.png'),
+    });
+
+    await caregiverPage.goto('/login/caregiver');
+    await caregiverPage.getByRole('button', { name: /Sign out/i }).click();
+    await caregiverPage.fill('#auth-login-email-caregiver', cgEmail);
+    await caregiverPage.fill('#auth-login-password-caregiver', password);
+    await caregiverPage.getByRole('button', { name: /Sign In & Open Caregiver Dashboard/i }).click();
+    await caregiverPage.waitForURL('**/dashboard', { timeout: 30_000 });
 
     const historyRes = await request.get(`${LIVE_API_URL}/api/emergency/history`, {
       headers: { Authorization: `Bearer ${cgAuth.access_token}` },
@@ -357,6 +441,7 @@ test.describe('Elder Care AI — Live Render API & Production E2E Verification',
     const resolvedItem = (await historyRes.json()).find((item: { id: string }) => item.id === simId);
     expect(resolvedItem?.status).toBe('RESOLVED');
     expect(resolvedItem?.location_sharing_active).toBe(false);
+    expect(resolvedItem?.latitude).toBeCloseTo(19.0825, 3);
 
     const deniedGeoContext = await browser.newContext({
       viewport: { width: 390, height: 844 },
@@ -399,6 +484,12 @@ test.describe('Elder Care AI — Live Render API & Production E2E Verification',
       timeout: 20_000,
     });
     await caregiverPage.getByRole('button', { name: /MARK AS SAFE/i }).first().click();
+
+    await caregiverContext.setOffline(true);
+    await caregiverPage.goto('/today').catch(() => undefined);
+    await caregiverContext.setOffline(false);
+    await caregiverPage.goto('/dashboard');
+    await expect(caregiverPage.getByRole('heading').first()).toBeVisible({ timeout: 25_000 });
 
     await deniedGeoContext.close();
     await elderContext.close();

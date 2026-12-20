@@ -70,6 +70,7 @@ export function SchedulePage() {
     handleSubmit,
     reset,
     setValue,
+    getValues,
     formState: { errors },
   } = useForm<CreateTaskValues>({
     resolver: zodResolver(createTaskSchema),
@@ -78,7 +79,7 @@ export function SchedulePage() {
       kind: 'routine',
       scheduledDate: todayIstDate,
       time: '19:30',
-      owner_id: 'mem-1',
+      owner_id: plan?.viewer.id ?? activeMembers[0]?.id ?? 'mem-1',
     },
   });
 
@@ -87,6 +88,16 @@ export function SchedulePage() {
       setValue('scheduledDate', plan.local_date);
     }
   }, [plan?.local_date, setValue]);
+
+  React.useEffect(() => {
+    const currentOwner = getValues('owner_id');
+    if (activeMembers.length > 0 && !activeMembers.some((m) => m.id === currentOwner)) {
+      const preferred = plan?.viewer.id ?? activeMembers[0]?.id;
+      if (preferred) {
+        setValue('owner_id', preferred);
+      }
+    }
+  }, [activeMembers, getValues, plan?.viewer.id, setValue]);
 
   const onSubmit = handleSubmit(async (values) => {
     await createTaskMutation.mutateAsync({
