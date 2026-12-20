@@ -86,6 +86,7 @@ export function EmergencyLiveMap({ emergency }: { emergency: EmergencyOut }) {
   } | null>(null);
 
   const [mapsReady, setMapsReady] = React.useState(false);
+  const [mapAuthFailed, setMapAuthFailed] = React.useState(false);
   const [satellite, setSatellite] = React.useState(false);
   const [fullscreen, setFullscreen] = React.useState(false);
   const [caregiverDistanceKm, setCaregiverDistanceKm] = React.useState<number | null>(null);
@@ -96,21 +97,50 @@ export function EmergencyLiveMap({ emergency }: { emergency: EmergencyOut }) {
   const lng = emergency.longitude ?? null;
 
   React.useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+    const win = window as unknown as { gm_authFailure?: () => void };
+    const previousHandler = win.gm_authFailure;
+    win.gm_authFailure = () => {
+      mapInstanceRef.current = null;
+      markerRef.current = null;
+      circleRef.current = null;
+      setMapAuthFailed(true);
+      previousHandler?.();
+    };
+    return () => {
+      win.gm_authFailure = previousHandler;
+    };
+  }, []);
+
+  React.useEffect(() => {
     let active = true;
-    if (!GOOGLE_MAPS_API_KEY || !hasCoords) return undefined;
+    if (!GOOGLE_MAPS_API_KEY || !hasCoords || mapAuthFailed) return undefined;
     void loadGoogleMapsScript().then((ok) => {
       if (active) setMapsReady(ok);
     });
     return () => {
       active = false;
     };
-  }, [hasCoords]);
+  }, [hasCoords, mapAuthFailed]);
 
   React.useEffect(() => {
-    if (!mapsReady || !hasCoords || lat === null || lng === null || !mapHostRef.current) return;
+    if (!mapsReady || mapAuthFailed || !hasCoords || lat === null || lng === null || !mapHostRef.current) return;
+    const host = mapHostRef.current;
+    const observer = new MutationObserver(() => {
+      if (host.querySelector('.gm-err-container')) {
+        mapInstanceRef.current = null;
+        markerRef.current = null;
+        circleRef.current = null;
+        setMapAuthFailed(true);
+      }
+    });
+    observer.observe(host, { childList: true, subtree: true });
     const win = window as unknown as { google?: GoogleMapsGlobal };
     const maps = win.google?.maps;
-    if (!maps) return;
+    if (!maps) {
+      observer.disconnect();
+      return;
+    }
 
     const pos = { lat, lng };
     if (!mapInstanceRef.current) {
@@ -148,7 +178,10 @@ export function EmergencyLiveMap({ emergency }: { emergency: EmergencyOut }) {
       circleRef.current?.setRadius(emergency.accuracy ?? 35);
       mapInstanceRef.current.setCenter(pos);
     }
-  }, [emergency.accuracy, emergency.elderly_person_name, hasCoords, lat, lng, mapsReady, satellite]);
+    return () => {
+      observer.disconnect();
+    };
+  }, [emergency.accuracy, emergency.elderly_person_name, hasCoords, lat, lng, mapAuthFailed, mapsReady, satellite]);
 
   React.useEffect(() => {
     if (mapInstanceRef.current) {
@@ -238,7 +271,7 @@ export function EmergencyLiveMap({ emergency }: { emergency: EmergencyOut }) {
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5">
-          {hasCoords && GOOGLE_MAPS_API_KEY && (
+          {hasCoords && GOOGLE_MAPS_API_KEY && mapsReady && !mapAuthFailed && (
             <>
               <Button type="button" variant="outline" size="sm" onClick={handleRecenter}>
                 <Crosshair className="h-3.5 w-3.5" aria-hidden="true" />
@@ -274,7 +307,7 @@ export function EmergencyLiveMap({ emergency }: { emergency: EmergencyOut }) {
       </div>
 
       <div className={cn('relative w-full bg-[var(--bg-canvas)]', fullscreen ? 'flex-1' : 'h-64')}>
-        {hasCoords && GOOGLE_MAPS_API_KEY && mapsReady ? (
+        {hasCoords && GOOGLE_MAPS_API_KEY && mapsReady && !mapAuthFailed ? (
           <div ref={mapHostRef} className="h-full w-full" aria-label="Google Maps SOS location" />
         ) : hasCoords && lat !== null && lng !== null ? (
           <iframe
@@ -294,6 +327,11 @@ export function EmergencyLiveMap({ emergency }: { emergency: EmergencyOut }) {
           </div>
         )}
       </div>
+      {mapAuthFailed && hasCoords && (
+        <p className="border-t border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] px-4 py-1.5 text-[11px] text-[var(--text-secondary)]">
+          Google Maps JS API key rejected or restricted for this origin; showing OpenStreetMap live view and Google Maps deep links.
+        </p>
+      )}
 
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-subtle)] px-4 py-3 text-xs">
         <div className="space-y-0.5">
