@@ -183,13 +183,18 @@ export function useLiveGpsTracker(params: {
 
     const handleGeoError = async (geoErr: GeolocationPositionError) => {
       if (stopped) return;
+      if (
+        geoErr.code !== geoErr.PERMISSION_DENIED &&
+        lastSentCoordsRef.current &&
+        Date.now() - lastUploadMsRef.current < STALE_THRESHOLD_MS
+      ) {
+        return;
+      }
       const status: LocationStatus =
         geoErr.code === geoErr.PERMISSION_DENIED
           ? 'PERMISSION_DENIED'
-          : geoErr.code === geoErr.TIMEOUT
-            ? lastSentCoordsRef.current
-              ? 'STALE'
-              : 'UNAVAILABLE'
+          : lastSentCoordsRef.current
+            ? 'STALE'
             : 'UNAVAILABLE';
       setTrackingStatus(status);
       setErrorDetail(geoErr.message || 'Location unavailable.');
@@ -258,7 +263,7 @@ export function useLiveGpsTracker(params: {
       window.removeEventListener('offline', onOffline);
       document.removeEventListener('visibilitychange', onVisibilityChange);
     };
-  }, [clearGpsWatch, consentGranted, emergency, emergencyId, isEmergencyActive, isSourceDevice, pushPayload]);
+  }, [clearGpsWatch, consentGranted, emergencyId, isEmergencyActive, isSourceDevice, pushPayload]);
 
   const geoUnavailable = typeof navigator === 'undefined' || !navigator.geolocation;
   const effectiveTrackingStatus: LocationStatus =
