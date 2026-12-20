@@ -4,7 +4,9 @@ import {
   CalendarPlus,
   Calendar as CalendarIcon,
   Clock,
+  Pencil,
   ShieldCheck,
+  Trash2,
   UserCheck,
   UserRound,
 } from 'lucide-react';
@@ -17,6 +19,7 @@ import { Container } from '@/components/ui/Container';
 import { Input } from '@/components/ui/Input';
 import { Label } from '@/components/ui/Label';
 import { StatusBadge } from '@/components/shared/StatusBadge';
+import { TaskDetailModal } from '@/features/tasks/TaskDetailModal';
 import {
   DEFAULT_HOUSEHOLD_ID,
   useMembers,
@@ -24,14 +27,18 @@ import {
   useTodayPlan,
 } from '@/features/tasks/useTodayPlan';
 import { useUIStore } from '@/stores/uiStore';
+import type { Task } from '@/types/domain';
 import { formatLocalDate, formatTimeInZone, sortTasksForToday } from '@/utils/date';
 
 const createTaskSchema = z.object({
   title: z.string().min(2, 'Enter a clear task title.'),
+  description: z.string().max(1000).optional(),
   kind: z.enum(['routine', 'household', 'appointment']),
+  priority: z.enum(['low', 'medium', 'high', 'urgent']),
   scheduledDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Select a calendar date.'),
   time: z.string().regex(/^\d{2}:\d{2}$/, 'Select a valid time.'),
   owner_id: z.string().min(1, 'Select one responsible person.'),
+  consumer_id: z.string().optional(),
 });
 
 type CreateTaskValues = z.infer<typeof createTaskSchema>;
@@ -39,9 +46,10 @@ type CreateTaskValues = z.infer<typeof createTaskSchema>;
 export function SchedulePage() {
   const { data: plan } = useTodayPlan(DEFAULT_HOUSEHOLD_ID);
   const { data: members } = useMembers(DEFAULT_HOUSEHOLD_ID);
-  const { createTaskMutation } = useTaskMutations(DEFAULT_HOUSEHOLD_ID);
+  const { createTaskMutation, deleteTaskMutation } = useTaskMutations(DEFAULT_HOUSEHOLD_ID);
   const demoClockIso = useUIStore((s) => s.demoClockIso);
   const [audienceFilter, setAudienceFilter] = React.useState<'all' | 'caregiver' | 'older_adult'>('all');
+  const [selectedTaskId, setSelectedTaskId] = React.useState<string | null>(null);
 
   const todayIstDate = plan?.local_date ?? demoClockIso.slice(0, 10);
   const activeMembers = React.useMemo(
@@ -58,10 +66,17 @@ export function SchedulePage() {
       return base.filter((t) => !elderIds.has(t.owner.id));
     }
     if (audienceFilter === 'older_adult') {
-      return base.filter((t) => elderIds.has(t.owner.id));
+      return base.filter(
+        (t) => elderIds.has(t.owner.id) || (t.consumer ? elderIds.has(t.consumer.id) : false),
+      );
     }
     return base;
   }, [plan, demoClockIso, audienceFilter, elderIds]);
+
+  const selectedTask: Task | null = React.useMemo(
+    () => plan?.items.find((t) => t.id === selectedTaskId) ?? null,
+    [plan?.items, selectedTaskId],
+  );
 
   const upcomingCount = tasks.filter((t) => t.due_at.slice(0, 10) > todayIstDate).length;
 
@@ -76,10 +91,13 @@ export function SchedulePage() {
     resolver: zodResolver(createTaskSchema),
     defaultValues: {
       title: '',
+      description: '',
       kind: 'routine',
+      priority: 'medium',
       scheduledDate: todayIstDate,
       time: '19:30',
       owner_id: plan?.viewer.id ?? activeMembers[0]?.id ?? 'mem-1',
+      consumer_id: elders[0]?.id ?? '',
     },
   });
 
@@ -97,21 +115,33 @@ export function SchedulePage() {
         setValue('owner_id', preferred);
       }
     }
-  }, [activeMembers, getValues, plan?.viewer.id, setValue]);
+    const currentConsumer = getValues('consumer_id');
+    if (elders.length > 0 && !elders.some((e) => e.id === currentConsumer)) {
+      setValue('consumer_id', elders[0]?.id ?? '');
+    }
+  }, [activeMembers, elders, getValues, plan?.viewer.id, setValue]);
 
   const onSubmit = handleSubmit(async (values) => {
+    const resolvedConsumer =
+      values.consumer_id?.trim() || (elderIds.has(values.owner_id) ? values.owner_id : elders[0]?.id) || null;
     await createTaskMutation.mutateAsync({
       title: values.title.trim(),
+      description: values.description?.trim() || null,
       kind: values.kind,
+      priority: values.priority,
       due_at: `${values.scheduledDate}T${values.time}:00+05:30`,
       owner_id: values.owner_id,
+      consumer_id: resolvedConsumer,
     });
     reset({
       title: '',
+      description: '',
       kind: values.kind,
+      priority: values.priority,
       scheduledDate: values.scheduledDate,
       time: values.time,
       owner_id: values.owner_id,
+      consumer_id: values.consumer_id,
     });
   });
 
@@ -180,6 +210,15 @@ export function SchedulePage() {
                 )}
               </div>
 
+              <div className="space-y-1.5">
+                <Label htmlFor="sched-description">Description / Care Notes</Label>
+                <Input
+                  id="sched-description"
+                  placeholder="Optional instructions (e.g. Take with warm water after walk)"
+                  {...register('description')}
+                />
+              </div>
+
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1.5">
                   <Label htmlFor="sched-date">Event date</Label>
@@ -218,6 +257,20 @@ export function SchedulePage() {
                 </div>
 
                 <div className="space-y-1.5">
+                  <Label htmlFor="sched-priority">Priority</Label>
+                  <select
+                    id="sched-priority"
+                    {...register('priority')}
+                    className="flex h-11 w-full rounded-[var(--radius-md)] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 text-sm"
+                  >
+                    <option value="low">Low</option>
+                    <option value="medium">Medium</option>
+                    <option value="high">High</option>
+                    <option value="urgent">Urgent</option>
+                  </select>
+                </div>
+
+                <div className="space-y-1.5">
                   <Label htmlFor="sched-owner">Assign to</Label>
                   <select
                     id="sched-owner"
@@ -249,6 +302,23 @@ export function SchedulePage() {
                   </select>
                 </div>
               </div>
+
+              {elders.length > 0 && (
+                <div className="space-y-1.5">
+                  <Label htmlFor="sched-consumer">Linked Consumer / Elderly Member</Label>
+                  <select
+                    id="sched-consumer"
+                    {...register('consumer_id')}
+                    className="flex h-11 w-full rounded-[var(--radius-md)] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 text-sm"
+                  >
+                    {elders.map((e) => (
+                      <option key={e.id} value={e.id}>
+                        {e.name} (Synced to Consumer Dashboard)
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
 
               <Button
                 type="submit"
@@ -289,6 +359,12 @@ export function SchedulePage() {
                   const isAdultPersonal = elderIds.has(task.owner.id);
                   const datePart = task.due_at.slice(0, 10);
                   const isFutureDate = datePart > todayIstDate;
+                  const priorityVariant =
+                    task.priority === 'urgent'
+                      ? 'danger'
+                      : task.priority === 'high'
+                        ? 'warning'
+                        : 'neutral';
                   return (
                     <li key={task.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
                       <div className="space-y-1">
@@ -296,6 +372,9 @@ export function SchedulePage() {
                           <StatusBadge task={task} nowIso={demoClockIso} />
                           <Badge variant="neutral" className="capitalize">
                             {task.kind}
+                          </Badge>
+                          <Badge variant={priorityVariant} className="capitalize">
+                            {task.priority ?? 'medium'}
                           </Badge>
                           <Badge variant={isAdultPersonal ? 'info' : 'primary'}>
                             {isAdultPersonal ? (
@@ -308,6 +387,9 @@ export function SchedulePage() {
                           {isFutureDate && <Badge variant="warning">Upcoming · {datePart}</Badge>}
                         </div>
                         <p className="font-semibold text-[var(--text-primary)]">{task.title}</p>
+                        {task.description && (
+                          <p className="text-xs text-[var(--text-secondary)]">{task.description}</p>
+                        )}
                         <p className="flex flex-wrap items-center gap-3 text-sm text-[var(--text-secondary)]">
                           <span className="inline-flex items-center gap-1">
                             <Clock className="h-3.5 w-3.5" aria-hidden="true" />
@@ -317,8 +399,34 @@ export function SchedulePage() {
                           <span className="inline-flex items-center gap-1">
                             <UserCheck className="h-3.5 w-3.5" aria-hidden="true" />
                             {task.owner.name}
+                            {task.consumer && task.consumer.id !== task.owner.id
+                              ? ` → ${task.consumer.name}`
+                              : ''}
                           </span>
                         </p>
+                      </div>
+
+                      <div className="flex items-center gap-2">
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          aria-label={`Edit or manage ${task.title}`}
+                          onClick={() => setSelectedTaskId(task.id)}
+                        >
+                          <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>Edit</span>
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="ghost"
+                          aria-label={`Delete ${task.title}`}
+                          disabled={deleteTaskMutation.isPending}
+                          onClick={() => void deleteTaskMutation.mutate(task.id)}
+                        >
+                          <Trash2 className="h-3.5 w-3.5 text-[var(--status-danger)]" aria-hidden="true" />
+                        </Button>
                       </div>
                     </li>
                   );
@@ -328,6 +436,18 @@ export function SchedulePage() {
           </CardContent>
         </Card>
       </div>
+
+      {plan && (
+        <TaskDetailModal
+          task={selectedTask}
+          viewer={plan.viewer}
+          viewerRole={plan.role}
+          timeZone={plan.time_zone}
+          nowIso={demoClockIso}
+          householdId={plan.household_id}
+          onClose={() => setSelectedTaskId(null)}
+        />
+      )}
     </Container>
   );
 }

@@ -67,6 +67,7 @@ class HouseholdMember(Base):
     household_id: Mapped[str] = mapped_column(ForeignKey("households.id"), index=True, nullable=False)
     firebase_uid: Mapped[str | None] = mapped_column(String(128), unique=True, nullable=True)
     name: Mapped[str] = mapped_column(String(100), nullable=False)
+    email: Mapped[str | None] = mapped_column(String(180), nullable=True, index=True)
     role: Mapped[str] = mapped_column(String(32), nullable=False)
     phone_e164: Mapped[str | None] = mapped_column(String(32), nullable=True)
     active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
@@ -78,14 +79,22 @@ class TaskRecord(Base):
     id: Mapped[str] = mapped_column(String(64), primary_key=True)
     household_id: Mapped[str] = mapped_column(ForeignKey("households.id"), index=True, nullable=False)
     title: Mapped[str] = mapped_column(String(200), nullable=False)
+    description: Mapped[str | None] = mapped_column(Text, nullable=True)
     kind: Mapped[str] = mapped_column(String(32), nullable=False)
+    priority: Mapped[str] = mapped_column(String(16), nullable=False, default="medium")
     due_at: Mapped[str] = mapped_column(String(40), nullable=False, index=True)
     owner_id: Mapped[str] = mapped_column(ForeignKey("household_members.id"), nullable=False)
+    created_by_id: Mapped[str | None] = mapped_column(ForeignKey("household_members.id"), nullable=True)
+    consumer_id: Mapped[str | None] = mapped_column(ForeignKey("household_members.id"), nullable=True, index=True)
     status: Mapped[str] = mapped_column(String(16), nullable=False, default="open")
     version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    created_at: Mapped[str] = mapped_column(String(40), nullable=False, default="")
+    updated_at: Mapped[str] = mapped_column(String(40), nullable=False, default="")
     completed_at: Mapped[str | None] = mapped_column(String(40), nullable=True)
 
     owner: Mapped[HouseholdMember] = relationship("HouseholdMember", foreign_keys=[owner_id])
+    created_by: Mapped[HouseholdMember | None] = relationship("HouseholdMember", foreign_keys=[created_by_id])
+    consumer: Mapped[HouseholdMember | None] = relationship("HouseholdMember", foreign_keys=[consumer_id])
 
 class HandoverRecord(Base):
     __tablename__ = "handovers"

@@ -20,12 +20,18 @@ class Task(BaseModel):
     model_config = ConfigDict(extra="forbid")
     id: str
     title: str
+    description: str | None = None
     kind: Literal["household", "routine", "appointment"]
+    priority: Literal["low", "medium", "high", "urgent"] = "medium"
     due_at: str
     owner: Member
+    created_by: Member | None = None
+    consumer: Member | None = None
     status: Literal["open", "done"]
     version: int = Field(ge=1)
     pending_handover: Handover | None
+    created_at: str | None = None
+    updated_at: str | None = None
     completed_at: str | None
 
 class DayPlan(BaseModel):
@@ -79,14 +85,37 @@ class Change(BaseModel):
 class CreateTaskRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     title: str = Field(min_length=2, max_length=200)
+    description: str | None = Field(default=None, max_length=1000)
     kind: Literal["household", "routine", "appointment"]
+    priority: Literal["low", "medium", "high", "urgent"] = "medium"
     due_at: str
     owner_id: str
+    consumer_id: str | None = None
+
+class UpdateTaskRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    expected_version: int = Field(ge=1)
+    title: str | None = Field(default=None, min_length=2, max_length=200)
+    description: str | None = Field(default=None, max_length=1000)
+    kind: Literal["household", "routine", "appointment"] | None = None
+    priority: Literal["low", "medium", "high", "urgent"] | None = None
+    due_at: str | None = None
+    owner_id: str | None = None
+    consumer_id: str | None = None
+    status: Literal["open", "done"] | None = None
+
+class DeleteTaskOut(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    deleted: bool
+    id: str
+    household_id: str
+    version: int
 
 class MemberDetail(BaseModel):
     model_config = ConfigDict(extra="forbid")
     id: str
     name: str
+    email: str | None = None
     role: Literal["caregiver", "older_adult"]
     phone_e164: str | None
     active: bool

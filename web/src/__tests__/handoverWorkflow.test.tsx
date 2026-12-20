@@ -518,4 +518,50 @@ describe('Elder Care AI Handover Workflow & Accessibility Views', () => {
     });
     expect((await screen.findAllByText('CANCELLED')).length).toBeGreaterThan(0);
   });
+
+  it('syncs Caregiver CRUD, tomorrow rescheduling, and assigned Consumer task completion bidirectionally', async () => {
+    const user = userEvent.setup();
+    useUIStore.getState().setDemoActorId('mem-1');
+    const scheduleView = renderAtRoute('/schedule');
+
+    await user.type(await screen.findByLabelText(/Task or event title/i), 'Morning Walk');
+    await user.type(screen.getByLabelText(/Description \/ Care Notes/i), 'Complete morning walk');
+    await user.selectOptions(screen.getByLabelText(/Assign to/i), 'mem-3');
+    await user.click(screen.getByRole('button', { name: /Add to schedule/i }));
+
+    await screen.findByText('Morning Walk');
+    await user.click(screen.getByRole('button', { name: /Edit or manage Morning Walk/i }));
+    await user.click(await screen.findByRole('button', { name: /Edit \/ Reschedule/i }));
+    const editTitle = await screen.findByLabelText(/^Title$/i);
+    await user.clear(editTitle);
+    await user.type(editTitle, 'Evening Walk');
+    await user.click(screen.getByRole('button', { name: /Save Changes/i }));
+
+    await screen.findAllByText('Evening Walk');
+    await user.click(screen.getByRole('button', { name: /Close/i }));
+    scheduleView.unmount();
+
+    useUIStore.getState().setDemoActorId('mem-3');
+    const consumerView = renderAtRoute('/my-day');
+    await screen.findAllByText('Evening Walk');
+
+    const completeBtns = await screen.findAllByRole('button', { name: /Mark Completed/i });
+    await user.click(completeBtns[0]!);
+
+    await waitFor(async () => {
+      const updatedPlan = await fetchToday('home-1');
+      const task = updatedPlan.items.find((t) => t.title === 'Evening Walk');
+      expect(task?.status).toBe('done');
+    });
+    consumerView.unmount();
+
+    useUIStore.getState().setDemoActorId('mem-1');
+    renderAtRoute('/schedule');
+    await screen.findByText('Evening Walk');
+    await user.click(screen.getByRole('button', { name: /Delete Evening Walk/i }));
+    await waitFor(async () => {
+      const afterDelete = await fetchToday('home-1');
+      expect(afterDelete.items.some((t) => t.title === 'Evening Walk')).toBe(false);
+    });
+  });
 });

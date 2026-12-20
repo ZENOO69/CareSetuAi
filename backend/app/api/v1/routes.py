@@ -21,6 +21,7 @@ from app.schemas.care import (
     Change,
     CreateTaskRequest,
     DayPlan,
+    DeleteTaskOut,
     DeviceTokenOut,
     DeviceTokenRegisterRequest,
     EmergencyActionRequest,
@@ -48,6 +49,7 @@ from app.schemas.care import (
     SosAlertOut,
     SosTriggerRequest,
     Task,
+    UpdateTaskRequest,
     WellnessCreateRequest,
     WellnessEntryOut,
 )
@@ -244,6 +246,37 @@ def create_task(
     household = _require_household(db, household_id)
     return care_service.create_task(db, household, actor, body)
 
+@router.patch(
+    "/households/{household_id}/tasks/{task_id}",
+    response_model=Task,
+    operation_id="updateTask",
+    responses=PROBLEM_RESPONSES,
+)
+def update_task(
+    household_id: str,
+    task_id: str,
+    body: UpdateTaskRequest,
+    actor: HouseholdMember = Depends(require_caregiver),
+    db: Session = Depends(get_db),
+) -> Task:
+    household = _require_household(db, household_id)
+    return care_service.update_task(db, household, actor, task_id, body)
+
+@router.delete(
+    "/households/{household_id}/tasks/{task_id}",
+    response_model=DeleteTaskOut,
+    operation_id="deleteTask",
+    responses=PROBLEM_RESPONSES,
+)
+def delete_task(
+    household_id: str,
+    task_id: str,
+    actor: HouseholdMember = Depends(require_caregiver),
+    db: Session = Depends(get_db),
+) -> DeleteTaskOut:
+    household = _require_household(db, household_id)
+    return care_service.delete_task(db, household, actor, task_id)
+
 @router.post(
     "/households/{household_id}/tasks/{task_id}/handovers",
     response_model=Task,
@@ -301,7 +334,7 @@ def complete_task(
     household_id: str,
     task_id: str,
     body: Change,
-    actor: HouseholdMember = Depends(require_caregiver),
+    actor: HouseholdMember = Depends(get_verified_actor),
     db: Session = Depends(get_db),
 ) -> Task:
     household = _require_household(db, household_id)

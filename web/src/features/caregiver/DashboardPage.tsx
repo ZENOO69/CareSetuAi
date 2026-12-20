@@ -74,13 +74,16 @@ export function DashboardPage() {
     [items, selectedTaskId],
   );
 
+  const todayIstDate = data?.local_date ?? demoClockIso.slice(0, 10);
   const openTasks = sortedTasks.filter((task) => task.status === 'open');
+  const todayOpenTasks = openTasks.filter((task) => task.due_at.slice(0, 10) <= todayIstDate);
+  const upcomingOpenTasks = openTasks.filter((task) => task.due_at.slice(0, 10) > todayIstDate);
   const completedTasks = sortedTasks.filter((task) => task.status === 'done');
-  const overdueTasks = sortedTasks.filter((task) => isTaskOverdue(task, demoClockIso));
+  const overdueTasks = todayOpenTasks.filter((task) => isTaskOverdue(task, demoClockIso));
   const incomingHandovers = data
     ? data.items.filter((task) => task.pending_handover?.recipient.id === data.viewer.id)
     : [];
-  const nextOpenTask = openTasks[0] ?? null;
+  const nextOpenTask = todayOpenTasks[0] ?? openTasks[0] ?? null;
   const latestWellness = wellnessEntries?.[0] ?? null;
   const latestSos = sosAlerts?.[0] ?? null;
 
@@ -265,9 +268,11 @@ export function DashboardPage() {
                       <p className="text-xs font-medium text-[var(--text-muted)]">Open</p>
                       <p className="text-2xl font-semibold tracking-tight">{openTasks.length}</p>
                       <p className="text-xs text-[var(--text-secondary)]">
-                        {nextOpenTask
-                          ? `Next ${formatTimeInZone(nextOpenTask.due_at, data.time_zone, locale)}`
-                          : 'All tasks covered'}
+                        {upcomingOpenTasks.length > 0
+                          ? `${todayOpenTasks.length} today · ${upcomingOpenTasks.length} upcoming`
+                          : nextOpenTask
+                            ? `Next ${formatTimeInZone(nextOpenTask.due_at, data.time_zone, locale)}`
+                            : 'All tasks covered'}
                       </p>
                     </CardContent>
                   </Card>
@@ -377,19 +382,33 @@ export function DashboardPage() {
                                 overdue ? 'bg-[var(--status-danger-soft)]/35' : ''
                               }`}
                             >
-                              <div className="space-y-1">
-                                <div className="flex flex-wrap items-center gap-2">
-                                  <StatusBadge task={task} nowIso={demoClockIso} />
-                                  <span className="text-xs capitalize text-[var(--text-muted)]">
-                                    {task.kind} · {task.due_at.slice(0, 10)} · v{task.version}
-                                  </span>
+                                <div className="space-y-1">
+                                  <div className="flex flex-wrap items-center gap-2">
+                                    <StatusBadge task={task} nowIso={demoClockIso} />
+                                    {task.priority && task.priority !== 'medium' && (
+                                      <Badge
+                                        variant={task.priority === 'urgent' ? 'danger' : 'warning'}
+                                        className="capitalize"
+                                      >
+                                        {task.priority}
+                                      </Badge>
+                                    )}
+                                    <span className="text-xs capitalize text-[var(--text-muted)]">
+                                      {task.kind} · {task.due_at.slice(0, 10)} · v{task.version}
+                                    </span>
+                                  </div>
+                                  <p className="font-semibold text-[var(--text-primary)]">{task.title}</p>
+                                  {task.description && (
+                                    <p className="text-xs text-[var(--text-secondary)]">{task.description}</p>
+                                  )}
+                                  <p className="text-sm text-[var(--text-secondary)]">
+                                    {formatTimeInZone(task.due_at, data.time_zone, locale)} ·{' '}
+                                    <span>{task.owner.name}</span>
+                                    {task.consumer && task.consumer.id !== task.owner.id
+                                      ? ` · For ${task.consumer.name}`
+                                      : ''}
+                                  </p>
                                 </div>
-                                <p className="font-semibold text-[var(--text-primary)]">{task.title}</p>
-                                <p className="text-sm text-[var(--text-secondary)]">
-                                  {formatTimeInZone(task.due_at, data.time_zone, locale)} ·{' '}
-                                  <span>{task.owner.name}</span>
-                                </p>
-                              </div>
 
                               <Button
                                 variant="outline"

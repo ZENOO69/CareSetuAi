@@ -10,6 +10,9 @@ export type Change = components['schemas']['Change'];
 export type Problem = components['schemas']['Problem'];
 
 export type CreateTaskRequest = components['schemas']['CreateTaskRequest'];
+export type UpdateTaskRequest = components['schemas']['UpdateTaskRequest'];
+export type DeleteTaskOut = components['schemas']['DeleteTaskOut'];
+export type TaskPriority = NonNullable<Task['priority']>;
 export type MemberDetail = components['schemas']['MemberDetail'];
 export type InviteCaregiverRequest = components['schemas']['InviteCaregiverRequest'];
 export type WellnessCreateRequest = components['schemas']['WellnessCreateRequest'];

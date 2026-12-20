@@ -504,4 +504,344 @@ test.describe('Elder Care AI — Live Render API & Production E2E Verification',
     expect(pageErrors, `Uncaught page errors: ${pageErrors.join(' | ')}`).toEqual([]);
     expect(failedApiCalls, `5xx API failures: ${failedApiCalls.join(' | ')}`).toEqual([]);
   });
+
+  test('verifies Caretaker <-> Consumer two-browser real-time task CRUD, tomorrow reschedule, reconnect & isolation', async ({
+    browser,
+    request,
+  }) => {
+    test.setTimeout(300_000);
+    const stamp = Date.now();
+    const password = `SyncLive#${stamp}`;
+    const cgEmail = `sync.cg.${stamp}@example.com`;
+    const elEmail = `sync.el.${stamp}@example.com`;
+    const strangerEmail = `sync.stranger.${stamp}@example.com`;
+
+    const cgReg = await request.post(`${LIVE_API_URL}/api/v1/auth/register`, {
+      data: {
+        full_name: 'Prajwalit Sync Caregiver',
+        email: cgEmail,
+        password,
+        role: 'caregiver',
+        organization_name: `Sync Live Villa ${stamp}`,
+        ...(ALLOW_LOCAL_LIVE ? { household_id: `home-sync-${stamp}` } : {}),
+        elder_name: 'Dadaji Sync Consumer',
+        preferred_language: 'en',
+      },
+    });
+    expect(cgReg.status()).toBe(201);
+    const cgAuth = await cgReg.json();
+    const hhId: string = cgAuth.account.household_id;
+
+    const elReg = await request.post(`${LIVE_API_URL}/api/v1/auth/register`, {
+      data: {
+        full_name: 'Dadaji Sync Consumer',
+        email: elEmail,
+        password,
+        role: 'older_adult',
+        organization_name: `Sync Live Villa ${stamp}`,
+        household_id: hhId,
+        preferred_language: 'en',
+      },
+    });
+    expect(elReg.status()).toBe(201);
+    const elAuth = await elReg.json();
+    const elMemberId: string = elAuth.account.member_id;
+
+    const strangerReg = await request.post(`${LIVE_API_URL}/api/v1/auth/register`, {
+      data: {
+        full_name: 'Unrelated Elder',
+        email: strangerEmail,
+        password,
+        role: 'older_adult',
+        organization_name: `Isolated Villa ${stamp}`,
+        ...(ALLOW_LOCAL_LIVE ? { household_id: `home-iso-other-${stamp}` } : {}),
+        preferred_language: 'en',
+      },
+    });
+    expect(strangerReg.status()).toBe(201);
+    const strangerAuth = await strangerReg.json();
+    const strangerToken: string = strangerAuth.access_token;
+
+    const istDateFmt = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Kolkata',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    });
+    const istTimeFmt = new Intl.DateTimeFormat('en-GB', {
+      timeZone: 'Asia/Kolkata',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+    });
+    const now = new Date();
+    const todayIst = istDateFmt.format(now);
+    const tomorrowIst = istDateFmt.format(new Date(Date.parse(`${todayIst}T12:00:00Z`) + 86_400_000));
+    const [hhStr, mmStr] = istTimeFmt.format(now).split(':');
+    const nowMins = Number(hhStr) * 60 + Number(mmStr);
+    const createMins = Math.min(23 * 60 + 48, nowMins + 10);
+    const updateMins = Math.min(23 * 60 + 58, createMins + 10);
+    const fmtMins = (total: number) =>
+      `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
+    const createTimeIst = fmtMins(createMins);
+    const updateTimeIst = fmtMins(updateMins);
+
+    const caregiverContext = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    const elderContext = await browser.newContext({ viewport: { width: 1366, height: 860 } });
+    const pageErrors: string[] = [];
+    const failedApiCalls: string[] = [];
+
+    const caregiverPage = await caregiverContext.newPage();
+    caregiverPage.on('pageerror', (err) => pageErrors.push(`Caregiver pageerror: ${err.message}`));
+    caregiverPage.on('response', (res) => {
+      if (res.status() >= 500) {
+        failedApiCalls.push(`Caregiver HTTP ${res.status()} ${res.url()}`);
+      }
+    });
+
+    const elderPage = await elderContext.newPage();
+    elderPage.on('pageerror', (err) => pageErrors.push(`Elder pageerror: ${err.message}`));
+    elderPage.on('response', (res) => {
+      if (res.status() >= 500) {
+        failedApiCalls.push(`Elder HTTP ${res.status()} ${res.url()}`);
+      }
+    });
+
+    const loginCaregiver = async () => {
+      await caregiverPage.goto('/login/caregiver');
+      await caregiverPage.fill('#auth-login-email-caregiver', cgEmail);
+      await caregiverPage.fill('#auth-login-password-caregiver', password);
+      await caregiverPage.locator('form button[type="submit"]').click();
+      await caregiverPage.waitForURL('**/dashboard', { timeout: 30_000 });
+    };
+
+    const loginElder = async () => {
+      await elderPage.goto('/login/elder');
+      await elderPage.fill('#auth-login-email-older_adult', elEmail);
+      await elderPage.fill('#auth-login-password-older_adult', password);
+      await elderPage.locator('form button[type="submit"]').click();
+      await elderPage.waitForURL('**/my-day', { timeout: 30_000 });
+      await expect(elderPage.getByLabel('Consumer task statistics')).toBeVisible({ timeout: 20_000 });
+    };
+
+    await Promise.all([loginCaregiver(), loginElder()]);
+
+    const elderStats = elderPage.getByLabel('Consumer task statistics');
+    await expect(elderStats).toContainText(/Pending Today\s*0/, { timeout: 15_000 });
+
+    await caregiverPage.goto('/schedule');
+    await expect(caregiverPage.locator('#sched-title')).toBeVisible({ timeout: 20_000 });
+
+    await caregiverPage.fill('#sched-title', 'Morning Walk');
+    await caregiverPage.fill('#sched-description', 'Complete morning walk');
+    await caregiverPage.fill('#sched-date', todayIst);
+    await caregiverPage.fill('#sched-time', createTimeIst);
+    await caregiverPage.selectOption('#sched-kind', 'routine');
+    await caregiverPage.selectOption('#sched-priority', 'high');
+    await caregiverPage.selectOption('#sched-owner', elMemberId);
+    await caregiverPage.selectOption('#sched-consumer', elMemberId);
+
+    const createPostPromise = caregiverPage.waitForResponse(
+      (res) => res.url().includes(`/api/v1/households/${hhId}/tasks`) && res.request().method() === 'POST',
+      { timeout: 30_000 },
+    );
+    await caregiverPage.getByRole('button', { name: /Add to schedule/i }).click();
+    const createPostRes = await createPostPromise;
+    expect(createPostRes.status()).toBe(201);
+    const tCreateCommitted = Date.now();
+
+    await expect(elderPage.getByText('Morning Walk').first()).toBeVisible({ timeout: 15_000 });
+    await expect(elderPage.getByText('Complete morning walk').first()).toBeVisible({ timeout: 15_000 });
+    await expect(elderStats).toContainText(/Pending Today\s*1/, { timeout: 10_000 });
+    await expect(elderStats).toContainText(/Total Tasks\s*1/, { timeout: 10_000 });
+    const syncCreateMs = Date.now() - tCreateCommitted;
+    console.log(`[SYNC] TEST 1 CREATE_MS=${syncCreateMs}`);
+
+    await caregiverPage.goto('/dashboard');
+    await expect(caregiverPage.getByText('Morning Walk').first()).toBeVisible({ timeout: 15_000 });
+    await caregiverPage.screenshot({
+      path: path.join(ARTIFACTS_DIR, 'sync-caretaker-dashboard.png'),
+      fullPage: false,
+    });
+    await elderPage.screenshot({
+      path: path.join(ARTIFACTS_DIR, 'sync-consumer-dashboard.png'),
+      fullPage: false,
+    });
+
+    await caregiverPage.goto('/schedule');
+    await caregiverPage.locator('button[aria-label="Edit or manage Morning Walk"]').click();
+    await caregiverPage.getByRole('button', { name: /Edit \/ Reschedule/i }).click();
+    await caregiverPage.fill('#edit-task-title', 'Evening Walk');
+    await caregiverPage.fill('#edit-task-time', updateTimeIst);
+    await caregiverPage.selectOption('#edit-task-priority', 'urgent');
+
+    const patchPromise = caregiverPage.waitForResponse(
+      (res) => res.url().includes(`/api/v1/households/${hhId}/tasks/`) && res.request().method() === 'PATCH',
+      { timeout: 30_000 },
+    );
+    await caregiverPage.getByRole('button', { name: /Save Changes/i }).click();
+    const patchRes = await patchPromise;
+    expect(patchRes.status()).toBe(200);
+    const tUpdateCommitted = Date.now();
+
+    await expect(elderPage.getByText('Evening Walk').first()).toBeVisible({ timeout: 15_000 });
+    await expect(elderPage.getByText('Morning Walk')).toHaveCount(0, { timeout: 15_000 });
+    const syncUpdateMs = Date.now() - tUpdateCommitted;
+    console.log(`[SYNC] TEST 2 UPDATE_MS=${syncUpdateMs}`);
+
+    const dialogAfterEdit = caregiverPage.getByRole('dialog');
+    if (await dialogAfterEdit.isVisible()) {
+      await caregiverPage.keyboard.press('Escape');
+    }
+
+    const completePromise = elderPage.waitForResponse(
+      (res) => res.url().includes('/complete') && res.request().method() === 'POST',
+      { timeout: 30_000 },
+    );
+    await elderPage.getByRole('button', { name: /Mark Completed/i }).first().click();
+    const completeRes = await completePromise;
+    expect(completeRes.status()).toBe(200);
+    const tCompleteCommitted = Date.now();
+
+    await expect(elderStats).toContainText(/Completed\s*1/, { timeout: 15_000 });
+    await expect(elderStats).toContainText(/Pending Today\s*0/, { timeout: 15_000 });
+    const cgEveningRow = caregiverPage.locator('li', { hasText: 'Evening Walk' }).first();
+    await expect(cgEveningRow).toBeVisible({ timeout: 15_000 });
+    await expect(cgEveningRow).toContainText(/Done/i, { timeout: 15_000 });
+    const syncCompleteMs = Date.now() - tCompleteCommitted;
+    console.log(`[SYNC] TEST 3 COMPLETE_MS=${syncCompleteMs}`);
+
+    await caregiverPage.fill('#sched-title', 'Physio Stretch');
+    await caregiverPage.fill('#sched-description', 'Gentle evening knee stretch');
+    await caregiverPage.fill('#sched-date', todayIst);
+    await caregiverPage.fill('#sched-time', updateTimeIst);
+    await caregiverPage.selectOption('#sched-kind', 'routine');
+    await caregiverPage.selectOption('#sched-priority', 'medium');
+    await caregiverPage.selectOption('#sched-owner', elMemberId);
+    await caregiverPage.selectOption('#sched-consumer', elMemberId);
+    const physioPostPromise = caregiverPage.waitForResponse(
+      (res) => res.url().includes(`/api/v1/households/${hhId}/tasks`) && res.request().method() === 'POST',
+      { timeout: 30_000 },
+    );
+    await caregiverPage.getByRole('button', { name: /Add to schedule/i }).click();
+    expect((await physioPostPromise).status()).toBe(201);
+    await expect(elderPage.getByText('Physio Stretch').first()).toBeVisible({ timeout: 15_000 });
+    await expect(elderStats).toContainText(/Pending Today\s*1/, { timeout: 15_000 });
+
+    await caregiverPage.locator('button[aria-label="Edit or manage Physio Stretch"]').click();
+    await caregiverPage.getByRole('button', { name: /Edit \/ Reschedule/i }).click();
+    await caregiverPage.fill('#edit-task-date', tomorrowIst);
+    const reschedPromise = caregiverPage.waitForResponse(
+      (res) => res.url().includes(`/api/v1/households/${hhId}/tasks/`) && res.request().method() === 'PATCH',
+      { timeout: 30_000 },
+    );
+    await caregiverPage.getByRole('button', { name: /Save Changes/i }).click();
+    expect((await reschedPromise).status()).toBe(200);
+    const tReschedCommitted = Date.now();
+
+    await expect(elderStats).toContainText(/Pending Today\s*0/, { timeout: 15_000 });
+    await expect(elderStats).toContainText(/Upcoming \/ Tomorrow\s*1/, { timeout: 15_000 });
+    await expect(elderPage.getByText(/Tomorrow & Upcoming Schedule/i)).toBeVisible({ timeout: 15_000 });
+    await expect(elderPage.getByText('Physio Stretch').first()).toBeVisible({ timeout: 15_000 });
+    const syncReschedMs = Date.now() - tReschedCommitted;
+    console.log(`[SYNC] TEST 4 RESCHEDULE_MS=${syncReschedMs}`);
+
+    await elderPage.screenshot({
+      path: path.join(ARTIFACTS_DIR, 'sync-tomorrow-reschedule.png'),
+      fullPage: false,
+    });
+
+    if (await dialogAfterEdit.isVisible()) {
+      await caregiverPage.keyboard.press('Escape');
+    }
+
+    const delPromise = caregiverPage.waitForResponse(
+      (res) => res.url().includes(`/api/v1/households/${hhId}/tasks/`) && res.request().method() === 'DELETE',
+      { timeout: 30_000 },
+    );
+    await caregiverPage.locator('button[aria-label="Delete Physio Stretch"]').click();
+    expect((await delPromise).status()).toBe(200);
+    const tDeleteCommitted = Date.now();
+
+    await expect(elderPage.getByText('Physio Stretch')).toHaveCount(0, { timeout: 15_000 });
+    await expect(elderStats).toContainText(/Upcoming \/ Tomorrow\s*0/, { timeout: 15_000 });
+    const syncDeleteMs = Date.now() - tDeleteCommitted;
+    console.log(`[SYNC] TEST 5 DELETE_MS=${syncDeleteMs}`);
+
+    await caregiverPage.fill('#sched-title', 'Persistent Evening Tea');
+    await caregiverPage.fill('#sched-description', 'Herbal tea after rest');
+    await caregiverPage.fill('#sched-date', todayIst);
+    await caregiverPage.fill('#sched-time', updateTimeIst);
+    await caregiverPage.selectOption('#sched-kind', 'routine');
+    await caregiverPage.selectOption('#sched-priority', 'low');
+    await caregiverPage.selectOption('#sched-owner', elMemberId);
+    await caregiverPage.selectOption('#sched-consumer', elMemberId);
+    const persistPost = caregiverPage.waitForResponse(
+      (res) => res.url().includes(`/api/v1/households/${hhId}/tasks`) && res.request().method() === 'POST',
+      { timeout: 30_000 },
+    );
+    await caregiverPage.getByRole('button', { name: /Add to schedule/i }).click();
+    expect((await persistPost).status()).toBe(201);
+    await expect(elderPage.getByText('Persistent Evening Tea').first()).toBeVisible({ timeout: 15_000 });
+
+    await Promise.all([caregiverPage.reload(), elderPage.reload()]);
+    await expect(caregiverPage.getByText('Persistent Evening Tea').first()).toBeVisible({ timeout: 20_000 });
+    await expect(elderPage.getByText('Persistent Evening Tea').first()).toBeVisible({ timeout: 20_000 });
+
+    await caregiverPage.getByRole('button', { name: /Sign out/i }).first().click();
+    await elderPage.getByRole('button', { name: /Sign out/i }).first().click();
+    await Promise.all([loginCaregiver(), loginElder()]);
+    await caregiverPage.goto('/schedule');
+    await expect(caregiverPage.getByText('Persistent Evening Tea').first()).toBeVisible({ timeout: 20_000 });
+    await expect(elderPage.getByText('Persistent Evening Tea').first()).toBeVisible({ timeout: 20_000 });
+
+    await elderContext.setOffline(true);
+    await elderPage.waitForTimeout(1_000);
+    await caregiverPage.fill('#sched-title', 'Reconnect Hydration Check');
+    await caregiverPage.fill('#sched-description', 'Drink warm water');
+    await caregiverPage.fill('#sched-date', todayIst);
+    await caregiverPage.fill('#sched-time', updateTimeIst);
+    await caregiverPage.selectOption('#sched-kind', 'routine');
+    await caregiverPage.selectOption('#sched-priority', 'medium');
+    await caregiverPage.selectOption('#sched-owner', elMemberId);
+    await caregiverPage.selectOption('#sched-consumer', elMemberId);
+    const offlinePost = caregiverPage.waitForResponse(
+      (res) => res.url().includes(`/api/v1/households/${hhId}/tasks`) && res.request().method() === 'POST',
+      { timeout: 30_000 },
+    );
+    await caregiverPage.getByRole('button', { name: /Add to schedule/i }).click();
+    expect((await offlinePost).status()).toBe(201);
+    const tReconnectStart = Date.now();
+    await elderContext.setOffline(false);
+
+    await expect(elderPage.getByText('Reconnect Hydration Check').first()).toBeVisible({ timeout: 20_000 });
+    const syncReconnectMs = Date.now() - tReconnectStart;
+    console.log(`[SYNC] TEST 7 RECONNECT_MS=${syncReconnectMs}`);
+
+    const strangerContext = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+    const strangerPage = await strangerContext.newPage();
+    strangerPage.on('pageerror', (err) => pageErrors.push(`Stranger pageerror: ${err.message}`));
+    await strangerPage.goto('/login/elder');
+    await strangerPage.fill('#auth-login-email-older_adult', strangerEmail);
+    await strangerPage.fill('#auth-login-password-older_adult', password);
+    await strangerPage.locator('form button[type="submit"]').click();
+    await strangerPage.waitForURL('**/my-day', { timeout: 30_000 });
+    await expect(strangerPage.getByLabel('Consumer task statistics')).toContainText(/Total Tasks\s*0/, {
+      timeout: 15_000,
+    });
+    await expect(strangerPage.getByText('Persistent Evening Tea')).toHaveCount(0);
+    await expect(strangerPage.getByText('Reconnect Hydration Check')).toHaveCount(0);
+
+    const crossHouseholdGet = await request.get(`${LIVE_API_URL}/api/v1/households/${hhId}/today`, {
+      headers: { Authorization: `Bearer ${strangerToken}` },
+    });
+    expect(crossHouseholdGet.status()).toBe(403);
+
+    await strangerContext.close();
+    await elderContext.close();
+    await caregiverContext.close();
+
+    expect(pageErrors, `Uncaught page errors: ${pageErrors.join(' | ')}`).toEqual([]);
+    expect(failedApiCalls, `5xx API failures: ${failedApiCalls.join(' | ')}`).toEqual([]);
+  });
 });

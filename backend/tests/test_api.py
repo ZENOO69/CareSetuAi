@@ -1157,6 +1157,204 @@ def test_production_register_with_fk_enforcement_and_401_before_404(monkeypatch)
         get_settings.cache_clear()
 
 
+def test_caretaker_to_consumer_task_crud_ws_sync_and_rbac(monkeypatch):
+    from fastapi.testclient import TestClient as LiveClient
+    from app.core.config import get_settings
+    from app.main import app as fastapi_app
+
+    monkeypatch.setenv("APP_ENV", "production")
+    monkeypatch.setenv("CARE_ENCRYPTION_KEY", os.environ["CARE_ENCRYPTION_KEY"])
+    monkeypatch.setenv("CARETAKER_ACCESS_CODE", "ProdSyncSecret99!")
+    monkeypatch.setenv("ALLOWED_ORIGINS", "https://elder-care-ai-web.onrender.com")
+    get_settings.cache_clear()
+    try:
+        with LiveClient(fastapi_app) as live_client:
+            cg_reg = live_client.post(
+                "/api/v1/auth/register",
+                json={
+                    "full_name": "Sync Caregiver",
+                    "email": "sync.cg@family.org",
+                    "password": "StrongPassword123",
+                    "role": "caregiver",
+                    "organization_name": "Sharma Sync Home",
+                    "preferred_language": "en",
+                },
+            )
+            assert cg_reg.status_code == 201
+            cg_data = cg_reg.json()
+            hh_id = cg_data["account"]["household_id"]
+            cg_headers = {"Authorization": f"Bearer {cg_data['access_token']}"}
+
+            invited = live_client.post(
+                f"/api/v1/households/{hh_id}/members",
+                headers=cg_headers,
+                json={
+                    "name": "Ramesh Elder",
+                    "email": "ramesh.sync@family.org",
+                    "role": "older_adult",
+                },
+            )
+            assert invited.status_code == 201
+            invited_id = invited.json()["id"]
+
+            elder_reg = live_client.post(
+                "/api/v1/auth/register",
+                json={
+                    "full_name": "Ramesh Elder",
+                    "email": "ramesh.sync@family.org",
+                    "password": "StrongPassword123",
+                    "role": "older_adult",
+                    "organization_name": "Ignored Home Name",
+                    "preferred_language": "en",
+                },
+            )
+            assert elder_reg.status_code == 201
+            elder_data = elder_reg.json()
+            assert elder_data["account"]["household_id"] == hh_id
+            assert elder_data["account"]["member_id"] == invited_id
+            elder_token = elder_data["access_token"]
+            elder_headers = {"Authorization": f"Bearer {elder_token}"}
+
+            other_reg = live_client.post(
+                "/api/v1/auth/register",
+                json={
+                    "full_name": "Unrelated Elder",
+                    "email": "unrelated.sync@family.org",
+                    "password": "StrongPassword123",
+                    "role": "older_adult",
+                    "organization_name": "Other Home",
+                    "preferred_language": "en",
+                },
+            )
+            assert other_reg.status_code == 201
+            other_headers = {"Authorization": f"Bearer {other_reg.json()['access_token']}"}
+
+            with live_client.websocket_connect(
+                f"/api/v1/ws/households/{hh_id}/emergencies?token={elder_token}"
+            ) as elder_ws:
+                snap = elder_ws.receive_json()
+                assert snap["event"] == "snapshot"
+
+                created = live_client.post(
+                    f"/api/v1/households/{hh_id}/tasks",
+                    headers=cg_headers,
+                    json={
+                        "title": "Morning Walk",
+                        "description": "Complete morning walk",
+                        "kind": "routine",
+                        "priority": "high",
+                        "due_at": "2026-12-20T09:30:00+05:30",
+                        "owner_id": invited_id,
+                        "consumer_id": invited_id,
+                    },
+                )
+                assert created.status_code == 201
+                task_id = created.json()["id"]
+                assert created.json()["consumer"]["id"] == invited_id
+                assert created.json()["created_by"]["id"] == cg_data["account"]["member_id"]
+                assert created.json()["priority"] == "high"
+                assert created.json()["description"] == "Complete morning walk"
+
+                ws_evt1 = elder_ws.receive_json()
+                assert ws_evt1["event"] == "schedule.updated"
+                assert ws_evt1["task_id"] == task_id
+
+                elder_view1 = live_client.get(f"/api/v1/households/{hh_id}/today", headers=elder_headers)
+                assert elder_view1.status_code == 200
+                assert any(item["title"] == "Morning Walk" for item in elder_view1.json()["items"])
+
+                assert (
+                    live_client.get(f"/api/v1/households/{hh_id}/today", headers=other_headers).status_code
+                    == 403
+                )
+
+                updated = live_client.patch(
+                    f"/api/v1/households/{hh_id}/tasks/{task_id}",
+                    headers=cg_headers,
+                    json={
+                        "expected_version": 1,
+                        "title": "Evening Walk",
+                        "priority": "urgent",
+                        "due_at": "2026-12-21T18:30:00+05:30",
+                    },
+                )
+                assert updated.status_code == 200
+                assert updated.json()["title"] == "Evening Walk"
+                assert updated.json()["priority"] == "urgent"
+                assert updated.json()["version"] == 2
+
+                ws_evt2 = elder_ws.receive_json()
+                assert ws_evt2["event"] == "schedule.updated"
+
+                stale_patch = live_client.patch(
+                    f"/api/v1/households/{hh_id}/tasks/{task_id}",
+                    headers=cg_headers,
+                    json={"expected_version": 1, "title": "Stale Title"},
+                )
+                assert stale_patch.status_code == 409
+
+                elder_edit_blocked = live_client.patch(
+                    f"/api/v1/households/{hh_id}/tasks/{task_id}",
+                    headers=elder_headers,
+                    json={"expected_version": 2, "title": "Elder Hacked Title"},
+                )
+                assert elder_edit_blocked.status_code == 403
+
+                elder_done = live_client.post(
+                    f"/api/v1/households/{hh_id}/tasks/{task_id}/complete",
+                    headers=elder_headers,
+                    json={"expected_version": 2},
+                )
+                assert elder_done.status_code == 200
+                assert elder_done.json()["status"] == "done"
+                assert elder_done.json()["version"] == 3
+
+                ws_evt3 = elder_ws.receive_json()
+                assert ws_evt3["event"] == "schedule.updated"
+
+                caregiver_only = live_client.post(
+                    f"/api/v1/households/{hh_id}/tasks",
+                    headers=cg_headers,
+                    json={
+                        "title": "Pharmacy Pickup",
+                        "kind": "household",
+                        "due_at": "2026-12-20T12:00:00+05:30",
+                        "owner_id": cg_data["account"]["member_id"],
+                        "consumer_id": cg_data["account"]["member_id"],
+                    },
+                )
+                assert caregiver_only.status_code == 201
+                cg_only_id = caregiver_only.json()["id"]
+                assert (
+                    live_client.post(
+                        f"/api/v1/households/{hh_id}/tasks/{cg_only_id}/complete",
+                        headers=elder_headers,
+                        json={"expected_version": 1},
+                    ).status_code
+                    == 403
+                )
+
+                assert (
+                    live_client.delete(
+                        f"/api/v1/households/{hh_id}/tasks/{task_id}",
+                        headers=elder_headers,
+                    ).status_code
+                    == 403
+                )
+                deleted = live_client.delete(
+                    f"/api/v1/households/{hh_id}/tasks/{task_id}",
+                    headers=cg_headers,
+                )
+                assert deleted.status_code == 200
+                assert deleted.json()["deleted"] is True
+
+                elder_after = live_client.get(f"/api/v1/households/{hh_id}/today", headers=elder_headers)
+                assert all(item["id"] != task_id for item in elder_after.json()["items"])
+    finally:
+        get_settings.cache_clear()
+
+
+
 
 
 

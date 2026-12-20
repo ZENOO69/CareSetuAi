@@ -190,17 +190,23 @@ export function TodayView() {
                             <h3 className="text-base font-semibold text-[var(--text-primary)]">
                               {task.title}
                             </h3>
+                            {task.description && (
+                              <p className="text-xs text-[var(--text-secondary)]">{task.description}</p>
+                            )}
                             <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-[var(--text-secondary)]">
                               <span>
                                 {t.today.whenLabel}:{' '}
                                 <strong className="font-medium text-[var(--text-primary)]">
-                                  {formatTimeInZone(task.due_at, data.time_zone, locale)}
+                                  {task.due_at.slice(0, 10)} · {formatTimeInZone(task.due_at, data.time_zone, locale)}
                                 </strong>
                               </span>
                               <span>
                                 {t.today.responsiblePrefix}:{' '}
                                 <strong className="font-medium text-[var(--text-primary)]">
                                   {task.owner.name}
+                                  {task.consumer && task.consumer.id !== task.owner.id
+                                    ? ` → ${task.consumer.name}`
+                                    : ''}
                                 </strong>
                               </span>
                               {task.completed_at && (

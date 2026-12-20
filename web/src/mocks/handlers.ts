@@ -23,6 +23,7 @@ import type {
   SimpleChatResponse,
   SosTriggerRequest,
   Task,
+  UpdateTaskRequest,
   WellnessCreateRequest,
 } from '@/types/domain';
 import {
@@ -35,6 +36,7 @@ import {
   addDemoWellness,
   allocateHandoverId,
   cancelDemoEmergency,
+  deleteDemoTask,
   getDemoAccountByToken,
   getDemoDayPlan,
   getDemoEmergencies,
@@ -120,13 +122,23 @@ export const handlers = [
     );
     if (!owner) return problem(422, 'Select an active caregiver or family elder in this household.');
 
+    const consumerMember = body.consumer_id
+      ? getDemoMembers().find((m) => m.id === body.consumer_id && m.active)
+      : owner.role === 'older_adult'
+        ? owner
+        : getDemoMembers().find((m) => m.role === 'older_adult' && m.active);
+
     const created = addDemoTask(
       {
         id: `task-${Date.now()}`,
         title: body.title,
+        description: body.description ?? null,
         kind: body.kind,
+        priority: body.priority ?? 'medium',
         due_at: body.due_at,
         owner: { id: owner.id, name: owner.name },
+        created_by: { id: actor.id, name: actor.name },
+        consumer: consumerMember ? { id: consumerMember.id, name: consumerMember.name } : null,
         status: 'open',
         version: 1,
         pending_handover: null,
@@ -135,6 +147,77 @@ export const handlers = [
       actor.name,
     );
     return HttpResponse.json(created, { status: 201 });
+  }),
+
+  http.patch('http://*/api/v1/households/:householdId/tasks/:taskId', async ({ params, request }) => {
+    await applyDelay();
+    const actorId = resolveActorId(request);
+    if (!actorId) return problem(401, 'Missing or invalid sign-in.');
+    if (params.householdId !== DEMO_HOUSEHOLD_ID) {
+      return problem(404, 'Resource unavailable in this household.');
+    }
+    const actor = DEMO_ACTORS[actorId];
+    if (actor.role !== 'caregiver') {
+      return problem(403, 'Elderly family member accounts have read-only schedule access; caregivers edit tasks.');
+    }
+    const task = getDemoTasks().find((item) => item.id === params.taskId);
+    if (!task) return problem(404, 'Resource unavailable in this household.');
+    const body = (await request.json()) as UpdateTaskRequest;
+    if (body.expected_version !== task.version) {
+      return problem(
+        409,
+        `This task changed to version ${task.version} (currently assigned to ${task.owner.name}). Reload today before trying again.`,
+      );
+    }
+    const members = getDemoMembers();
+    const nextOwner = body.owner_id ? members.find((m) => m.id === body.owner_id && m.active) : null;
+    const nextConsumer = body.consumer_id
+      ? members.find((m) => m.id === body.consumer_id && m.active)
+      : null;
+    const nextStatus = body.status ?? task.status;
+    const nextTask: Task = {
+      ...task,
+      title: body.title?.trim() || task.title,
+      description: body.description !== undefined ? body.description || null : task.description ?? null,
+      kind: body.kind ?? task.kind,
+      priority: body.priority ?? task.priority ?? 'medium',
+      due_at: body.due_at ?? task.due_at,
+      owner: nextOwner ? { id: nextOwner.id, name: nextOwner.name } : task.owner,
+      consumer: nextConsumer ? { id: nextConsumer.id, name: nextConsumer.name } : task.consumer ?? null,
+      status: nextStatus,
+      version: task.version + 1,
+      completed_at: nextStatus === 'done' ? '2027-01-10T16:58:00+05:30' : null,
+    };
+    return HttpResponse.json(
+      updateDemoTask(nextTask, {
+        taskId: nextTask.id,
+        taskTitle: nextTask.title,
+        summary: `Updated '${nextTask.title}' (v${nextTask.version})`,
+        actorName: actor.name,
+        at: '2027-01-10T16:58:00+05:30',
+        version: nextTask.version,
+      }),
+      { status: 200 },
+    );
+  }),
+
+  http.delete('http://*/api/v1/households/:householdId/tasks/:taskId', async ({ params, request }) => {
+    await applyDelay();
+    const actorId = resolveActorId(request);
+    if (!actorId) return problem(401, 'Missing or invalid sign-in.');
+    if (params.householdId !== DEMO_HOUSEHOLD_ID) {
+      return problem(404, 'Resource unavailable in this household.');
+    }
+    const actor = DEMO_ACTORS[actorId];
+    if (actor.role !== 'caregiver') {
+      return problem(403, 'Elderly family member accounts have read-only schedule access; caregivers delete tasks.');
+    }
+    const removed = deleteDemoTask(String(params.taskId), actor.name);
+    if (!removed) return problem(404, 'Resource unavailable in this household.');
+    return HttpResponse.json(
+      { deleted: true, id: removed.id, household_id: DEMO_HOUSEHOLD_ID, version: removed.version },
+      { status: 200 },
+    );
   }),
 
   http.post(
@@ -264,12 +347,13 @@ export const handlers = [
         return problem(404, 'Resource unavailable in this household.');
       }
       const actor = DEMO_ACTORS[actorId];
-      if (actor.role !== 'caregiver') return problem(403, 'Action outside viewer permissions.');
-
       const task = getDemoTasks().find((item) => item.id === params.taskId);
       if (!task) return problem(404, 'Resource unavailable in this household.');
-      if (task.owner.id !== actorId) {
-        return problem(403, 'Only the current responsible caregiver can mark this task done.');
+      const isAssignedConsumer =
+        actor.role === 'older_adult' && (task.owner.id === actorId || task.consumer?.id === actorId);
+      const isResponsibleCaregiver = actor.role === 'caregiver' && task.owner.id === actorId;
+      if (!isAssignedConsumer && !isResponsibleCaregiver) {
+        return problem(403, 'Only the assigned person or responsible caregiver can mark this task done.');
       }
 
       const body = (await request.json()) as Change;
@@ -321,9 +405,16 @@ export const handlers = [
     const actor = DEMO_ACTORS[actorId];
     if (actor.role !== 'caregiver') return problem(403, 'Action outside viewer permissions.');
     const body = (await request.json()) as InviteCaregiverRequest;
-    return HttpResponse.json(addDemoMember(body.name, body.phone_e164 ?? null, actor.name), {
-      status: 201,
-    });
+    return HttpResponse.json(
+      addDemoMember(
+        body.name,
+        body.phone_e164 ?? null,
+        actor.name,
+        body.role ?? 'caregiver',
+        body.email ?? null,
+      ),
+      { status: 201 },
+    );
   }),
 
   http.post(

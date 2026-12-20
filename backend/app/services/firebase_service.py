@@ -69,6 +69,19 @@ def sync_doc_to_firestore(doc_path: str, data: dict[str, Any]) -> bool:
     except Exception:
         return False
 
+def delete_doc_from_firestore(doc_path: str) -> bool:
+    app = get_initialized_firebase_app()
+    if not app:
+        return False
+    try:
+        from firebase_admin import firestore
+
+        client = firestore.client(app=app)
+        client.document(doc_path).delete()
+        return True
+    except Exception:
+        return False
+
 def sync_profile_to_firestore(
     collection_name: str, doc_id: str, data: dict[str, Any]
 ) -> tuple[bool, str | None]:
@@ -100,16 +113,24 @@ def sync_household_to_firestore(db: Session, household_id: str = "home-1") -> di
     for member in db.scalars(
         select(HouseholdMember).where(HouseholdMember.household_id == household.id)
     ).all():
+        member_payload = {
+            "id": member.id,
+            "firebase_uid": member.firebase_uid,
+            "name": member.name,
+            "email": member.email,
+            "role": member.role,
+            "phone_e164": member.phone_e164,
+            "active": member.active,
+            "created_at": member.created_at,
+        }
         if sync_doc_to_firestore(
             f"households/{household.id}/members/{member.id}",
-            {
-                "id": member.id,
-                "name": member.name,
-                "role": member.role,
-                "phone_e164": member.phone_e164,
-                "active": member.active,
-                "created_at": member.created_at,
-            },
+            member_payload,
+        ):
+            written += 1
+        if member.firebase_uid and sync_doc_to_firestore(
+            f"households/{household.id}/members/{member.firebase_uid}",
+            member_payload,
         ):
             written += 1
 
@@ -121,11 +142,17 @@ def sync_household_to_firestore(db: Session, household_id: str = "home-1") -> di
             {
                 "id": task.id,
                 "title": task.title,
+                "description": task.description,
                 "kind": task.kind,
+                "priority": task.priority,
                 "due_at": task.due_at,
                 "owner_id": task.owner_id,
+                "created_by_id": task.created_by_id,
+                "consumer_id": task.consumer_id,
                 "status": task.status,
                 "version": task.version,
+                "created_at": task.created_at,
+                "updated_at": task.updated_at,
                 "completed_at": task.completed_at,
             },
         ):

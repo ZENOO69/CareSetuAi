@@ -83,6 +83,7 @@ function createInitialState(): DemoDbState {
         id: 'task-1',
         title: 'Prepare breakfast',
         kind: 'routine',
+        priority: 'medium',
         due_at: '2027-01-10T08:30:00+05:30',
         owner: { id: 'mem-1', name: 'Prajwalit' },
         status: 'done',
@@ -94,6 +95,7 @@ function createInitialState(): DemoDbState {
         id: 'task-2',
         title: 'Pick up groceries',
         kind: 'household',
+        priority: 'medium',
         due_at: '2027-01-10T17:00:00+05:30',
         owner: { id: 'mem-1', name: 'Prajwalit' },
         status: 'open',
@@ -105,6 +107,7 @@ function createInitialState(): DemoDbState {
         id: 'task-3',
         title: 'Evening clinic check-up',
         kind: 'appointment',
+        priority: 'high',
         due_at: '2027-01-10T18:00:00+05:30',
         owner: { id: 'mem-2', name: 'Roshan' },
         status: 'open',
@@ -239,20 +242,36 @@ export function updateDemoTask(updated: Task, historyEntry?: Omit<DemoHistoryEnt
   return structuredClone(updated);
 }
 
+export function deleteDemoTask(taskId: string, actorName: string): Task | null {
+  const index = db.items.findIndex((t) => t.id === taskId);
+  if (index < 0) return null;
+  const [removed] = db.items.splice(index, 1);
+  if (!removed) return null;
+  appendDemoRecordBook('task.deleted', actorName, `Deleted '${removed.title}' (v${removed.version})`, '2027-01-10T15:20:00+05:30');
+  return structuredClone(removed);
+}
+
 export function getDemoMembers(): MemberDetail[] {
   return structuredClone(db.members);
 }
 
-export function addDemoMember(name: string, phone_e164: string | null, actorName: string): MemberDetail {
+export function addDemoMember(
+  name: string,
+  phone_e164: string | null,
+  actorName: string,
+  role: 'caregiver' | 'older_adult' = 'caregiver',
+  email: string | null = null,
+): MemberDetail {
   const member: MemberDetail = {
     id: `mem-${db.members.length + 1}`,
     name,
-    role: 'caregiver',
+    email,
+    role,
     phone_e164,
     active: true,
   };
   db.members.push(member);
-  appendDemoRecordBook('family.invited', actorName, `${actorName} invited caregiver ${name}`, '2027-01-10T15:15:00+05:30');
+  appendDemoRecordBook('family.invited', actorName, `${actorName} invited ${role} ${name}`, '2027-01-10T15:15:00+05:30');
   return structuredClone(member);
 }
 

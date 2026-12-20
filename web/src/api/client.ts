@@ -10,6 +10,7 @@ import type {
   Change,
   CreateTaskRequest,
   DayPlan,
+  DeleteTaskOut,
   DeviceTokenOut,
   DeviceTokenRegisterRequest,
   EmergencyActionRequest,
@@ -38,6 +39,7 @@ import type {
   SosAlertOut,
   SosTriggerRequest,
   Task,
+  UpdateTaskRequest,
   WellnessCreateRequest,
   WellnessEntryOut,
 } from '@/types/domain';
@@ -285,6 +287,29 @@ export function createTask(householdId: string, body: CreateTaskRequest): Promis
     apiClient.POST('/api/v1/households/{household_id}/tasks', {
       params: { path: { household_id: householdId } },
       body,
+      signal,
+    }),
+  );
+}
+
+export function updateTaskById(
+  householdId: string,
+  taskId: string,
+  body: UpdateTaskRequest,
+): Promise<Task> {
+  return withTimeoutSignal((signal) =>
+    apiClient.PATCH('/api/v1/households/{household_id}/tasks/{task_id}', {
+      params: { path: { household_id: householdId, task_id: taskId } },
+      body,
+      signal,
+    }),
+  );
+}
+
+export function deleteTaskById(householdId: string, taskId: string): Promise<DeleteTaskOut> {
+  return withTimeoutSignal((signal) =>
+    apiClient.DELETE('/api/v1/households/{household_id}/tasks/{task_id}', {
+      params: { path: { household_id: householdId, task_id: taskId } },
       signal,
     }),
   );

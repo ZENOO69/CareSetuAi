@@ -209,6 +209,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/households/{household_id}/tasks/{task_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Task */
+        delete: operations["deleteTask"];
+        options?: never;
+        head?: never;
+        /** Update Task */
+        patch: operations["updateTask"];
+        trace?: never;
+    };
     "/api/v1/households/{household_id}/tasks/{task_id}/handovers": {
         parameters: {
             query?: never;
@@ -877,15 +895,25 @@ export interface components {
         CreateTaskRequest: {
             /** Title */
             title: string;
+            /** Description */
+            description?: string | null;
             /**
              * Kind
              * @enum {string}
              */
             kind: "household" | "routine" | "appointment";
+            /**
+             * Priority
+             * @default medium
+             * @enum {string}
+             */
+            priority: "low" | "medium" | "high" | "urgent";
             /** Due At */
             due_at: string;
             /** Owner Id */
             owner_id: string;
+            /** Consumer Id */
+            consumer_id?: string | null;
         };
         /** DayPlan */
         DayPlan: {
@@ -907,6 +935,17 @@ export interface components {
             role: "caregiver" | "older_adult";
             /** Items */
             items: components["schemas"]["Task"][];
+        };
+        /** DeleteTaskOut */
+        DeleteTaskOut: {
+            /** Deleted */
+            deleted: boolean;
+            /** Id */
+            id: string;
+            /** Household Id */
+            household_id: string;
+            /** Version */
+            version: number;
         };
         /** DeviceTokenOut */
         DeviceTokenOut: {
@@ -1299,6 +1338,8 @@ export interface components {
             id: string;
             /** Name */
             name: string;
+            /** Email */
+            email?: string | null;
             /**
              * Role
              * @enum {string}
@@ -1621,14 +1662,24 @@ export interface components {
             id: string;
             /** Title */
             title: string;
+            /** Description */
+            description?: string | null;
             /**
              * Kind
              * @enum {string}
              */
             kind: "household" | "routine" | "appointment";
+            /**
+             * Priority
+             * @default medium
+             * @enum {string}
+             */
+            priority: "low" | "medium" | "high" | "urgent";
             /** Due At */
             due_at: string;
             owner: components["schemas"]["Member"];
+            created_by?: components["schemas"]["Member"] | null;
+            consumer?: components["schemas"]["Member"] | null;
             /**
              * Status
              * @enum {string}
@@ -1637,8 +1688,33 @@ export interface components {
             /** Version */
             version: number;
             pending_handover: components["schemas"]["Handover"] | null;
+            /** Created At */
+            created_at?: string | null;
+            /** Updated At */
+            updated_at?: string | null;
             /** Completed At */
             completed_at: string | null;
+        };
+        /** UpdateTaskRequest */
+        UpdateTaskRequest: {
+            /** Expected Version */
+            expected_version: number;
+            /** Title */
+            title?: string | null;
+            /** Description */
+            description?: string | null;
+            /** Kind */
+            kind?: ("household" | "routine" | "appointment") | null;
+            /** Priority */
+            priority?: ("low" | "medium" | "high" | "urgent") | null;
+            /** Due At */
+            due_at?: string | null;
+            /** Owner Id */
+            owner_id?: string | null;
+            /** Consumer Id */
+            consumer_id?: string | null;
+            /** Status */
+            status?: ("open" | "done") | null;
         };
         /** ValidationError */
         ValidationError: {
@@ -2382,6 +2458,156 @@ export interface operations {
         responses: {
             /** @description Successful Response */
             201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Task"];
+                };
+            };
+            /** @description Missing or invalid sign-in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Action outside viewer permissions. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Resource unavailable in this household. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description State changed or request already resolved. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    deleteTask: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-demo-actor"?: string | null;
+                "x-consumer-mode"?: string | null;
+                "x-caretaker-token"?: string | null;
+            };
+            path: {
+                household_id: string;
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeleteTaskOut"];
+                };
+            };
+            /** @description Missing or invalid sign-in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Action outside viewer permissions. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Resource unavailable in this household. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description State changed or request already resolved. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    updateTask: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-demo-actor"?: string | null;
+                "x-consumer-mode"?: string | null;
+                "x-caretaker-token"?: string | null;
+            };
+            path: {
+                household_id: string;
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateTaskRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };

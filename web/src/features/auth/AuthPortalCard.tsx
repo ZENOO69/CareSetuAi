@@ -70,6 +70,10 @@ export function AuthPortalCard({
       : 'login'
     : internalTab;
 
+  const searchParams = new URLSearchParams(location.search);
+  const invitedHouseholdId = searchParams.get('household')?.trim() ?? '';
+  const invitedOrgName = searchParams.get('org')?.trim() ?? '';
+
   const switchPage = (nextTab: 'login' | 'register') => {
     setAuthError(null);
     if (onPageRouteSync) {
@@ -88,10 +92,20 @@ export function AuthPortalCard({
     resolver: zodResolver(registerSchema),
     defaultValues: {
       caregiverSubRole: 'caregiver',
-      organization_name: 'Prajwalit & Roshan Home',
+      organization_name: invitedOrgName || 'Prajwalit & Roshan Home',
+      household_id: invitedHouseholdId,
       preferred_language: 'en',
     },
   });
+
+  React.useEffect(() => {
+    if (invitedHouseholdId) {
+      registerForm.setValue('household_id', invitedHouseholdId);
+    }
+    if (invitedOrgName) {
+      registerForm.setValue('organization_name', invitedOrgName);
+    }
+  }, [invitedHouseholdId, invitedOrgName, registerForm]);
 
   const onLogin = loginForm.handleSubmit(async (values) => {
     setAuthError(null);
@@ -404,6 +418,11 @@ export function AuthPortalCard({
                 placeholder="Leave blank to create an isolated household"
                 {...registerForm.register('household_id')}
               />
+              {invitedHouseholdId && (
+                <p className="text-xs font-medium text-[var(--brand-primary)]">
+                  Linked via family invitation to Household ID: {invitedHouseholdId}
+                </p>
+              )}
             </div>
 
             {!isElderPortal && (

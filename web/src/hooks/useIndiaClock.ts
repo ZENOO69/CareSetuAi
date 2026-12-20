@@ -140,6 +140,7 @@ export function useEmergencyRealtimeEffect(householdId: string = DEFAULT_HOUSEHO
   const firebaseUid = user?.uid ?? null;
   const consumerMode = useUIStore((s) => s.consumerMode);
   const caretakerToken = useUIStore((s) => s.caretakerToken);
+  const sessionToken = useUIStore((s) => s.sessionToken);
   const actorScope = useActorScope();
   const setEmergencies = useUIStore((s) => s.setEmergencies);
   const upsertEmergency = useUIStore((s) => s.upsertEmergency);
@@ -204,7 +205,10 @@ export function useEmergencyRealtimeEffect(householdId: string = DEFAULT_HOUSEHO
             if (msg.event === 'snapshot' && Array.isArray(msg.emergencies)) {
               setEmergencies(msg.emergencies);
             } else if (msg.event === 'schedule.updated') {
-              void queryClient.invalidateQueries({ queryKey: ['household', activeHouseholdId] });
+              void queryClient.invalidateQueries({
+                queryKey: ['household', activeHouseholdId],
+                refetchType: 'active',
+              });
             } else if (msg.emergency) {
               upsertEmergency(msg.emergency);
               void queryClient.invalidateQueries({ queryKey: ['household', activeHouseholdId, 'emergencies'] });
@@ -243,9 +247,26 @@ export function useEmergencyRealtimeEffect(householdId: string = DEFAULT_HOUSEHO
 
     const unsubSchedule = subscribeFirestoreSchedule(activeHouseholdId, () => {
       if (!cancelled) {
-        void queryClient.invalidateQueries({ queryKey: ['household', activeHouseholdId] });
+        void queryClient.invalidateQueries({
+          queryKey: ['household', activeHouseholdId],
+          refetchType: 'active',
+        });
       }
     });
+
+    const handleOnlineReconnect = () => {
+      if (!cancelled) {
+        void queryClient.invalidateQueries({
+          queryKey: ['household', activeHouseholdId],
+          refetchType: 'active',
+        });
+        void hydrate();
+        if (!socket || socket.readyState === WebSocket.CLOSED) {
+          connectWs();
+        }
+      }
+    };
+    window.addEventListener('online', handleOnlineReconnect);
 
     let unsubPush: (() => void) | undefined;
     void subscribeForegroundPush((title, body) => {
@@ -260,6 +281,7 @@ export function useEmergencyRealtimeEffect(householdId: string = DEFAULT_HOUSEHO
 
     return () => {
       cancelled = true;
+      window.removeEventListener('online', handleOnlineReconnect);
       setWsConnected(false);
       if (connectTimer) window.clearTimeout(connectTimer);
       if (pingTimer) window.clearInterval(pingTimer);
@@ -280,6 +302,7 @@ export function useEmergencyRealtimeEffect(householdId: string = DEFAULT_HOUSEHO
     consumerMode,
     firebaseUid,
     queryClient,
+    sessionToken,
     setEmergencies,
     setWsConnected,
     upsertEmergency,

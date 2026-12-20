@@ -29,6 +29,17 @@ def _ensure_additive_columns() -> None:
                 "caretaker_passcode_hash": "VARCHAR(128)",
                 "caretaker_passcode_salt": "VARCHAR(64)",
             },
+            "household_members": {
+                "email": "VARCHAR(180)",
+            },
+            "tasks": {
+                "description": "TEXT",
+                "priority": "VARCHAR(16) NOT NULL DEFAULT 'medium'",
+                "created_by_id": "VARCHAR(64)",
+                "consumer_id": "VARCHAR(64)",
+                "created_at": "VARCHAR(40) NOT NULL DEFAULT ''",
+                "updated_at": "VARCHAR(40) NOT NULL DEFAULT ''",
+            },
             "care_profiles": {
                 "age": "INTEGER",
                 "blood_group": "VARCHAR(16)",

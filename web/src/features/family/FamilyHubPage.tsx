@@ -1,5 +1,6 @@
+import * as React from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { ShieldCheck, UserPlus, UserX, Users } from 'lucide-react';
+import { Copy, ShieldCheck, UserPlus, UserX, Users } from 'lucide-react';
 import { useForm } from 'react-hook-form';
 import { Link } from 'react-router-dom';
 import { z } from 'zod';
@@ -17,38 +18,70 @@ import {
   useActiveHouseholdId,
   useMembers,
   useTaskMutations,
+  useTodayPlan,
 } from '@/features/tasks/useTodayPlan';
+import { useUIStore } from '@/stores/uiStore';
 
 const inviteSchema = z.object({
-  name: z.string().min(2, 'Enter caregiver name.'),
+  name: z.string().min(2, 'Enter member name.'),
+  email: z.string().email('Enter a valid email address.').optional().or(z.literal('')),
   phone_e164: z.string().optional(),
+  role: z.enum(['caregiver', 'older_adult']),
 });
 
 type InviteValues = z.infer<typeof inviteSchema>;
 
 export function FamilyHubPage() {
   const activeHouseholdId = useActiveHouseholdId();
+  const { data: plan } = useTodayPlan(DEFAULT_HOUSEHOLD_ID);
   const { data: members } = useMembers(DEFAULT_HOUSEHOLD_ID);
   const { inviteMember, revokeMember } = useTaskMutations(DEFAULT_HOUSEHOLD_ID);
+  const addToast = useUIStore((s) => s.addToast);
 
   const {
     register,
     handleSubmit,
     reset,
+    setValue,
     formState: { errors },
   } = useForm<InviteValues>({
     resolver: zodResolver(inviteSchema),
-    defaultValues: { name: '', phone_e164: '' },
+    defaultValues: { name: '', email: '', phone_e164: '', role: 'caregiver' },
   });
+
+  const [invitedRole, setInvitedRole] = React.useState<'caregiver' | 'older_adult'>('caregiver');
 
   const onInvite = handleSubmit(async (values) => {
     await inviteMember.mutateAsync({
       name: values.name.trim(),
+      email: values.email?.trim() || null,
       phone_e164: values.phone_e164?.trim() || null,
-      role: 'caregiver',
+      role: values.role,
     });
-    reset({ name: '', phone_e164: '' });
+    reset({ name: '', email: '', phone_e164: '', role: values.role });
   });
+
+  const consumerInviteUrl =
+    typeof window !== 'undefined'
+      ? `${window.location.origin}/register/elder?household=${encodeURIComponent(activeHouseholdId)}&org=${encodeURIComponent(plan?.household_name ?? 'Care Home')}`
+      : `/register/elder?household=${encodeURIComponent(activeHouseholdId)}`;
+
+  const copyInviteLink = async () => {
+    try {
+      await navigator.clipboard?.writeText(consumerInviteUrl);
+      addToast({
+        title: 'Consumer invite link copied',
+        description: `Share with elderly member to join Household ${activeHouseholdId} directly.`,
+        variant: 'success',
+      });
+    } catch {
+      addToast({
+        title: 'Household ID ready to share',
+        description: activeHouseholdId,
+        variant: 'info',
+      });
+    }
+  };
 
   return (
     <Container size="wide" className="space-y-6">
@@ -60,9 +93,15 @@ export function FamilyHubPage() {
           <h1 className="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">
             Family Care Circle &amp; SOS
           </h1>
-          <p className="mt-1 text-xs font-medium text-[var(--text-secondary)]">
-            Share Household ID <code className="rounded bg-[var(--bg-surface-muted)] px-1.5 py-0.5 font-mono text-[var(--text-primary)]">{activeHouseholdId}</code> when linking family caregiver or elderly accounts.
-          </p>
+          <div className="mt-1 flex flex-wrap items-center gap-2">
+            <p className="text-xs font-medium text-[var(--text-secondary)]">
+              Share Household ID <code className="rounded bg-[var(--bg-surface-muted)] px-1.5 py-0.5 font-mono text-[var(--text-primary)]">{activeHouseholdId}</code> when linking family caregiver or elderly accounts.
+            </p>
+            <Button type="button" size="sm" variant="outline" onClick={() => void copyInviteLink()}>
+              <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Copy Consumer Invite Link</span>
+            </Button>
+          </div>
           <p className="mt-1 text-sm text-[var(--text-secondary)]">
             Manage who has access to household care schedules and configure SOS escalation.
           </p>
@@ -130,7 +169,7 @@ export function FamilyHubPage() {
               onSubmit={onInvite}
               className="space-y-3 border-t border-[var(--border-subtle)] pt-4"
             >
-              <h2 className="text-sm font-semibold">Invite another family caregiver</h2>
+              <h2 className="text-sm font-semibold">Invite family caregiver or consumer</h2>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div className="space-y-1">
                   <Label htmlFor="inv-name">Name</Label>
@@ -147,6 +186,37 @@ export function FamilyHubPage() {
                   )}
                 </div>
                 <div className="space-y-1">
+                  <Label htmlFor="inv-role">Member role</Label>
+                  <select
+                    id="inv-role"
+                    value={invitedRole}
+                    onChange={(e) => {
+                      const next = e.target.value === 'older_adult' ? 'older_adult' : 'caregiver';
+                      setInvitedRole(next);
+                      setValue('role', next);
+                    }}
+                    className="flex h-11 w-full rounded-[var(--radius-md)] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 text-sm"
+                  >
+                    <option value="caregiver">Family Caregiver</option>
+                    <option value="older_adult">Consumer / Elderly Family Member</option>
+                  </select>
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor="inv-email">Email (auto-links signup)</Label>
+                  <Input
+                    id="inv-email"
+                    type="email"
+                    placeholder="e.g. dadaji@family.org"
+                    hasError={Boolean(errors.email)}
+                    {...register('email')}
+                  />
+                  {errors.email && (
+                    <p role="alert" className="text-xs text-[var(--status-danger)]">
+                      {errors.email.message}
+                    </p>
+                  )}
+                </div>
+                <div className="space-y-1">
                   <Label htmlFor="inv-phone">Phone for SOS SMS</Label>
                   <Input id="inv-phone" placeholder="+9198..." {...register('phone_e164')} />
                 </div>
@@ -158,7 +228,9 @@ export function FamilyHubPage() {
                 loadingLabel="Inviting..."
               >
                 <UserPlus className="h-4 w-4" aria-hidden="true" />
-                <span>Invite caregiver</span>
+                <span>
+                  {invitedRole === 'older_adult' ? 'Invite consumer / elder' : 'Invite caregiver'}
+                </span>
               </Button>
             </form>
           </CardContent>

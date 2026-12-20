@@ -6,6 +6,7 @@ import {
   cancelEmergency,
   completeTaskById,
   createTask,
+  deleteTaskById,
   fetchFirebaseStatus,
   fetchToday,
   getRecordBook,
@@ -28,6 +29,7 @@ import {
   triggerEmergency,
   triggerSosAlert,
   updateHouseholdSetup,
+  updateTaskById,
 } from '@/api/client';
 import { useAuth } from '@/features/auth/useAuth';
 import { useUIStore } from '@/stores/uiStore';
@@ -43,6 +45,7 @@ import type {
   ProfileIntakeRequest,
   Reply,
   SosTriggerRequest,
+  UpdateTaskRequest,
   WellnessCreateRequest,
 } from '@/types/domain';
 
@@ -90,13 +93,15 @@ export function useTodayPlan(householdId: string = DEFAULT_HOUSEHOLD_ID) {
   const activeHouseholdId = useActiveHouseholdId(householdId);
   const canQuery = useCanQueryHousehold();
   const actorScope = useActorScope();
+  const wsConnected = useUIStore((s) => s.wsConnected);
   return useQuery({
     queryKey: todayQueryKey(activeHouseholdId, actorScope),
     queryFn: () => fetchToday(activeHouseholdId),
     enabled: canQuery,
+    staleTime: 1_000,
     refetchOnWindowFocus: true,
     refetchOnReconnect: true,
-    refetchInterval: 30_000,
+    refetchInterval: wsConnected ? 15_000 : 2_000,
     refetchIntervalInBackground: false,
     retry: DEFAULT_RETRY,
   });
@@ -110,6 +115,8 @@ export function useMembers(householdId: string = DEFAULT_HOUSEHOLD_ID) {
     queryKey: ['household', activeHouseholdId, 'members', actorScope],
     queryFn: () => listMembers(activeHouseholdId),
     enabled: canQuery,
+    refetchOnWindowFocus: true,
+    refetchOnReconnect: true,
     retry: DEFAULT_RETRY,
   });
 }
@@ -393,6 +400,35 @@ export function useTaskMutations(householdId: string = DEFAULT_HOUSEHOLD_ID) {
     onError: (err) => handleWriteError(err, 'Could not schedule task'),
   });
 
+  const updateTaskMutation = useMutation({
+    mutationFn: ({ taskId, body }: { taskId: string; body: UpdateTaskRequest }) =>
+      updateTaskById(activeHouseholdId, taskId, body),
+    retry: false,
+    onSuccess: async (task) => {
+      await invalidateHousehold();
+      addToast({
+        title: 'Task updated',
+        description: `"${task.title}" saved and synchronized.`,
+        variant: 'success',
+      });
+    },
+    onError: (err) => handleWriteError(err, 'Could not update task'),
+  });
+
+  const deleteTaskMutation = useMutation({
+    mutationFn: (taskId: string) => deleteTaskById(activeHouseholdId, taskId),
+    retry: false,
+    onSuccess: async () => {
+      await invalidateHousehold();
+      addToast({
+        title: 'Task deleted',
+        description: 'Removed from household schedule and synchronized.',
+        variant: 'info',
+      });
+    },
+    onError: (err) => handleWriteError(err, 'Could not delete task'),
+  });
+
   const requestHandover = useMutation({
     mutationFn: ({ taskId, body }: { taskId: string; body: Offer }) =>
       requestTaskHandover(activeHouseholdId, taskId, body),
@@ -557,6 +593,8 @@ export function useTaskMutations(householdId: string = DEFAULT_HOUSEHOLD_ID) {
 
   return {
     createTaskMutation,
+    updateTaskMutation,
+    deleteTaskMutation,
     requestHandover,
     respondHandover,
     completeTask,

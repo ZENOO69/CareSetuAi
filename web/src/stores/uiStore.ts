@@ -151,7 +151,7 @@ export const useUIStore = create<UIState>((set) => ({
   },
   clearSession: () => {
     writeSessionToken(null);
-    set({ sessionToken: null, sessionAccount: null, caretakerToken: null });
+    set({ sessionToken: null, sessionAccount: null, caretakerToken: null, emergencies: [] });
   },
   enterConsumerMode: () => {
     writeConsumerLockFlag(true);

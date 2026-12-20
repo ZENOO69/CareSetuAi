@@ -85,6 +85,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             organization_name: 'Prajwalit & Roshan Home',
             preferred_language: 'en',
           });
+          await fbUser.getIdToken(true).catch(() => undefined);
           setSession(res.access_token || idToken, res.account);
           queryClient.clear();
           return res.account;
@@ -130,6 +131,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             phone_e164: payload.phone_e164 ?? null,
             preferred_language: payload.preferred_language ?? 'en',
           });
+          await fbUser.getIdToken(true).catch(() => undefined);
           setSession(res.access_token || idToken, res.account);
           queryClient.clear();
           return res.account;

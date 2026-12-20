@@ -2,7 +2,7 @@ from datetime import datetime, timezone
 from uuid import uuid4
 from zoneinfo import ZoneInfo
 from fastapi import HTTPException
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 from app.core.security import (
     compute_sha256_chain,
@@ -22,10 +22,11 @@ from app.db.models import (
     TaskRecord,
     WellnessEntry,
 )
-from app.services.firebase_service import sync_doc_to_firestore
+from app.services.firebase_service import delete_doc_from_firestore, sync_doc_to_firestore
 from app.schemas.care import (
     CreateTaskRequest,
     DayPlan,
+    DeleteTaskOut,
     Handover,
     HouseholdSetupOut,
     HouseholdSetupRequest,
@@ -35,6 +36,7 @@ from app.schemas.care import (
     RecordBookItemOut,
     RecordBookResponse,
     Task,
+    UpdateTaskRequest,
     WellnessCreateRequest,
     WellnessEntryOut,
 )
@@ -110,12 +112,18 @@ def _serialize_task(db: Session, task: TaskRecord) -> Task:
     return Task(
         id=task.id,
         title=task.title,
+        description=task.description,
         kind=task.kind,
+        priority=task.priority if task.priority in {"low", "medium", "high", "urgent"} else "medium",
         due_at=task.due_at,
         owner=Member(id=task.owner.id, name=task.owner.name),
+        created_by=Member(id=task.created_by.id, name=task.created_by.name) if task.created_by else None,
+        consumer=Member(id=task.consumer.id, name=task.consumer.name) if task.consumer else None,
         status=task.status,
         version=task.version,
         pending_handover=pending_schema,
+        created_at=task.created_at or None,
+        updated_at=task.updated_at or None,
         completed_at=task.completed_at,
     )
 
@@ -156,6 +164,36 @@ def _emit_schedule_update(household_id: str, task_id: str | None = None) -> None
     except Exception:
         return
 
+def _resolve_task_consumer(
+    db: Session,
+    household_id: str,
+    owner: HouseholdMember,
+    consumer_id: str | None,
+) -> HouseholdMember | None:
+    if consumer_id:
+        consumer = db.scalar(
+            select(HouseholdMember).where(
+                HouseholdMember.id == consumer_id,
+                HouseholdMember.household_id == household_id,
+                HouseholdMember.active.is_(True),
+            )
+        )
+        if not consumer:
+            raise HTTPException(status_code=422, detail="Select an active member in this household as consumer.")
+        return consumer
+    if owner.role == "older_adult":
+        return owner
+    return db.scalar(
+        select(HouseholdMember)
+        .where(
+            HouseholdMember.household_id == household_id,
+            HouseholdMember.role == "older_adult",
+            HouseholdMember.active.is_(True),
+        )
+        .order_by(HouseholdMember.created_at.asc())
+        .limit(1)
+    )
+
 def create_task(
     db: Session,
     household: Household,
@@ -179,27 +217,40 @@ def create_task(
     if not owner:
         raise HTTPException(status_code=422, detail="Select an active caregiver or family elder in this household.")
 
+    consumer = _resolve_task_consumer(db, household.id, owner, body.consumer_id)
+    ts = now_in_zone(household.time_zone)
+
     task = TaskRecord(
         id=f"task-{uuid4().hex[:8]}",
         household_id=household.id,
-        title=body.title,
+        title=body.title.strip(),
+        description=body.description.strip() if body.description and body.description.strip() else None,
         kind=body.kind,
+        priority=body.priority,
         due_at=body.due_at,
         owner_id=owner.id,
+        created_by_id=actor.id,
+        consumer_id=consumer.id if consumer else None,
         status="open",
         version=1,
+        created_at=ts,
+        updated_at=ts,
         completed_at=None,
     )
     db.add(task)
     db.flush()
 
-    ts = now_in_zone(household.time_zone)
     append_record_book_entry(
         db,
         household.id,
         "task.created",
         actor,
-        {"task_id": task.id, "summary": f"Scheduled '{task.title}' assigned to {owner.name}", "version": 1},
+        {
+            "task_id": task.id,
+            "summary": f"Scheduled '{task.title}' assigned to {owner.name}"
+            + (f" for {consumer.name}" if consumer and consumer.id != owner.id else ""),
+            "version": 1,
+        },
         ts,
     )
     db.commit()
@@ -208,6 +259,134 @@ def create_task(
     sync_doc_to_firestore(f"households/{household.id}/tasks/{task.id}", out.model_dump())
     _emit_schedule_update(household.id, task.id)
     return out
+
+def update_task(
+    db: Session,
+    household: Household,
+    actor: HouseholdMember,
+    task_id: str,
+    body: UpdateTaskRequest,
+) -> Task:
+    if actor.role != "caregiver":
+        raise HTTPException(
+            status_code=403,
+            detail="Elderly family member accounts have read-only schedule access; caregivers edit tasks.",
+        )
+
+    task = db.scalar(
+        select(TaskRecord).where(TaskRecord.id == task_id, TaskRecord.household_id == household.id)
+    )
+    if not task:
+        raise HTTPException(status_code=404, detail="Resource unavailable in this household.")
+    if task.version != body.expected_version:
+        raise HTTPException(
+            status_code=409,
+            detail=f"This task changed to version {task.version} (currently assigned to {task.owner.name}). Reload today before trying again.",
+        )
+
+    ts = now_in_zone(household.time_zone)
+    if body.title is not None:
+        task.title = body.title.strip()
+    if body.description is not None:
+        cleaned = body.description.strip()
+        task.description = cleaned if cleaned else None
+    if body.kind is not None:
+        task.kind = body.kind
+    if body.priority is not None:
+        task.priority = body.priority
+    if body.due_at is not None:
+        task.due_at = body.due_at
+    if body.owner_id is not None:
+        new_owner = db.scalar(
+            select(HouseholdMember).where(
+                HouseholdMember.id == body.owner_id,
+                HouseholdMember.household_id == household.id,
+                HouseholdMember.role.in_(("caregiver", "older_adult")),
+                HouseholdMember.active.is_(True),
+            )
+        )
+        if not new_owner:
+            raise HTTPException(status_code=422, detail="Select an active caregiver or family elder in this household.")
+        task.owner_id = new_owner.id
+        if body.consumer_id is None and new_owner.role == "older_adult":
+            task.consumer_id = new_owner.id
+    if body.consumer_id is not None:
+        if body.consumer_id == "":
+            task.consumer_id = None
+        else:
+            new_consumer = db.scalar(
+                select(HouseholdMember).where(
+                    HouseholdMember.id == body.consumer_id,
+                    HouseholdMember.household_id == household.id,
+                    HouseholdMember.active.is_(True),
+                )
+            )
+            if not new_consumer:
+                raise HTTPException(status_code=422, detail="Select an active member in this household as consumer.")
+            task.consumer_id = new_consumer.id
+    if body.status is not None and body.status != task.status:
+        task.status = body.status
+        task.completed_at = ts if body.status == "done" else None
+
+    task.version += 1
+    task.updated_at = ts
+    db.flush()
+    db.refresh(task)
+    append_record_book_entry(
+        db,
+        household.id,
+        "task.updated",
+        actor,
+        {"task_id": task.id, "summary": f"Updated '{task.title}' (v{task.version})", "version": task.version},
+        ts,
+    )
+    db.commit()
+    db.refresh(task)
+    out = _serialize_task(db, task)
+    sync_doc_to_firestore(f"households/{household.id}/tasks/{task.id}", out.model_dump())
+    _emit_schedule_update(household.id, task.id)
+    return out
+
+def delete_task(
+    db: Session,
+    household: Household,
+    actor: HouseholdMember,
+    task_id: str,
+) -> DeleteTaskOut:
+    if actor.role != "caregiver":
+        raise HTTPException(
+            status_code=403,
+            detail="Elderly family member accounts have read-only schedule access; caregivers delete tasks.",
+        )
+
+    task = db.scalar(
+        select(TaskRecord).where(TaskRecord.id == task_id, TaskRecord.household_id == household.id)
+    )
+    if not task:
+        raise HTTPException(status_code=404, detail="Resource unavailable in this household.")
+
+    ts = now_in_zone(household.time_zone)
+    deleted_version = task.version
+    deleted_title = task.title
+    db.execute(delete(HandoverRecord).where(HandoverRecord.task_id == task.id))
+    append_record_book_entry(
+        db,
+        household.id,
+        "task.deleted",
+        actor,
+        {"task_id": task.id, "summary": f"Deleted '{deleted_title}' (v{deleted_version})", "version": deleted_version},
+        ts,
+    )
+    db.delete(task)
+    db.commit()
+    delete_doc_from_firestore(f"households/{household.id}/tasks/{task_id}")
+    _emit_schedule_update(household.id, task_id)
+    return DeleteTaskOut(
+        deleted=True,
+        id=task_id,
+        household_id=household.id,
+        version=deleted_version,
+    )
 
 def request_handover(
     db: Session,
@@ -362,8 +541,12 @@ def complete_task(
     )
     if not task:
         raise HTTPException(status_code=404, detail="Resource unavailable in this household.")
-    if task.owner_id != actor.id:
-        raise HTTPException(status_code=403, detail="Only the current responsible caregiver can mark this task done.")
+    is_assigned_consumer = actor.role == "older_adult" and (
+        task.owner_id == actor.id or task.consumer_id == actor.id
+    )
+    is_responsible_caregiver = actor.role == "caregiver" and task.owner_id == actor.id
+    if not is_assigned_consumer and not is_responsible_caregiver:
+        raise HTTPException(status_code=403, detail="Only the assigned person or responsible caregiver can mark this task done.")
     if task.version != expected_version:
         raise HTTPException(
             status_code=409,
@@ -384,6 +567,7 @@ def complete_task(
 
     task.status = "done"
     task.completed_at = ts
+    task.updated_at = ts
     task.version += 1
     append_record_book_entry(
         db,
@@ -408,6 +592,7 @@ def list_members(db: Session, household_id: str) -> list[MemberDetail]:
         MemberDetail(
             id=m.id,
             name=m.name,
+            email=m.email,
             role=m.role,
             phone_e164=m.phone_e164,
             active=m.active,
@@ -423,11 +608,23 @@ def invite_caregiver(
 ) -> MemberDetail:
     ts = now_in_zone(household.time_zone)
     member_role = "older_adult" if body.role == "older_adult" else "caregiver"
+    clean_email = body.email.strip().lower() if body.email and body.email.strip() else None
+    if clean_email:
+        existing_email = db.scalar(
+            select(HouseholdMember).where(
+                HouseholdMember.household_id == household.id,
+                HouseholdMember.email == clean_email,
+                HouseholdMember.active.is_(True),
+            )
+        )
+        if existing_email:
+            raise HTTPException(status_code=409, detail="An active household member with this email already exists.")
     member = HouseholdMember(
         id=f"mem-{uuid4().hex[:6]}",
         household_id=household.id,
         firebase_uid=None,
         name=body.name.strip(),
+        email=clean_email,
         role=member_role,
         phone_e164=body.phone_e164.strip() if body.phone_e164 else None,
         active=True,
@@ -449,15 +646,18 @@ def invite_caregiver(
         {
             "id": member.id,
             "name": member.name,
+            "email": member.email,
             "role": member.role,
             "phone_e164": member.phone_e164,
             "active": member.active,
             "created_at": member.created_at,
         },
     )
+    _emit_schedule_update(household.id, None)
     return MemberDetail(
         id=member.id,
         name=member.name,
+        email=member.email,
         role=member_role,
         phone_e164=member.phone_e164,
         active=member.active,

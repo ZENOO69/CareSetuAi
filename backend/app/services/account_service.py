@@ -84,6 +84,99 @@ def _assert_portal_role(account_role: str, expected_portal: str | None) -> None:
             detail="This account is registered as an Elderly Family Member. Please use the Elderly Member Login portal.",
         )
 
+def _find_invited_member(
+    db: Session,
+    email: str,
+    requested_household_id: str | None,
+) -> HouseholdMember | None:
+    clean_email = email.strip().lower()
+    if not clean_email:
+        return None
+    query = select(HouseholdMember).where(
+        HouseholdMember.email == clean_email,
+        HouseholdMember.active.is_(True),
+    )
+    if requested_household_id and requested_household_id.strip():
+        query = query.where(HouseholdMember.household_id == requested_household_id.strip())
+    return db.scalar(query.order_by(HouseholdMember.created_at.desc()).limit(1))
+
+def _claim_or_create_member(
+    db: Session,
+    *,
+    household: Household,
+    normalized_email: str,
+    display_name: str,
+    member_role: str,
+    fb_uid: str | None,
+    phone_e164: str | None,
+    ts: str,
+    invited: HouseholdMember | None = None,
+) -> HouseholdMember:
+    existing_member = invited
+    if existing_member and existing_member.household_id == household.id:
+        existing_member.name = display_name
+        existing_member.email = normalized_email
+        existing_member.role = member_role
+        if fb_uid:
+            existing_member.firebase_uid = fb_uid
+        if phone_e164:
+            existing_member.phone_e164 = phone_e164
+        db.flush()
+        return existing_member
+
+    if member_role == "older_adult":
+        claimed_account_members = select(UserAccount.member_id).where(UserAccount.member_id.is_not(None))
+        unlinked_elder = db.scalar(
+            select(HouseholdMember)
+            .where(
+                HouseholdMember.household_id == household.id,
+                HouseholdMember.role == "older_adult",
+                HouseholdMember.active.is_(True),
+                HouseholdMember.firebase_uid.is_(None),
+                HouseholdMember.id.not_in(claimed_account_members),
+            )
+            .order_by(HouseholdMember.created_at.asc())
+            .limit(1)
+        )
+        if unlinked_elder:
+            unlinked_elder.name = display_name
+            unlinked_elder.email = normalized_email
+            if fb_uid:
+                unlinked_elder.firebase_uid = fb_uid
+            if phone_e164:
+                unlinked_elder.phone_e164 = phone_e164
+            db.flush()
+            return unlinked_elder
+
+    member = HouseholdMember(
+        id=f"mem-{uuid4().hex[:8]}",
+        household_id=household.id,
+        firebase_uid=fb_uid,
+        name=display_name,
+        email=normalized_email,
+        role=member_role,
+        phone_e164=phone_e164,
+        active=True,
+        created_at=ts,
+    )
+    db.add(member)
+    db.flush()
+    return member
+
+def _sync_member_to_firestore(household_id: str, member: HouseholdMember, fb_uid: str | None) -> None:
+    payload = {
+        "id": member.id,
+        "firebase_uid": fb_uid,
+        "name": member.name,
+        "email": member.email,
+        "role": member.role,
+        "active": member.active,
+        "created_at": member.created_at,
+    }
+    sync_doc_to_firestore(f"households/{household_id}/members/{member.id}", payload)
+    if fb_uid:
+        sync_doc_to_firestore(f"households/{household_id}/members/{fb_uid}", payload)
+
 def _ensure_household(db: Session, household_id: str | None, org_name: str) -> Household:
     target_id = (household_id or "").strip() or (
         "home-1" if get_settings().is_development else f"home-{uuid4().hex[:8]}"
@@ -107,8 +200,16 @@ def register_account(db: Session, body: RegisterRequest) -> AuthResponse:
     if existing:
         raise HTTPException(status_code=409, detail="An account with this email already exists.")
 
-    household = _ensure_household(db, body.household_id, body.organization_name.strip())
-    household.name = body.organization_name.strip()
+    invited_member = _find_invited_member(db, normalized_email, body.household_id)
+    target_household_id = (
+        body.household_id.strip()
+        if body.household_id and body.household_id.strip()
+        else (invited_member.household_id if invited_member else None)
+    )
+    household = _ensure_household(db, target_household_id, body.organization_name.strip())
+    if not body.household_id or not body.household_id.strip():
+        if not invited_member:
+            household.name = body.organization_name.strip()
     ts = now_in_zone(household.time_zone)
 
     requested_elder = (
@@ -129,7 +230,11 @@ def register_account(db: Session, body: RegisterRequest) -> AuthResponse:
         if existing_elder:
             existing_elder.name = requested_elder
 
-    member_role = "older_adult" if body.role == "older_adult" else "caregiver"
+    member_role = (
+        invited_member.role
+        if invited_member and not body.household_id
+        else ("older_adult" if body.role == "older_adult" else "caregiver")
+    )
     fb_uid = _sync_firebase_auth_user(
         email=normalized_email,
         password=body.password,
@@ -137,18 +242,17 @@ def register_account(db: Session, body: RegisterRequest) -> AuthResponse:
         member_role=member_role,
         household_id=household.id,
     )
-    member = HouseholdMember(
-        id=f"mem-{uuid4().hex[:8]}",
-        household_id=household.id,
-        firebase_uid=fb_uid,
-        name=body.full_name.strip(),
-        role=member_role,
+    member = _claim_or_create_member(
+        db,
+        household=household,
+        normalized_email=normalized_email,
+        display_name=body.full_name.strip(),
+        member_role=member_role,
+        fb_uid=fb_uid,
         phone_e164=body.phone_e164.strip() if body.phone_e164 else None,
-        active=True,
-        created_at=ts,
+        ts=ts,
+        invited=invited_member,
     )
-    db.add(member)
-    db.flush()
 
     pw_hash, pw_salt = hash_password(body.password)
     account_id = f"acc-{uuid4().hex[:8]}"
@@ -161,26 +265,15 @@ def register_account(db: Session, body: RegisterRequest) -> AuthResponse:
             "firebase_uid": fb_uid,
             "email": normalized_email,
             "full_name": body.full_name.strip(),
-            "role": body.role,
-            "organization_name": body.organization_name.strip(),
+            "role": member_role,
+            "organization_name": household.name,
             "household_id": household.id,
             "preferred_language": body.preferred_language,
             "has_fcm_token": bool(body.fcm_device_token),
             "created_at": ts,
         },
     )
-    if fb_uid:
-        sync_doc_to_firestore(
-            f"households/{household.id}/members/{fb_uid}",
-            {
-                "id": member.id,
-                "firebase_uid": fb_uid,
-                "name": member.name,
-                "role": member.role,
-                "active": True,
-                "created_at": ts,
-            },
-        )
+    _sync_member_to_firestore(household.id, member, fb_uid)
 
     account = UserAccount(
         id=account_id,
@@ -282,30 +375,49 @@ def authenticate_firebase_session(
         member = db.get(HouseholdMember, account.member_id) if account.member_id else None
         if member and not member.active:
             raise HTTPException(status_code=403, detail="Account access has been revoked by a family caregiver.")
+        if member:
+            _sync_member_to_firestore(account.household_id, member, uid)
+        app = get_initialized_firebase_app()
+        if app:
+            try:
+                from firebase_admin import auth as fb_auth
+
+                fb_auth.set_custom_user_claims(
+                    uid,
+                    {"role": account.role, "household_id": account.household_id},
+                    app=app,
+                )
+            except Exception:
+                pass
         token = create_session_token(account.id, account.household_id, account.role)
         return AuthResponse(access_token=token, account=_to_account_out(account))
 
     if not verified_email:
         raise HTTPException(status_code=400, detail="Firebase account must have a verified email address.")
 
-    role_to_assign = body.expected_portal or body.role
-    household = _ensure_household(db, body.household_id, body.organization_name.strip())
+    invited_member = _find_invited_member(db, verified_email, body.household_id)
+    role_to_assign = body.expected_portal or (invited_member.role if invited_member else body.role)
+    target_household_id = (
+        body.household_id.strip()
+        if body.household_id and body.household_id.strip()
+        else (invited_member.household_id if invited_member else None)
+    )
+    household = _ensure_household(db, target_household_id, body.organization_name.strip())
     ts = now_in_zone(household.time_zone)
     display_name = (body.full_name or verified_name or verified_email.split("@", 1)[0]).strip()
     member_role = "older_adult" if role_to_assign == "older_adult" else "caregiver"
 
-    member = HouseholdMember(
-        id=f"mem-{uuid4().hex[:8]}",
-        household_id=household.id,
-        firebase_uid=uid,
-        name=display_name,
-        role=member_role,
+    member = _claim_or_create_member(
+        db,
+        household=household,
+        normalized_email=verified_email,
+        display_name=display_name,
+        member_role=member_role,
+        fb_uid=uid,
         phone_e164=body.phone_e164.strip() if body.phone_e164 else None,
-        active=True,
-        created_at=ts,
+        ts=ts,
+        invited=invited_member,
     )
-    db.add(member)
-    db.flush()
 
     pw_hash, pw_salt = hash_password(uuid4().hex)
     account_id = f"acc-{uuid4().hex[:8]}"
@@ -339,6 +451,24 @@ def authenticate_firebase_session(
     )
     db.commit()
     db.refresh(account)
+
+    _sync_member_to_firestore(household.id, member, uid)
+    sync_profile_to_firestore(
+        "user_accounts",
+        account.id,
+        {
+            "id": account.id,
+            "firebase_uid": uid,
+            "email": verified_email,
+            "full_name": display_name,
+            "role": member_role,
+            "organization_name": household.name,
+            "household_id": household.id,
+            "preferred_language": body.preferred_language,
+            "has_fcm_token": False,
+            "created_at": ts,
+        },
+    )
 
     app = get_initialized_firebase_app()
     if app:
