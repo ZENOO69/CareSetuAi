@@ -13,6 +13,7 @@ import {
   subscribeForegroundPush,
 } from '@/services/firebase/messaging';
 import { useUIStore } from '@/stores/uiStore';
+import { useAuth } from '@/features/auth/useAuth';
 import type { EmergencyOut } from '@/types/domain';
 
 const IST_ISO_FORMATTER = new Intl.DateTimeFormat('en-CA', {
@@ -135,6 +136,8 @@ export function useIndiaClockEffect(): void {
 export function useEmergencyRealtimeEffect(householdId: string = DEFAULT_HOUSEHOLD_ID): void {
   const activeHouseholdId = useActiveHouseholdId(householdId);
   const canQuery = useCanQueryHousehold();
+  const { user } = useAuth();
+  const firebaseUid = user?.uid ?? null;
   const consumerMode = useUIStore((s) => s.consumerMode);
   const caretakerToken = useUIStore((s) => s.caretakerToken);
   const actorScope = useActorScope();
@@ -275,6 +278,7 @@ export function useEmergencyRealtimeEffect(householdId: string = DEFAULT_HOUSEHO
     canQuery,
     caretakerToken,
     consumerMode,
+    firebaseUid,
     queryClient,
     setEmergencies,
     setWsConnected,

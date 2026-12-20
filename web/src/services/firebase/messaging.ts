@@ -1,8 +1,21 @@
 import { collection, doc, getFirestore, onSnapshot, orderBy, query } from 'firebase/firestore';
 import { getMessaging, getToken, isSupported, onMessage } from 'firebase/messaging';
 import { registerPushToken } from '@/api/client';
-import { getFirebaseApp, isFirebaseConfigured } from './config';
+import { getFirebaseApp, getFirebaseAuth, isFirebaseConfigured } from './config';
 import type { EmergencyOut } from '@/types/domain';
+
+function canUseRealtimeFirebase(requireSignedInUser: boolean): boolean {
+  const isMockOrTestMode =
+    import.meta.env.MODE === 'test' ||
+    (import.meta.env.DEV && import.meta.env.VITE_USE_LIVE_API !== 'true');
+  if (isMockOrTestMode || !isFirebaseConfigured) {
+    return false;
+  }
+  if (requireSignedInUser && !getFirebaseAuth()?.currentUser) {
+    return false;
+  }
+  return true;
+}
 
 export async function requestPushPermissionAndRegister(
   householdId: string,
@@ -80,6 +93,7 @@ export async function requestPushPermissionAndRegister(
 export async function subscribeForegroundPush(
   onAlert: (title: string, body: string) => void,
 ): Promise<() => void> {
+  if (!canUseRealtimeFirebase(false)) return () => undefined;
   const app = getFirebaseApp();
   if (!app || !(await isSupported())) return () => undefined;
   try {
@@ -99,7 +113,7 @@ export function subscribeFirestoreEmergencies(
   householdId: string,
   onItems: (items: EmergencyOut[]) => void,
 ): () => void {
-  if (!isFirebaseConfigured) return () => undefined;
+  if (!canUseRealtimeFirebase(true)) return () => undefined;
   const app = getFirebaseApp();
   if (!app) return () => undefined;
 
@@ -128,7 +142,7 @@ export function subscribeFirestoreSchedule(
   householdId: string,
   onScheduleChanged: () => void,
 ): () => void {
-  if (!isFirebaseConfigured) return () => undefined;
+  if (!canUseRealtimeFirebase(true)) return () => undefined;
   const app = getFirebaseApp();
   if (!app) return () => undefined;
 

@@ -18,7 +18,12 @@ function hasValidValue(value: unknown): value is string {
   );
 }
 
+const isMockOrTestRuntime =
+  import.meta.env.MODE === 'test' ||
+  (import.meta.env.DEV && import.meta.env.VITE_USE_LIVE_API !== 'true');
+
 export const isFirebaseConfigured =
+  !isMockOrTestRuntime &&
   hasValidValue(firebaseConfig.apiKey) &&
   hasValidValue(firebaseConfig.authDomain) &&
   hasValidValue(firebaseConfig.projectId) &&

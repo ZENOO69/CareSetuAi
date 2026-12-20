@@ -28,7 +28,12 @@ export function resolveApiBaseUrl(): string {
   return '';
 }
 
+const isMockOrTestRuntime =
+  import.meta.env.MODE === 'test' ||
+  (import.meta.env.DEV && import.meta.env.VITE_USE_LIVE_API !== 'true');
+
 export const API_BASE_URL = resolveApiBaseUrl();
 
-export const GOOGLE_MAPS_API_KEY =
-  (import.meta.env.VITE_GOOGLE_MAPS_API_KEY as string | undefined)?.trim() ?? '';
+export const GOOGLE_MAPS_API_KEY = isMockOrTestRuntime
+  ? ''
+  : ((import.meta.env.VITE_GOOGLE_MAPS_API_KEY as string | undefined)?.trim() ?? '');
