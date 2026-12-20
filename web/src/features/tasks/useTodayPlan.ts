@@ -57,11 +57,14 @@ export function useActiveHouseholdId(householdId: string = DEFAULT_HOUSEHOLD_ID)
 }
 
 export function useCanQueryHousehold(): boolean {
-  const { user, account } = useAuth();
-  const sessionToken = useUIStore((s) => s.sessionToken);
-  return Boolean(
-    account || sessionToken || user || import.meta.env.DEV || import.meta.env.MODE === 'test',
-  );
+  const { account } = useAuth();
+  const isMockOrTestMode =
+    import.meta.env.MODE === 'test' ||
+    (import.meta.env.DEV && import.meta.env.VITE_USE_LIVE_API !== 'true');
+  if (isMockOrTestMode) {
+    return true;
+  }
+  return Boolean(account?.household_id);
 }
 
 export function todayQueryKey(householdId: string, actorScope: string) {
