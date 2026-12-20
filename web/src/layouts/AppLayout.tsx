@@ -103,7 +103,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
   ];
 
   return (
-    <div className="flex min-h-screen flex-col bg-[var(--bg-canvas)] text-[var(--text-primary)]">
+    <div className="flex min-h-screen flex-col overflow-x-clip bg-[var(--bg-canvas)] text-[var(--text-primary)]">
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:rounded-[var(--radius-md)] focus:bg-[var(--brand-primary)] focus:px-4 focus:py-2 focus:text-white"
@@ -114,19 +114,19 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
       {!isAuthPortalRoute && <DemoActorBar />}
 
       <header className="sticky top-0 z-40 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)]/95 backdrop-blur">
-        <Container size="wide" className="flex min-h-16 items-center justify-between gap-3 py-2">
-          <div className="flex items-center gap-3">
+        <Container size="wide" className="flex min-h-16 items-center justify-between gap-2 py-2 sm:gap-3">
+          <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
             <Link
               to="/"
-              className="flex shrink-0 items-center gap-2.5 text-xl font-extrabold tracking-tight text-[var(--brand-primary)] sm:text-2xl md:text-[26px]"
+              className="flex shrink-0 items-center gap-2 text-lg font-extrabold tracking-tight text-[var(--brand-primary)] sm:gap-2.5 sm:text-2xl md:text-[26px]"
             >
               <CareSetuLogo size="sm" />
               <span>{t.brandName}</span>
             </Link>
             {account && (
-              <Badge variant="neutral" className="hidden sm:inline-flex">
-                <Building2 className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>
+              <Badge variant="neutral" className="hidden max-w-[240px] md:inline-flex">
+                <Building2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span className="truncate">
                   {account.organization_name} ·{' '}
                   {account.role === 'older_adult' ? 'Elderly Member' : 'Caregiver'}
                 </span>

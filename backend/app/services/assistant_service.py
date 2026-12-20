@@ -172,8 +172,9 @@ def _try_nvidia_reply(
     }
     models_to_try = list(dict.fromkeys([settings.nvidia_model.strip(), "qwen/qwen4-35b-a3b"]))
     short_fallback: tuple[str, str] | None = None
+    last_exc: Exception | None = None
 
-    for model_id in models_to_try:
+    for idx, model_id in enumerate(models_to_try):
         if not model_id:
             continue
         payload = {
@@ -182,8 +183,9 @@ def _try_nvidia_reply(
             "temperature": 0.35,
             "max_tokens": 420,
         }
+        per_model_timeout = 15.0 if idx == 0 and len(models_to_try) > 1 else 22.0
         try:
-            with httpx.Client(timeout=22.0) as client:
+            with httpx.Client(timeout=per_model_timeout) as client:
                 resp = client.post(url, headers=headers, json=payload)
                 if resp.status_code != 200:
                     continue
@@ -196,13 +198,18 @@ def _try_nvidia_reply(
                     if content and short_fallback is None:
                         short_fallback = (content, model_id)
         except httpx.TimeoutException as exc:
-            raise HTTPException(
-                status_code=504,
-                detail="Elder Care AI timed out waiting for NVIDIA NIM. Please retry in a moment.",
-            ) from exc
+            last_exc = exc
+            continue
         except Exception:
             continue
-    return short_fallback
+    if short_fallback is not None:
+        return short_fallback
+    if isinstance(last_exc, httpx.TimeoutException):
+        raise HTTPException(
+            status_code=504,
+            detail="Elder Care AI timed out waiting for NVIDIA NIM. Please retry in a moment.",
+        ) from last_exc
+    return None
 
 def _try_gemini_reply(
     *,

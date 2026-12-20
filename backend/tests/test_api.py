@@ -1068,4 +1068,60 @@ def test_twilio_sms_and_escalation_dispatch(monkeypatch):
         get_settings.cache_clear()
 
 
+def test_nvidia_timeout_falls_back_to_secondary_model(monkeypatch):
+    from types import SimpleNamespace
+    import httpx
+    from app.services import assistant_service
+    from app.core.config import get_settings
+
+    attempted_models: list[str] = []
+
+    class TimeoutFallbackClient:
+        def __init__(self, **_kwargs):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            return False
+
+        def post(self, _url, headers=None, json=None):
+            del headers
+            model = str((json or {}).get("model") or "")
+            attempted_models.append(model)
+            if model == "thinkingmachines/inkling-2-mini":
+                raise httpx.ReadTimeout("Primary model timed out")
+            return SimpleNamespace(
+                status_code=200,
+                json=lambda: {
+                    "choices": [
+                        {
+                            "message": {
+                                "content": "Drink warm water regularly, take scheduled medicines on time, and rest comfortably."
+                            }
+                        }
+                    ]
+                },
+            )
+
+    monkeypatch.setenv("NVIDIA_API_KEY", "nvapi-test-key")
+    monkeypatch.setenv("NVIDIA_MODEL", "thinkingmachines/inkling-2-mini")
+    monkeypatch.setattr(assistant_service.httpx, "Client", TimeoutFallbackClient)
+    get_settings.cache_clear()
+    try:
+        res = client.post(
+            "/api/chat",
+            json={"message": "How can an elderly person maintain a healthy daily routine?", "language": "en"},
+        )
+        assert res.status_code == 200
+        body = res.json()
+        assert body["success"] is True
+        assert body["model_used"] == "qwen/qwen4-35b-a3b"
+        assert attempted_models == ["thinkingmachines/inkling-2-mini", "qwen/qwen4-35b-a3b"]
+    finally:
+        get_settings.cache_clear()
+
+
+
 
